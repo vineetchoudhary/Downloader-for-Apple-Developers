@@ -1,10 +1,10 @@
 import Sites
 import SwiftUI
 
-/// All versions of Xcode, or of the system for a device, to download with one click.
+/// All versions of Xcode, of the installer for macOS, or of the system for a device, to download with one click.
 struct VersionsView: View {
     let site: Site
-    /// Nil for Xcode.
+    /// Nil if the versions aren't for a device.
     var device: AppleDevice?
     @Environment(AppModel.self) private var app
     @State private var versions: [AppleVersion] = []
@@ -49,9 +49,9 @@ struct VersionsView: View {
                 )
             }
         }
-        .searchable(text: $query, prompt: device == nil ? "Search Xcode versions" : "Search versions")
+        .searchable(text: $query, prompt: site.versions == .xcode ? "Search Xcode versions" : "Search versions")
         .navigationTitle(device?.name ?? site.name)
-        .navigationSubtitle(device?.identifier ?? "Xcode")
+        .navigationSubtitle(device?.identifier ?? (site.versions == .xcode ? "Xcode" : "From Apple"))
         .toolbar { ToolbarItem { WebsiteButton(site: site) } }
         .task { await load() }
     }
@@ -121,6 +121,8 @@ struct VersionsView: View {
             version.date?.formatted(date: .abbreviated, time: .omitted),
             version.file.size.map(sizeText),
             version.neededMacOS.map { "Needs macOS \($0) or later" },
+            version.macs == .alsoIntel ? "Also for Intel Macs" : nil,
+            version.macs == .fewNew ? "Only for a few new Macs" : nil,
         ].compactMap(\.self).filter { !$0.isEmpty }
     }
 
@@ -134,7 +136,9 @@ struct VersionsView: View {
         isLoading = true
         problem = nil
         do {
-            versions = if let device { try await systemVersions(for: device) } else { try await xcodeVersions() }
+            versions = if let device { try await systemVersions(for: device) }
+                else if site.versions == .macOS { try await macInstallers() }
+                else { try await xcodeVersions() }
         } catch {
             if Task.isCancelled { return }
             versions = []

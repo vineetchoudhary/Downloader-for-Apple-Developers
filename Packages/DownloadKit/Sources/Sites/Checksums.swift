@@ -29,7 +29,7 @@ extension SiteList {
         let session = URLSession(cookies: jar.storage, timeout: 5)
         defer { session.invalidateAndCancel() }
         switch site.checksums {
-        case .signedInstead, nil: return nil
+        case .signedInstead, .inPieces, nil: return nil
         case .inRelease:
             guard let release = GitHubRelease(file.source), let (data, _) = try? await session.data(from: release.address)
             else { return nil }

@@ -271,6 +271,7 @@ extension Site {
         case Site.gitHub.id: "chevron.left.forwardslash.chevron.right"
         case Site.huggingFace.id: "shippingbox"
         case Site.ipsw.id: "ipad.and.iphone"
+        case Site.macOS.id: "desktopcomputer.and.arrow.down"
         default: "globe"
         }
     }

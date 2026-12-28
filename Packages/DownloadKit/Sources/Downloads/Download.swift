@@ -15,6 +15,8 @@ public struct Download: Identifiable, Sendable, Codable {
         case checking
         /// Everything has arrived. Checking Apple's signature, and taking Xcode out of its archive.
         case unpacking
+        /// Everything has arrived. Comparing its pieces with Apple's list of them.
+        case comparing
         /// The connection was lost. It continues by itself when that is back.
         case offline
         /// It failed, for a reason that may go away. Then it tries again by itself.
@@ -91,7 +93,7 @@ public struct Download: Identifiable, Sendable, Codable {
     /// Whether it is under way, without needing anyone.
     public var isActive: Bool {
         switch state {
-        case .connecting, .queued, .scheduled, .downloading, .checking, .unpacking, .offline, .retrying: true
+        case .connecting, .queued, .scheduled, .downloading, .checking, .unpacking, .comparing, .offline, .retrying: true
         case .paused, .needsSignIn, .needsChoice, .hasFiles, .finished, .failed: false
         }
     }
@@ -101,7 +103,7 @@ public struct Download: Identifiable, Sendable, Codable {
     }
 
     /// Whether everything is here already, and the app is only looking after the file.
-    public var isInFinalStep: Bool { state == .unpacking }
+    public var isInFinalStep: Bool { state == .unpacking || state == .comparing }
 
     /// Whether it waits before it tries again.
     public var isRetrying: Bool {

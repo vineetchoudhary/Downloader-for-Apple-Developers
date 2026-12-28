@@ -84,7 +84,7 @@ public final class DownloadList {
         self.now = now
         downloads = file.flatMap { try? JSONDecoder().decode([Download].self, from: Data(contentsOf: $0)) } ?? []
         // The file was complete already.
-        for index in downloads.indices where downloads[index].state == .unpacking {
+        for index in downloads.indices where downloads[index].isInFinalStep {
             downloads[index].state = .finished(isVerified: false)
         }
         updatePlaces()
@@ -258,17 +258,16 @@ public final class DownloadList {
     public func pause(_ id: Download.ID) {
         guard let download = self[id], download.isActive else { return }
         tasks[id]?.cancel()
-        // Everything has arrived by then, so there is nothing to continue.
-        let isComplete = download.state == .unpacking
         update(id) {
-            $0.state = isComplete ? .finished(isVerified: false) : .paused
+            // Everything has arrived by then, so there is nothing to continue.
+            $0.state = download.isInFinalStep ? .finished(isVerified: false) : .paused
             $0.bytesPerSecond = 0
         }
     }
 
     /// Leaves out those that would have to start over.
     public func pauseAll() {
-        for download in active where !download.isInBrowser && download.state != .unpacking { pause(download.id) }
+        for download in active where !download.isInBrowser && !download.isInFinalStep { pause(download.id) }
     }
 
     public func resumeAll() {
@@ -428,7 +427,8 @@ public final class DownloadList {
                 }
                 continue
             }
-            return await unpack(id)
+            await unpack(id)
+            return await compare(id)
         }
     }
 
@@ -602,12 +602,15 @@ public final class DownloadList {
             name = unusedFileName(name, in: download.folder)
             try FileManager.default.moveItem(at: file, to: download.folder.appending(path: name))
         }
-        let isXcode = sites.site(withID: download.siteID)?.isApples == true && AppleArchive.isArchive(name)
+        let site = sites.site(withID: download.siteID)
+        let isXcode = site?.isApples == true && AppleArchive.isArchive(name)
         update(id) {
             $0.fileName = name
             $0.bytesTotal = $0.bytesDone
             $0.bytesPerSecond = 0
-            $0.state = isXcode && settings.unpacksXcode ? .unpacking : .finished(isVerified: isVerified)
+            $0.state = if isXcode && settings.unpacksXcode { .unpacking }
+                else if sites.hasPieces(of: download.link, on: site) { .comparing }
+                else { .finished(isVerified: isVerified) }
         }
     }
 
@@ -636,6 +639,23 @@ public final class DownloadList {
                     $0.state = .finished(isVerified: false)
                 }
             }
+        }
+    }
+
+    /// Compares a complete file with the list of its pieces, if it is one that Apple has such a list for.
+    private func compare(_ id: Download.ID) async {
+        guard let download = self[id], download.state == .comparing else { return }
+        let file = download.folder.appending(path: download.name)
+        let isRight = try? await sites.match(file, from: download.link)
+        guard !Task.isCancelled else { return }
+        if isRight == false {
+            try? FileManager.default.removeItem(at: file)
+            update(id) {
+                $0.bytesDone = 0
+                $0.state = .failed(DownloadProblem.engine(.damaged).localizedDescription)
+            }
+        } else {
+            update(id) { $0.state = .finished(isVerified: isRight == true) }
         }
     }
 
@@ -819,11 +839,12 @@ public final class DownloadList {
         saving?.cancel()
         saving = nil
         guard let file else { return }
-        // Version 3.1.0 doesn't know this state, and would lose the whole list because of it. After a start, both lead
-        // to the same.
+        // Version 3.1.0 doesn't know two of the states, and would lose the whole list because of them. After a start,
+        // these two lead to the same.
         let downloads = downloads.map { download in
             var download = download
             if download.isRetrying { download.state = .queued }
+            if download.state == .comparing { download.state = .unpacking }
             return download
         }
         try? JSONEncoder().encode(downloads).write(to: file, options: .atomic)

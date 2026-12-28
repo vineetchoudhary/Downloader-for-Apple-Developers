@@ -47,7 +47,7 @@ struct DownloadRow: View {
         case .connecting: facts("Connecting…")
         case .queued: facts("Waiting for other downloads")
         case .scheduled: facts(startText(app.downloads.quietUntil))
-        case .checking: facts("Checking the file…")
+        case .checking, .comparing: facts("Checking the file…")
         case .unpacking: facts("Checking Apple's signature and unpacking…")
         case .offline: facts("Waiting for the connection…")
         case .retrying(let reason, let date):
@@ -84,6 +84,10 @@ struct DownloadRow: View {
                     Label(remark, systemImage: "exclamationmark.triangle.fill")
                         .colored(.orange)
                         .lineLimit(2)
+                } else if app.sites.site(withID: download.siteID)?.versions == .macOS {
+                    // What Apple offers is a package, and all it does is to bring this app.
+                    Text("·")
+                    Text("Open it for the installer app").lineLimit(1)
                 }
             }
         case .failed(let reason):
@@ -122,7 +126,7 @@ struct DownloadRow: View {
             RoundButton(title: "Pause", symbol: "pause.fill", subject: download.name, action: only.pause)
         case .scheduled:
             RoundButton(title: "Start Now", symbol: "play.fill", subject: download.name, action: only.startNow)
-        case .unpacking:
+        case .unpacking, .comparing:
             ProgressView().controlSize(.small).frame(width: 36)
         case .paused:
             RoundButton(title: "Resume", symbol: "play.fill", subject: download.name, action: only.resume)

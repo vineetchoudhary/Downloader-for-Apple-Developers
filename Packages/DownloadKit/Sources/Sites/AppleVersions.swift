@@ -1,6 +1,6 @@
 import Foundation
 
-/// A version of Xcode, or of the system for a device. The lists are kept by people who follow what Apple publishes.
+/// A version of Xcode, of the system for a device, or of an installer for macOS.
 public struct AppleVersion: Sendable, Equatable, Identifiable {
     /// Such as "Xcode 27.3 beta 2".
     public let name: String
@@ -12,6 +12,8 @@ public struct AppleVersion: Sendable, Equatable, Identifiable {
     public let neededMacOS: String?
     /// Whether Apple still lets devices install it. Nil if it doesn't need that.
     public let isSigned: Bool?
+    /// Nil if it isn't an installer for macOS.
+    public var macs: Macs?
     public let file: FileList.File
 
     public var id: URL { file.link }
@@ -21,6 +23,13 @@ public struct AppleVersion: Sendable, Equatable, Identifiable {
         /// Meant to be the final version, but not yet for everyone.
         case candidate
         case final
+    }
+
+    /// Which Macs an installer is for.
+    public enum Macs: Sendable {
+        case appleSilicon, alsoIntel
+        /// Those that had just come out. Until the next version, Apple has a build of its own for them.
+        case fewNew
     }
 }
 
@@ -85,7 +94,7 @@ public struct AppleDevice: Sendable, Hashable, Identifiable {
     }
 }
 
-/// All devices, the newest of each kind first.
+/// All devices, the newest of each kind first. People who follow what Apple publishes keep this list, and the next two.
 public func appleDevices() async throws -> [AppleDevice] {
     try appleDevices(in: await answer(from: ipsw.appending(path: "devices")))
 }
@@ -107,6 +116,10 @@ private let ipsw = URL(string: "https://api.ipsw.me/v4")!
 private func answer(from address: URL) async throws -> Data {
     let session = URLSession(cookies: nil, timeout: 20)
     defer { session.finishTasksAndInvalidate() }
+    return try await answer(from: address, in: session)
+}
+
+func answer(from address: URL, in session: URLSession) async throws -> Data {
     let (data, response) = try await session.data(from: address)
     guard response.isGood else { throw LinkProblem.siteError((response as? HTTPURLResponse)?.statusCode ?? 0) }
     return data

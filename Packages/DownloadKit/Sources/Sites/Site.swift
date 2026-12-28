@@ -27,6 +27,8 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         case byDevice(api: URL)
         /// Nowhere. Apple signs its files, which proves more.
         case signedInstead
+        /// In a list of its pieces next to the file. Apple has one for each installer of macOS.
+        case inPieces
     }
 
     /// Links that stand for several files, for someone to choose from.
@@ -41,6 +43,8 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         case xcode
         /// The systems of all devices.
         case devices
+        /// The installers for macOS.
+        case macOS
     }
 
     public init(id: UUID = UUID(), name: String, homePage: URL) {
@@ -72,7 +76,7 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         if case .signedInstead = checksums { true } else { false }
     }
 
-    /// Whether signing in could help when a file is refused. ipsw.me only lists files that Apple has for everyone.
+    /// Whether signing in could help when a file is refused. Two sites only list files that Apple has for everyone.
     var hasAccounts: Bool { signInCookies != [] }
 
     /// Whether both start on the same page.
@@ -81,7 +85,7 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         return homePage.shortHost == other.homePage.shortHost && path(of: self) == path(of: other)
     }
 
-    public static let builtIn = [appleDeveloper, gitHub, huggingFace, ipsw]
+    public static let builtIn = [appleDeveloper, gitHub, huggingFace, ipsw, macOS]
 
     public static let appleDeveloper = Site(
         id: UUID(uuidString: "6B1C0A52-6D0C-4B0E-9B8D-0D6B3C7F2A11")!,
@@ -125,6 +129,17 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         signInCookies: [],
         checksums: .byDevice(api: URL(string: "https://api.ipsw.me/v4")!),
         versions: .devices
+    )
+
+    /// The installers that Software Update gets from Apple. Its page explains how to use them.
+    public static let macOS = Site(
+        id: UUID(uuidString: "8C2E6F10-5B7A-4D39-A1E4-3F90D7B25C6E")!,
+        name: "macOS Installers",
+        homePage: URL(string: "https://support.apple.com/102662")!,
+        hosts: ["swcdn.apple.com"],
+        signInCookies: [],
+        checksums: .inPieces,
+        versions: .macOS
     )
 
     #if DEBUG

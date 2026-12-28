@@ -175,7 +175,10 @@ struct ChosenMenu: View {
         if chosen.canPause { Button("Pause", action: chosen.pause) }
         if chosen.canResume { Button("Resume", action: chosen.resume) }
         if chosen.canTryAgain { Button("Try Again", action: chosen.tryAgain) }
-        if chosen.canStopFinalStep { Button("Stop Unpacking", action: chosen.stopFinalStep) }
+        if chosen.canStopFinalStep {
+            let isUnpacking = chosen.downloads.contains { $0.state == .unpacking }
+            Button(isUnpacking ? "Stop Unpacking" : "Skip the Check", action: chosen.stopFinalStep)
+        }
         Button(chosen.downloads.count == 1 ? "Copy Link" : "Copy Links", action: chosen.copyLinks)
         Divider()
         if chosen.hasFiles { Button("Move to Trash", action: chosen.moveToTrash) }

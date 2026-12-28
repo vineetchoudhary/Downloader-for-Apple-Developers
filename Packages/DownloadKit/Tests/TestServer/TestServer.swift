@@ -43,17 +43,21 @@ public final class TestServer: Sendable {
         public var connectionLimit: Int?
         /// What the others get. Without it, the server hangs up.
         public var refusal: String?
-        /// Small texts, by their path. One can lead on to another, as in long lists.
+        /// Small files, by their path. One can lead on to another, as in long lists.
         public var pages: [String: Page] = [:]
     }
 
     public struct Page: Sendable {
         let type: String
-        let text: String
+        let body: Data
         let next: String?
 
         public init(_ text: String, type: String = "text/plain", next: String? = nil) {
-            self.text = text
+            self.init(Data(text.utf8), type: type, next: next)
+        }
+
+        public init(_ body: Data, type: String = "application/octet-stream", next: String? = nil) {
+            self.body = body
             self.type = type
             self.next = next
         }
@@ -145,7 +149,7 @@ public final class TestServer: Sendable {
         let path = String(request.path.split(separator: "?")[0])
         if let outage = state.withLock({ $0.behavior.outage }) { return .page("Come back later", status: outage) }
         if let page = state.withLock({ $0.behavior.pages[request.path] ?? $0.behavior.pages[path] }) {
-            var response = Response(headers: [("Content-Type", page.type)], body: Data(page.text.utf8))
+            var response = Response(headers: [("Content-Type", page.type)], body: page.body)
             if let next = page.next { response.headers.append(("Link", "<\(address.absoluteString)\(next)>; rel=\"next\"")) }
             return response
         }
