@@ -1,0 +1,145 @@
+import Sites
+import SwiftUI
+
+/// All versions of Xcode, or of the system for a device, to download with one click.
+struct VersionsView: View {
+    let site: Site
+    /// Nil for Xcode.
+    var device: AppleDevice?
+    @Environment(AppModel.self) private var app
+    @State private var versions: [AppleVersion] = []
+    @State private var problem: String?
+    @State private var isLoading = true
+    @State private var query = ""
+    @State private var position = ScrollPosition(edge: .top)
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                let old = shown.filter { $0.isSigned == false }
+                let new = shown.filter { $0.isSigned != false }
+                // Without a choice between the two, there is nothing to explain.
+                if versions.contains(where: { $0.isSigned == false }), !new.isEmpty {
+                    header("Can be installed", "Apple still signs these versions.")
+                }
+                rows(for: new)
+                if !old.isEmpty {
+                    header(
+                        "Can't be installed any more",
+                        device?.isVirtual == true
+                            ? "Apple no longer signs these versions for virtual machines, only for Macs."
+                            : "Apple no longer signs these versions, so the device refuses them."
+                    )
+                }
+                rows(for: old)
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 18)
+            // Without a new identity, a shorter list can stay blank if the longer one was scrolled down.
+            .id(query)
+        }
+        .scrollPosition($position)
+        .onChange(of: query) { position.scrollTo(edge: .top) }
+        .overlay {
+            ListStatus(isLoading: isLoading, problem: problem, query: shown.isEmpty ? query : nil) { await load() }
+            if !isLoading, problem == nil, versions.isEmpty {
+                ContentUnavailableView(
+                    "No System Files", systemImage: device?.symbol ?? "doc",
+                    description: Text("Apple updates this device only over the air, and doesn't offer files for it.")
+                )
+            }
+        }
+        .searchable(text: $query, prompt: device == nil ? "Search Xcode versions" : "Search versions")
+        .navigationTitle(device?.name ?? site.name)
+        .navigationSubtitle(device?.identifier ?? "Xcode")
+        .toolbar { ToolbarItem { WebsiteButton(site: site) } }
+        .task { await load() }
+    }
+
+    private func header(_ title: String, _ explanation: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.title3.bold())
+            Text(explanation).font(.callout).foregroundStyle(.secondary)
+        }
+        .padding(.top, 20)
+        .padding(.bottom, 6)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func rows(for versions: [AppleVersion]) -> some View {
+        ForEach(versions) { version in
+            row(for: version)
+            if version.id != versions.last?.id { Divider().padding(.leading, 46) }
+        }
+    }
+
+    private func row(for version: AppleVersion) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: device?.symbol ?? site.symbol)
+                .font(.title2)
+                .foregroundStyle(color(of: version))
+                .frame(width: 32)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(version.name).font(.headline)
+                    if version.stage == .beta {
+                        Text("Beta")
+                            .font(.caption.bold())
+                            .foregroundStyle(.purple)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(.purple.opacity(0.14), in: .capsule)
+                    }
+                }
+                Text(facts(about: version).joined(separator: "  ·  "))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            Spacer()
+            let isUnderWay = app.downloads.downloads.contains { $0.link == version.file.link && !$0.isFinished }
+            Button(isUnderWay ? "In the List" : "Download") {
+                if isUnderWay { app.selection = .all } else { app.add(version, from: site) }
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .accessibilityLabel("Download \(version.name)")
+        }
+        .padding(.vertical, 12)
+    }
+
+    private func color(of version: AppleVersion) -> Color {
+        if version.isSigned == false { return .secondary }
+        return version.stage == .final ? .accentColor : .purple
+    }
+
+    private func facts(about version: AppleVersion) -> [String] {
+        [
+            version.build,
+            version.date?.formatted(date: .abbreviated, time: .omitted),
+            version.file.size.map(sizeText),
+            version.neededMacOS.map { "Needs macOS \($0) or later" },
+        ].compactMap(\.self).filter { !$0.isEmpty }
+    }
+
+    private var shown: [AppleVersion] {
+        query.isEmpty ? versions : versions.filter {
+            $0.name.localizedStandardContains(query) || $0.build.localizedStandardContains(query)
+        }
+    }
+
+    private func load() async {
+        isLoading = true
+        problem = nil
+        do {
+            versions = if let device { try await systemVersions(for: device) } else { try await xcodeVersions() }
+        } catch {
+            if Task.isCancelled { return }
+            versions = []
+            problem = error.localizedDescription
+        }
+        isLoading = false
+    }
+}

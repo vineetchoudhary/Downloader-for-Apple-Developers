@@ -55,13 +55,16 @@ import Testing
         }
     }
 
-    /// Stands in for a rare problem in macOS, where aria2 can't find its settings.
-    @Test func triesAgainWhenTheSettingsAreMissing() async throws {
+    /// Stands in for a rare problem in macOS, where aria2 can't find its settings, and for a port that is just taken.
+    @Test(arguments: [
+        "Configuration file /dev/stdin is not found.", "12/28 15:59:12 [ERROR] IPv4 RPC: failed to bind TCP port 53207",
+    ])
+    func triesAgainAfterAPassingProblem(message: String) async throws {
         try await withTemporaryFolder { folder in
             let program = folder.appending(path: "aria2c")
             try Data("""
                 #!/bin/sh
-                if mkdir "$0.tried" 2>/dev/null; then echo "Configuration file /dev/stdin is not found."; exit 1; fi
+                if mkdir "$0.tried" 2>/dev/null; then echo "\(message)"; exit 1; fi
                 exec "\(aria2.path(percentEncoded: false))" "$@"
 
                 """.utf8).write(to: program)

@@ -18,6 +18,8 @@ public final class DownloadList {
         didSet {
             guard settings != oldValue else { return }
             updateWakefulness()
+            if settings.quietHours != oldValue.quietHours { watchQuietHours() }
+            turns.startNext()
             Task { await applySettings() }
         }
     }
@@ -27,6 +29,13 @@ public final class DownloadList {
     /// The newest comes first.
     public private(set) var downloads: [Download]
     public private(set) var engineState = EngineState.stopped
+    /// What someone can choose from, for downloads that turned out to be several files.
+    public private(set) var fileLists: [Download.ID: FileList] = [:]
+    /// When the quiet hours end. Nil outside of them.
+    public private(set) var quietUntil: Date?
+
+    /// Called when a download comes to an end, or needs someone. Not after a pause.
+    @ObservationIgnored public var didStop: ((Download) -> Void)?
 
     public var active: [Download] { downloads.filter(\.isActive) }
     public var bytesPerSecond: Int64 { active.reduce(0) { $0 + $1.bytesPerSecond } }
@@ -36,26 +45,59 @@ public final class DownloadList {
     @ObservationIgnored private let file: URL?
     /// How long to wait before trying a lost connection again.
     @ObservationIgnored private let retryDelay: Duration
+    @ObservationIgnored private let now: () -> Date
+    /// How often to look at the clock. It can jump, for example when the Mac wakes up.
+    @ObservationIgnored private let clockInterval: Duration
+    /// Tests have neither Apple's certificate nor a site that is known for its limits.
+    @ObservationIgnored var testRoot: SecCertificate?
+    @ObservationIgnored var publishedLimit: (String) -> Int? = publishedConnectionLimit(of:)
+    @ObservationIgnored var discard: (URL) -> Void = { try? FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     @ObservationIgnored private var engineOptions = EngineOptions()
+    @ObservationIgnored private var turns: Turns!
+    /// How many connections each host put up with, if it refused more.
+    @ObservationIgnored private var learnedLimits: [String: Int] = [:]
+    /// Where each download is in the list. Models can have thousands of files, so searching takes too long.
+    @ObservationIgnored private var places: [Download.ID: Int] = [:]
+    /// Hosts that can't be reached right now, and the download that keeps trying.
+    @ObservationIgnored private var unreachable: [String: Download.ID] = [:]
     @ObservationIgnored private var tasks: [Download.ID: Task<Void, Never>] = [:]
     @ObservationIgnored private var launch: Task<Void, any Error>?
     @ObservationIgnored private var wakefulness: (any NSObjectProtocol)?
+    /// Whether the list has changed since someone looked if the Mac has to stay awake.
+    @ObservationIgnored private var isNews = false
+    @ObservationIgnored private var clock: Task<Void, Never>?
+    @ObservationIgnored private var saving: Task<Void, Never>?
 
     /// - Parameter file: Where to save the list. Without it, the list is gone after quitting.
     public init(
         engine: DownloadEngine, sites: SiteList, settings: DownloadSettings = DownloadSettings(), savedAt file: URL?,
-        retryDelay: Duration = .seconds(10)
+        retryDelay: Duration = .seconds(10), clockInterval: Duration = .seconds(30), now: @escaping () -> Date = { Date() }
     ) {
         self.engine = engine
         self.sites = sites
         self.settings = settings
         self.file = file
         self.retryDelay = retryDelay
+        self.clockInterval = clockInterval
+        self.now = now
         downloads = file.flatMap { try? JSONDecoder().decode([Download].self, from: Data(contentsOf: $0)) } ?? []
+        // The file was complete already.
+        for index in downloads.indices where downloads[index].state == .unpacking {
+            downloads[index].state = .finished(isVerified: false)
+        }
+        updatePlaces()
+        turns = Turns { [unowned self] in isFull } mayStart: { [unowned self] in mayStart($0) }
+        watchQuietHours()
     }
 
     public subscript(id: Download.ID) -> Download? {
-        downloads.first { $0.id == id }
+        let downloads = downloads
+        return places[id].map { downloads[$0] }
+    }
+
+    /// Has to follow whenever a download is added or taken off.
+    private func updatePlaces() {
+        places = Dictionary(downloads.enumerated().map { ($1.id, $0) }) { first, _ in first }
     }
 
     // MARK: Engine
@@ -68,9 +110,17 @@ public final class DownloadList {
 
     /// Stops everything. Whatever was under way continues at the next start.
     public func stopEngine() async {
-        save()
-        for task in tasks.values { task.cancel() }
+        saveNow()
+        let tasks = Array(tasks.values)
+        for task in tasks { task.cancel() }
         await engine.stop()
+        // Someone may be waiting to quit. But a half unpacked Xcode shouldn't stay behind.
+        await withTaskGroup { group in
+            group.addTask { for task in tasks { await task.value } }
+            group.addTask { try? await Task.sleep(for: .seconds(2)) }
+            await group.next()
+            group.cancelAll()
+        }
         engineState = .stopped
     }
 
@@ -94,9 +144,7 @@ public final class DownloadList {
 
     private func applySettings() async {
         let text = settings.engineOptions
-        try? await engine.setLimits(
-            downloadsAtOnce: settings.downloadsAtOnce, bytesPerSecond: settings.bytesPerSecond
-        )
+        try? await engine.setSpeedLimit(speedLimit)
         let result: (options: EngineOptions, problem: String?)
         do {
             result = (try await engine.options(from: text), nil)
@@ -121,8 +169,13 @@ public final class DownloadList {
 
     /// Downloads a file that someone chose on a site's own page.
     ///
-    /// - Parameter waiting: The download that the page was opened for, if any.
-    public func add(_ file: RemoteFile, from site: Site, to folder: URL, for waiting: Download.ID? = nil) {
+    /// - Parameters:
+    ///   - own: The download that the browser has started, if nobody else can get the file.
+    ///   - waiting: The download that the page was opened for, if any.
+    public func add(
+        _ file: RemoteFile, startedAs own: BrowserDownload? = nil, from site: Site, to folder: URL,
+        for waiting: Download.ID? = nil
+    ) {
         // Signing in again leads to a file that is already partly here.
         let known = downloads.first { download in
             guard !download.isFinished else { return false }
@@ -131,21 +184,57 @@ public final class DownloadList {
             return (isSameName || download.link == file.source) && download.isSame(as: file)
         }
         if known == nil {
-            run(insert(file.source, siteID: site.id, folder: folder), with: file)
+            run(insert(file.source, siteID: site.id, folder: folder), with: file, startedAs: own)
         } else if let known, !known.isActive {
             update(known.id) {
                 $0.link = file.source
                 $0.siteID = site.id
             }
-            run(known.id, with: file)
+            run(known.id, with: file, startedAs: own)
+        } else if let own {
+            Task { await own.cancel() }
         }
         // The same sign-in is good for everything else that was waiting for it.
         for other in downloads where other.siteID == site.id && other.state == .needsSignIn { resume(other.id) }
     }
 
+    /// Downloads the files that someone chose from a list.
+    ///
+    /// - Parameters:
+    ///   - site: Whose sign-in the files need, if any.
+    ///   - folder: Gets the files, with any folders that they belong in.
+    ///   - waiting: The download that turned out to be this list, if any. The files take its place.
+    public func add(
+        _ files: [FileList.File], from list: FileList, on site: Site? = nil, to folder: URL, for waiting: Download.ID? = nil
+    ) {
+        if let waiting { remove(waiting) }
+        let batch = files.count > 1 ? Download.Batch(id: UUID(), name: list.title, folder: folder) : nil
+        let known = Set(downloads.filter { !$0.isFinished }.map(\.link))
+        let new = files.filter { !known.contains($0.link) }.map { file in
+            let names = file.path.split(separator: "/").map { safeFileName(String($0)) }
+            var download = Download(
+                link: file.link, siteID: (site ?? sites.site(for: file.link))?.id,
+                folder: names.dropLast().reduce(folder) { $0.appending(component: $1, directoryHint: .isDirectory) }
+            )
+            download.originalName = names.last
+            download.batch = batch
+            download.sha256 = file.sha256
+            download.bytesTotal = file.size
+            return download
+        }
+        downloads.insert(contentsOf: new, at: 0)
+        updatePlaces()
+        listDidChange()
+        for download in new { run(download.id) }
+        for link in files.map(\.link) where known.contains(link) {
+            downloads.first { $0.link == link }.map { resume($0.id) }
+        }
+    }
+
     private func insert(_ link: URL, siteID: Site.ID?, folder: URL) -> Download.ID {
-        let download = Download(id: UUID(), link: link, siteID: siteID, folder: folder)
+        let download = Download(link: link, siteID: siteID, folder: folder)
         downloads.insert(download, at: 0)
+        updatePlaces()
         listDidChange()
         return download.id
     }
@@ -159,48 +248,72 @@ public final class DownloadList {
     public func pause(_ id: Download.ID) {
         guard let download = self[id], download.isActive else { return }
         tasks[id]?.cancel()
+        // Everything has arrived by then, so there is nothing to continue.
+        let isComplete = download.state == .unpacking
         update(id) {
-            $0.state = .paused
+            $0.state = isComplete ? .finished(isVerified: false) : .paused
             $0.bytesPerSecond = 0
         }
     }
 
+    /// Leaves out those that would have to start over.
     public func pauseAll() {
-        for download in active { pause(download.id) }
+        for download in active where !download.isInBrowser && download.state != .unpacking { pause(download.id) }
     }
 
     public func resumeAll() {
         for download in downloads where download.state == .paused { resume(download.id) }
     }
 
+    /// Doesn't wait for the end of the quiet hours.
+    public func startNow(_ id: Download.ID) {
+        update(id) { $0.ignoresQuietHours = true }
+        turns.startNext()
+    }
+
     /// Takes a download off the list. A finished file stays; an unfinished one is deleted.
-    public func remove(_ id: Download.ID) {
-        guard let index = downloads.firstIndex(where: { $0.id == id }) else { return }
-        let download = downloads.remove(at: index)
+    public func remove(_ id: Download.ID) { remove([id]) }
+
+    public func remove(_ ids: some Sequence<Download.ID>) {
+        let ids = Set(ids)
+        let removed = downloads.filter { ids.contains($0.id) }
+        downloads.removeAll { ids.contains($0.id) }
+        updatePlaces()
+        for id in ids where fileLists[id] != nil { fileLists[id] = nil }
         listDidChange()
-        let task = tasks.removeValue(forKey: id)
-        task?.cancel()
-        guard !download.isFinished, download.fileName != nil else { return }
-        Task {
-            await task?.value
-            deleteUnfinishedFiles(of: download)
+        for download in removed {
+            let task = tasks.removeValue(forKey: download.id)
+            task?.cancel()
+            guard !download.isFinished, download.fileName != nil else { continue }
+            Task {
+                await task?.value
+                deleteUnfinishedFiles(of: download)
+                if let batch = download.batch { deleteEmptyFolders(from: download.folder, upTo: batch.folder) }
+            }
         }
     }
 
     public func removeFinished() {
-        downloads.removeAll(where: \.isFinished)
-        listDidChange()
+        remove(downloads.filter(\.isFinished).map(\.id))
     }
 
     // MARK: Downloading
 
-    private func run(_ id: Download.ID, with file: RemoteFile? = nil) {
+    private func run(_ id: Download.ID, with file: RemoteFile? = nil, startedAs own: BrowserDownload? = nil) {
         let previous = tasks[id]
-        update(id) { $0.state = .connecting }
+        update(id) {
+            $0.state = .connecting
+            $0.remark = nil
+            $0.differsFromList = nil
+        }
         tasks[id] = Task {
             // After a pause, the engine may still be letting go of the file.
             await previous?.value
-            await follow(id, startingWith: file)
+            if let file, let own {
+                await follow(own, of: file, for: id)
+            } else {
+                await follow(id, startingWith: file)
+            }
         }
     }
 
@@ -210,61 +323,115 @@ public final class DownloadList {
         var isResumable = false
         /// How much was here the last time something went wrong.
         var bytesAtSetback: Int64?
+        /// Where it is trying to get by with fewer connections.
+        var hosts: Set<String> = []
+        defer { stopTrying(id) }
         while !Task.isCancelled, let download = self[id] {
             do {
+                // Someone may have to sign in or choose, so what is behind a link gets settled right away. Only
+                // the file itself waits for its turn.
+                if file == nil, download.fileName == nil, download.originalName == nil {
+                    let found = try await lookUp(download, on: sites.site(withID: download.siteID))
+                    update(id) {
+                        $0.originalName = safeFileName(found.name)
+                        $0.bytesTotal = found.size
+                    }
+                    file = found
+                }
+                if !turns.isFree(for: id) { update(id) { $0.state = waitingState(of: $0) } }
+                let start = ContinuousClock.now
+                await turns.wait(id)
+                defer { turns.finish(id) }
+                guard !Task.isCancelled, let download = self[id] else { return }
+                // By now, a signed link may have run out.
+                if ContinuousClock.now - start > .seconds(30) { file = nil }
+                update(id) { $0.state = .connecting }
                 try await launchEngine()
                 let site = sites.site(withID: download.siteID)
-                let link = file?.source ?? download.link
-                async let sha256 = sites.publishedSHA256(of: link, on: site)
                 let current = if let file { file } else { try await lookUp(download, on: site) }
                 // Its link may no longer be good in the next round.
                 file = nil
+                stopTrying(id)
                 isResumable = current.isResumable
+                hosts.formUnion([download.link.shortHost, current.link.shortHost])
+                let sha256 = if let known = download.sha256 { PublishedSHA256(known, isCertain: true) } else {
+                    await sites.publishedSHA256(of: current, on: site)
+                }
                 try await fetch(current, sha256: sha256, for: id)
-                return
             } catch {
                 guard !Task.isCancelled, let download = self[id] else { return }
                 if error as? EngineError == .stopped { engineState = .stopped }
                 update(id) { $0.bytesPerSecond = 0 }
                 let isStuck = bytesAtSetback == download.bytesDone
-                switch nextStep(after: error, for: download, isStuck: isStuck, isResumable: isResumable) {
+                let mayUseFewer = hosts.contains { (connectionLimit(of: $0) ?? settings.connectionsPerFile) > 1 }
+                switch nextStep(
+                    after: error, for: download, isStuck: isStuck, isResumable: isResumable, mayUseFewer: mayUseFewer
+                ) {
                 case .lookAgain:
                     bytesAtSetback = download.bytesDone
                     update(id) { $0.state = .connecting }
+                case .useFewerConnections:
+                    bytesAtSetback = download.bytesDone
+                    for host in hosts {
+                        let limit = min(connectionLimit(of: host) ?? 16, settings.connectionsPerFile)
+                        learnedLimits[host] = limit > 4 ? 4 : 1
+                    }
+                    update(id) { $0.state = .connecting }
+                    // The site has to notice first that the others are gone.
+                    try? await Task.sleep(for: retryDelay)
                 case .startOver:
                     startOver(id)
                     bytesAtSetback = 0
                     update(id) { $0.state = .connecting }
+                case .waitForTurn: break
                 case .waitForConnection:
+                    unreachable[download.link.shortHost] = unreachable[download.link.shortHost] ?? id
                     update(id) { $0.state = .offline }
                     try? await Task.sleep(for: retryDelay)
                 case .stop(let state):
+                    // It made no difference, so it wasn't the number of connections.
+                    if case .failed = state { for host in hosts { learnedLimits[host] = nil } }
                     update(id) { $0.state = state }
                     return
                 }
+                continue
             }
+            return await unpack(id)
         }
     }
 
     private enum NextStep {
-        case lookAgain, startOver, waitForConnection, stop(Download.State)
+        case lookAgain, useFewerConnections, startOver, waitForTurn, waitForConnection, stop(Download.State)
     }
 
     /// Many problems go away with a fresh link, for example when a signed one has expired. If not, the site
     /// gives a better reason than aria2 can. This can go on for as long as each round brings in more of the file.
     private func nextStep(
-        after error: any Error, for download: Download, isStuck: Bool, isResumable: Bool
+        after error: any Error, for download: Download, isStuck: Bool, isResumable: Bool, mayUseFewer: Bool
     ) -> NextStep {
         switch error {
+        case DownloadProblem.heldBack: return .waitForTurn
         case DownloadProblem.needsSignIn: return .stop(.needsSignIn)
+        case DownloadProblem.severalFiles(let list):
+            fileLists[download.id] = list
+            return .stop(.hasFiles)
+        case DownloadProblem.webPage where download.fileName == nil || download.needsPage == true:
+            return .stop(.needsChoice)
         // Where there used to be a file, a page can only mean that the site doesn't know us any more.
-        case DownloadProblem.webPage: return .stop(download.fileName == nil ? .needsChoice : .needsSignIn)
-        case let error as URLError where error.isAboutConnection && download.bytesDone > 0: return .waitForConnection
+        case DownloadProblem.webPage: return .stop(.needsSignIn)
+        // If nothing is known about the file yet, the link may simply be wrong.
+        case let error as URLError where error.isAboutConnection && (download.bytesDone > 0 || download.originalName != nil):
+            return .waitForConnection
         // At first, an expired sign-in looks the same. And if the site did offer to continue, it is probably
         // only in trouble, so what is already here stays.
         case DownloadProblem.engine(.cannotContinue) where isStuck && !isResumable && download.bytesDone > 0:
             return .startOver
-        case DownloadProblem.engine(.refused), DownloadProblem.engine(.cannotContinue),
+        case DownloadProblem.engine(.busy) where mayUseFewer: return .useFewerConnections
+        // Some sites say nothing about it, and just hang up.
+        case DownloadProblem.engine(.refused) where isStuck && mayUseFewer,
+             DownloadProblem.engine(.noConnection) where isStuck && mayUseFewer:
+            return .useFewerConnections
+        case DownloadProblem.engine(.refused), DownloadProblem.engine(.busy), DownloadProblem.engine(.cannotContinue),
              DownloadProblem.engine(.noConnection), DownloadProblem.engine(.other),
              DownloadProblem.notTheFile, EngineError.stopped:
             return isStuck ? .stop(.failed(error.localizedDescription)) : .lookAgain
@@ -275,24 +442,21 @@ public final class DownloadList {
     private func lookUp(_ download: Download, on site: Site?) async throws -> RemoteFile {
         switch try await sites.lookUp(download.link, referer: download.referer, as: site) {
         case .file(let file): return file
+        case .files(let list): throw DownloadProblem.severalFiles(list)
         case .signIn: throw DownloadProblem.needsSignIn
         case .webPage: throw DownloadProblem.webPage
         }
     }
 
     /// Hands a file to the engine and keeps its row up to date until it is complete.
-    private func fetch(_ file: RemoteFile, sha256: String?, for id: Download.ID) async throws {
+    private func fetch(_ file: RemoteFile, sha256: PublishedSHA256?, for id: Download.ID) async throws {
         try Task.checkCancellation()
         guard let download = prepare(id, for: file) else { return }
-        do {
-            try FileManager.default.createDirectory(at: download.folder, withIntermediateDirectories: true)
-        } catch {
-            throw DownloadProblem.noFolder(download.folder)
-        }
-        try checkSpace(for: download)
+        try makeRoom(for: download)
         let transfer = try await engine.add(
             file.link, named: download.unfinishedFile.lastPathComponent, in: download.folder,
-            headers: file.headers, sha256: sha256, connections: settings.connectionsPerFile, options: engineOptions
+            headers: file.headers, sha256: sha256?.value, connections: settings.connectionsPerFile, options: engineOptions,
+            connectionLimit: [download.link, file.link].compactMap { connectionLimit(of: $0.shortHost) }.min()
         )
         do {
             while true {
@@ -305,6 +469,7 @@ public final class DownloadList {
                 update(id) { $0.follow(status) }
                 if case .failed(let failure) = status.state { throw DownloadProblem.engine(failure) }
                 if status.state == .finished { return try finish(id, isVerified: sha256 != nil) }
+                if self[id].map(isHeldBack) == true { throw DownloadProblem.heldBack }
                 try await Task.sleep(for: .milliseconds(500))
             }
         } catch {
@@ -313,7 +478,17 @@ public final class DownloadList {
             switch error {
             case DownloadProblem.notTheFile where download.bytesDone > 0: break
             // Nothing that arrived is of any use.
-            case DownloadProblem.notTheFile, DownloadProblem.engine(.damaged): startOver(id)
+            case DownloadProblem.notTheFile: startOver(id)
+            case DownloadProblem.engine(.damaged) where sha256?.isCertain == true: startOver(id)
+            // The checksum may be wrong itself, so someone has to decide. Without the progress, trying again
+            // starts over.
+            case DownloadProblem.engine(.damaged):
+                try? FileManager.default.removeItem(at: download.progressFile)
+                update(id) {
+                    $0.bytesDone = $0.bytesTotal ?? $0.bytesDone
+                    $0.differsFromList = true
+                }
+                throw DownloadProblem.differsFromList
             default: break
             }
             throw error
@@ -326,10 +501,11 @@ public final class DownloadList {
         if download.fileName == nil {
             // One that has only just started has no file yet, but its name is taken.
             let taken = downloads.filter { !$0.isFinished && $0.folder == download.folder }.compactMap(\.fileName)
-            let name = unusedFileName(safeFileName(file.name), in: download.folder, reserved: Set(taken))
+            let wanted = download.originalName ?? safeFileName(file.name)
+            let name = unusedFileName(wanted, in: download.folder, reserved: Set(taken))
             update(id) {
                 $0.fileName = name
-                $0.originalName = safeFileName(file.name)
+                $0.originalName = wanted
             }
         } else if !download.isSame(as: file) || !download.progressFile.exists {
             startOver(id)
@@ -344,7 +520,12 @@ public final class DownloadList {
     }
 
     /// Says so right away if a file won't fit, instead of after filling the disk with most of it.
-    private func checkSpace(for download: Download) throws {
+    private func makeRoom(for download: Download) throws {
+        do {
+            try FileManager.default.createDirectory(at: download.folder, withIntermediateDirectories: true)
+        } catch {
+            throw DownloadProblem.noFolder(download.folder)
+        }
         let keys: Set<URLResourceKey> = [.volumeAvailableCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
         guard let total = download.bytesTotal, let volume = try? download.folder.resourceValues(forKeys: keys)
         else { return }
@@ -372,11 +553,87 @@ public final class DownloadList {
             name = unusedFileName(name, in: download.folder)
             try FileManager.default.moveItem(at: file, to: download.folder.appending(path: name))
         }
+        let isXcode = sites.site(withID: download.siteID)?.isApples == true && AppleArchive.isArchive(name)
         update(id) {
             $0.fileName = name
             $0.bytesTotal = $0.bytesDone
             $0.bytesPerSecond = 0
-            $0.state = .finished(isVerified: isVerified)
+            $0.state = isXcode && settings.unpacksXcode ? .unpacking : .finished(isVerified: isVerified)
+        }
+    }
+
+    /// Takes Xcode out of its archive, if Apple has signed that.
+    private func unpack(_ id: Download.ID) async {
+        guard let download = self[id], download.state == .unpacking else { return }
+        let file = download.folder.appending(path: download.name)
+        do {
+            let names = try await AppleArchive(file: file, testRoot: testRoot).unpack()
+            update(id) {
+                $0.isSignedByApple = true
+                $0.unpackedName = names.first
+                $0.state = .finished(isVerified: false)
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            if error as? AppleArchive.Problem == .notFromApple {
+                discard(file)
+                update(id) {
+                    $0.bytesDone = 0
+                    $0.state = .failed(error.localizedDescription)
+                }
+            } else {
+                update(id) {
+                    $0.remark = "Not unpacked: \(error.localizedDescription)"
+                    $0.state = .finished(isVerified: false)
+                }
+            }
+        }
+    }
+
+    /// Accepts a file that doesn't match its checksum, because lists can be wrong too.
+    public func keepAnyway(_ id: Download.ID) {
+        guard self[id]?.canKeepAnyway == true else { return }
+        do {
+            try finish(id, isVerified: false)
+            update(id) { $0.remark = "Doesn't match its checksum" }
+        } catch {
+            update(id) { $0.state = .failed(error.localizedDescription) }
+        }
+    }
+
+    /// Keeps a row up to date while the browser saves its file.
+    private func follow(_ own: BrowserDownload, of file: RemoteFile, for id: Download.ID) async {
+        do {
+            guard !Task.isCancelled, prepare(id, for: file) != nil else { throw CancellationError() }
+            // The browser can't continue what was here before.
+            startOver(id)
+            update(id) {
+                $0.needsPage = true
+                $0.isInBrowser = true
+            }
+            guard let download = self[id] else { throw CancellationError() }
+            try makeRoom(for: download)
+            own.save(to: download.unfinishedFile)
+            let interval = Duration.milliseconds(250)
+            while own.state == .running {
+                try await Task.sleep(for: interval)
+                update(id) {
+                    $0.bytesPerSecond = max(0, own.bytesDone - $0.bytesDone) * 4
+                    $0.bytesDone = own.bytesDone
+                    if $0.bytesDone > 0 { $0.state = .downloading }
+                }
+            }
+            if case .failed(let reason) = own.state { throw DownloadProblem.browser(reason) }
+            update(id) { $0.isInBrowser = false }
+            try finish(id, isVerified: false)
+        } catch {
+            await own.cancel()
+            startOver(id)
+            update(id) {
+                $0.isInBrowser = false
+                $0.bytesPerSecond = 0
+                if !(error is CancellationError) { $0.state = .failed(error.localizedDescription) }
+            }
         }
     }
 
@@ -392,23 +649,107 @@ public final class DownloadList {
         }
     }
 
+    /// Cancelling a model shouldn't leave its folders behind.
+    private func deleteEmptyFolders(from folder: URL, upTo top: URL) {
+        var folder = folder
+        while folder.path().hasPrefix(top.path()) {
+            guard rmdir(folder.path(percentEncoded: false)) == 0 else { return }
+            folder.deleteLastPathComponent()
+        }
+    }
+
+    // MARK: Taking turns
+
+    private var isFull: Bool { turns.running.count >= settings.downloadsAtOnce }
+
+    private func mayStart(_ id: Download.ID) -> Bool {
+        guard let download = self[id] else { return true }
+        if isHeldBack(download) { return false }
+        let host = download.link.shortHost
+        // One is enough to find out when it's back. Otherwise all files of a model would fail one after another.
+        if let other = unreachable[host], other != id { return false }
+        // The limit is for all files from there together.
+        return connectionLimit(of: host) == nil || !turns.running.contains { self[$0]?.link.shortHost == host }
+    }
+
+    /// Lets the others from the same host go on.
+    private func stopTrying(_ id: Download.ID) {
+        guard let host = unreachable.first(where: { $0.value == id })?.key else { return }
+        unreachable[host] = nil
+        turns.startNext()
+    }
+
+    private func connectionLimit(of host: String) -> Int? {
+        [publishedLimit(host), learnedLimits[host]].compactMap(\.self).min()
+    }
+
+    private func isHeldBack(_ download: Download) -> Bool {
+        quietUntil != nil && settings.quietHours?.effect == .pause && download.ignoresQuietHours != true
+    }
+
+    private func waitingState(of download: Download) -> Download.State {
+        isHeldBack(download) ? .scheduled : .queued
+    }
+
+    /// The lower of the two limits, if both apply.
+    private var speedLimit: Int64? {
+        var limits = [settings.bytesPerSecond]
+        if quietUntil != nil, case .slowDown(let bytesPerSecond) = settings.quietHours?.effect { limits.append(bytesPerSecond) }
+        return limits.compactMap(\.self).min()
+    }
+
+    private func watchQuietHours() {
+        clock?.cancel()
+        clock = nil
+        checkClock()
+        guard settings.quietHours != nil else { return }
+        clock = Task { [weak self, clockInterval] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: clockInterval)
+                self?.checkClock()
+            }
+        }
+    }
+
+    private func checkClock() {
+        let time = now()
+        let hours = settings.quietHours.flatMap { $0.contains(time) ? $0 : nil }
+        let end = hours?.nextChange(after: time)
+        guard end != quietUntil else { return }
+        quietUntil = end
+        Task { try? await engine.setSpeedLimit(speedLimit) }
+        for download in downloads where [.queued, .scheduled].contains(download.state) {
+            update(download.id) { $0.state = waitingState(of: $0) }
+        }
+        turns.startNext()
+    }
+
     // MARK: Saving
 
     private func update(_ id: Download.ID, _ change: (inout Download) -> Void) {
-        guard let index = downloads.firstIndex(where: { $0.id == id }) else { return }
-        let state = downloads[index].state
-        change(&downloads[index])
-        if downloads[index].state != state { listDidChange() }
+        guard let place = places[id] else { return }
+        let state = downloads[place].state
+        change(&downloads[place])
+        let download = downloads[place]
+        guard download.state != state else { return }
+        listDidChange()
+        if !download.isActive, download.state != .paused { didStop?(download) }
     }
 
+    /// Several changes often come at once, for example when a model with a thousand files is paused.
     private func listDidChange() {
         save()
-        updateWakefulness()
+        guard !isNews else { return }
+        isNews = true
+        Task {
+            isNews = false
+            updateWakefulness()
+        }
     }
 
     /// A Mac that goes to sleep stops downloading.
     private func updateWakefulness() {
-        let isBusy = settings.keepsMacAwake && active.contains { $0.state != .offline }
+        let isBusy = settings.keepsMacAwake && downloads.contains { $0.isActive && $0.state != .offline }
         if isBusy, wakefulness == nil {
             wakefulness = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Downloading files")
         } else if !isBusy, let wakefulness {
@@ -418,6 +759,16 @@ public final class DownloadList {
     }
 
     private func save() {
+        guard file != nil, saving == nil else { return }
+        saving = Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { saveNow() }
+        }
+    }
+
+    private func saveNow() {
+        saving?.cancel()
+        saving = nil
         guard let file else { return }
         try? JSONEncoder().encode(downloads).write(to: file, options: .atomic)
     }
@@ -454,20 +805,30 @@ extension URLError {
 private enum DownloadProblem: LocalizedError {
     case needsSignIn
     case webPage
+    case severalFiles(FileList)
     case notTheFile
+    /// The quiet hours have begun.
+    case heldBack
     case noFolder(URL)
     case noSpace(needed: Int64, free: Int64)
     case engine(Transfer.Failure)
+    /// Doesn't match a checksum that may be out of date.
+    case differsFromList
+    case browser(String)
 
     var errorDescription: String? {
         switch self {
-        case .needsSignIn, .webPage, .notTheFile: "The site sent something else instead of this file."
+        case .needsSignIn, .webPage, .severalFiles, .notTheFile, .heldBack:
+            "The site sent something else instead of this file."
+        case .differsFromList: "The file doesn't match the checksum next to it on the site. One of them may be out of date."
+        case .browser(let reason): "The download failed. \(reason)"
         case .noFolder(let folder):
             "The folder “\(folder.lastPathComponent)” isn't there. If it's on another disk, connect that and try again."
         case .noSpace(let needed, let free):
             "This needs \(needed.formatted(.byteCount(style: .file))), but the disk has only "
                 + "\(free.formatted(.byteCount(style: .file))) free."
         case .engine(.refused): "The site refused to send this file."
+        case .engine(.busy): "The site has too much to do right now. Try again later."
         case .engine(.cannotContinue): "The site didn't continue where this download stopped. Try again later."
         case .engine(.noConnection): "The connection was lost."
         case .engine(.diskFull): "There isn't enough free space on the disk."

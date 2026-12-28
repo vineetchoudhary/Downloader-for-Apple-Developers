@@ -7,7 +7,11 @@ public struct DownloadSettings: Sendable, Equatable {
     public var connectionsPerFile = 16
     /// For all downloads together. Nil for no limit.
     public var bytesPerSecond: Int64?
+    /// Nil if downloads never hold back.
+    public var quietHours: QuietHours?
     public var keepsMacAwake = true
+    /// Whether Xcode is unpacked once it has arrived. That includes a check of Apple's signature.
+    public var unpacksXcode = true
     /// More options for aria2, one per line, as name=value.
     public var engineOptions = ""
 

@@ -17,6 +17,8 @@ public struct Transfer: Sendable, Equatable {
     public enum Failure: Sendable, Equatable {
         /// The server answered, but not with the file.
         case refused
+        /// The server has too much to do, or doesn't want this many connections from one place.
+        case busy
         /// The server can only send the file from the start.
         case cannotContinue
         case noConnection
@@ -71,7 +73,9 @@ extension Transfer.Failure {
     /// The codes are listed under "Exit Status" in aria2's manual.
     init(code: String, message: String) {
         self = switch code {
-        case "3", "4", "22", "23", "24", "29": .refused
+        case "29": .busy
+        case "22" where message.contains("status=429"): .busy
+        case "3", "4", "22", "23", "24": .refused
         case "8": .cannotContinue
         case "2", "6", "19": .noConnection
         case "9": .diskFull

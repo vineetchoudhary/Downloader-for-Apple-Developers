@@ -4,18 +4,32 @@ import SwiftUI
 /// The list of downloads, with the field for a new one above it.
 struct DownloadsView: View {
     @Environment(AppModel.self) private var app
+    /// Batches that show their files.
+    @State private var open: Set<Download.Batch.ID> = []
 
     var body: some View {
+        let items = items
         ScrollView {
             LazyVStack(spacing: 0) {
-                ForEach(downloads) { download in
-                    DownloadRow(download: download)
-                    if download.id != downloads.last?.id { Divider().padding(.leading, 52) }
+                ForEach(items) { item in
+                    switch item {
+                    case .single(let download): DownloadRow(download: download)
+                    case .batch(let batch, let downloads):
+                        BatchRow(batch: batch, downloads: downloads, isOpen: isOpen(batch))
+                        if open.contains(batch.id) {
+                            ForEach(downloads) { download in
+                                Divider().padding(.leading, 104)
+                                DownloadRow(download: download, isPartOfBatch: true)
+                                    .padding(.leading, 52)
+                            }
+                        }
+                    }
+                    if item.id != items.last?.id { Divider().padding(.leading, 52) }
                 }
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 18)
-            .animation(.default, value: downloads.map(\.id))
+            .animation(.default, value: items.map(\.id))
         }
         .overlay { if downloads.isEmpty { emptyList } }
         .safeAreaBar(edge: .top, spacing: 0) {
@@ -33,11 +47,14 @@ struct DownloadsView: View {
             ToolbarItemGroup {
                 if app.downloads.active.isEmpty && app.canResume {
                     Button("Resume All", systemImage: "play") { app.downloads.resumeAll() }
+                        .help("Resume all downloads")
                 } else {
                     Button("Pause All", systemImage: "pause") { app.downloads.pauseAll() }
                         .disabled(app.downloads.active.isEmpty)
+                        .help("Pause all downloads")
                 }
                 Button("Open Downloads Folder", systemImage: "folder") { app.openFolder() }
+                    .help("Open the folder for downloads")
             }
         }
     }
@@ -48,6 +65,20 @@ struct DownloadsView: View {
         case .finished: app.downloads.downloads.filter(\.isFinished)
         default: app.downloads.downloads
         }
+    }
+
+    /// What belongs together is one item, in the place of its first download.
+    private var items: [ListItem] {
+        let downloads = downloads
+        var batches = Dictionary(grouping: downloads.filter { $0.batch != nil }) { $0.batch!.id }
+        return downloads.compactMap { download in
+            guard let batch = download.batch else { return .single(download) }
+            return batches.removeValue(forKey: batch.id).map { .batch(batch, $0) }
+        }
+    }
+
+    private func isOpen(_ batch: Download.Batch) -> Binding<Bool> {
+        Binding { open.contains(batch.id) } set: { if $0 { open.insert(batch.id) } else { open.remove(batch.id) } }
     }
 
     private var title: String {
@@ -61,6 +92,7 @@ struct DownloadsView: View {
     private var status: String {
         let active = app.downloads.active
         if active.isEmpty { return "Nothing active" }
+        if active.allSatisfy({ $0.state == .scheduled }) { return startText(app.downloads.quietUntil) }
         let speed = app.downloads.bytesPerSecond
         return "\(active.count) active" + (speed > 0 ? "  ·  \(speedText(speed))" : "")
     }
@@ -82,6 +114,18 @@ struct DownloadsView: View {
             }
             .padding(10)
             .background(.orange.opacity(0.15), in: .rect(cornerRadius: 10))
+        }
+    }
+}
+
+private enum ListItem: Identifiable {
+    case single(Download)
+    case batch(Download.Batch, [Download])
+
+    var id: UUID {
+        switch self {
+        case .single(let download): download.id
+        case .batch(let batch, _): batch.id
         }
     }
 }

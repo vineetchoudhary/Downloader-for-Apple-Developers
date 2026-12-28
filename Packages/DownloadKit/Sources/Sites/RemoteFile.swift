@@ -30,7 +30,8 @@ public struct RemoteFile: Sendable, Equatable {
         self.headers = headers
     }
 
-    init(_ response: URLResponse, at link: URL, from source: URL, headers: [String: String]) {
+    /// - Parameter name: What the page calls it, if it does.
+    init(_ response: URLResponse, at link: URL, from source: URL, named name: String? = nil, headers: [String: String]) {
         let http = response as? HTTPURLResponse
         // A compressed response has a different length from the file.
         let isCompressed = http?.value(forHTTPHeaderField: "Content-Encoding").map { $0 != "identity" } ?? false
@@ -38,12 +39,18 @@ public struct RemoteFile: Sendable, Equatable {
         self.init(
             source: source,
             link: link,
-            name: response.suggestedFilename ?? link.lastPathComponent,
+            name: name ?? response.suggestedFilename ?? link.lastPathComponent,
             size: size > 0 && !isCompressed ? size : nil,
             isResumable: http?.value(forHTTPHeaderField: "Accept-Ranges")?.lowercased() == "bytes",
             marks: Set(["ETag", "Last-Modified"].compactMap { http?.value(forHTTPHeaderField: $0) }),
             headers: headers
         )
+    }
+
+    /// Whether both can be the same version of the same file, by size and marks.
+    func isSame(as other: RemoteFile) -> Bool {
+        if let size, let otherSize = other.size, size != otherSize { return false }
+        return marks.isEmpty || other.marks.isEmpty || !marks.isDisjoint(with: other.marks)
     }
 }
 

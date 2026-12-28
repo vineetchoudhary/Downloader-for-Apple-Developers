@@ -8,11 +8,11 @@ If macOS says that `Downloader.app` will damage your computer, that's version 2.
 
 ## A site refuses the download
 
-- **The site refused access. The link may have expired.** Many download links only work for a short time. Get a new one from the site, or open the site from the sidebar and click the download there.
+- **The site refused access. The file may be gone, or the link may have expired.** Many download links only work for a short time. Get a new one from the site, or open the site from the sidebar and click the download there.
 - **The site doesn't have this file, or shows it only to people who are signed in.** Open the site from the sidebar, sign in, and click the download there.
 - **The site sent something else instead of this file.** That is usually a sign-in or error page. Open the site from the sidebar, and start the download there.
 
-If a site refuses only some of the time, try fewer **Connections per file** in the [settings](settings.md#general).
+- **The site has too much to do right now.** It turned the app away even with a single connection. Try again later.
 
 ## Signing in doesn't work
 
@@ -29,6 +29,16 @@ Open **System Settings > Privacy & Security > Files & Folders**, and allow the f
 ## The file arrived damaged
 
 The file doesn't match the checksum that the site publishes. Try again. If it happens again, tell the people who published the file.
+
+If the app says that the file **doesn't match the checksum next to it on the site**, the list there may simply be out of date. Try again first. If you trust the site, you can click **Keep Anyway**.
+
+## Xcode was moved to the Trash
+
+The archive isn't the way Apple signed it. It was damaged on the way, or someone has changed it. Click the round arrow to download it again.
+
+## Notifications don't appear
+
+Open **System Settings > Notifications**, choose Downloader for Mac, and allow them. They only come while the app is in the background.
 
 ## An update can't be installed
 

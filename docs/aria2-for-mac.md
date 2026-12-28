@@ -69,7 +69,7 @@ min-split-size=1M
 | 16 connections | With three options | By itself |
 | Files that need a sign-in | With cookies that you take from a browser | You [sign in inside the app](sites.md) |
 | After a restart | Type the command again | Continues when you open the app |
-| Checksums | You look them up | Compared by itself for [GitHub and Hugging Face](usage.md#checksums) |
+| Checksums | You look them up | Found and compared [by itself](usage.md#checksums) |
 | Torrents and Metalink | Yes | No |
 | Works on | Any Mac that Homebrew supports | macOS 26 or later, with Apple silicon |
 

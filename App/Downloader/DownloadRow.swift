@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 /// Says what is happening to one download, and offers the one thing to do about it.
 struct DownloadRow: View {
     let download: Download
+    /// Then the row above it says where the file is from.
+    var isPartOfBatch = false
     @Environment(AppModel.self) private var app
     @State private var isAskingToCancel = false
     @State private var isMissing = false
@@ -21,14 +23,16 @@ struct DownloadRow: View {
                         .font(.headline)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Text(app.source(of: download))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        // As wide as it needs to be, but the file name matters more.
-                        .frame(maxWidth: 150, alignment: .leading)
-                        .fixedSize(horizontal: true, vertical: false)
+                    if !isPartOfBatch {
+                        Text(app.source(of: download))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            // As wide as it needs to be, but the file name matters more.
+                            .frame(maxWidth: 150, alignment: .leading)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
                 }
                 if download.isActive || (download.bytesDone > 0 && !download.isFinished) { bar }
                 detail
@@ -60,7 +64,7 @@ struct DownloadRow: View {
 
     @ViewBuilder private var bar: some View {
         let color: Color = switch download.state {
-        case .paused: .secondary
+        case .paused, .scheduled: .secondary
         case .needsSignIn: .orange
         case .failed: .red
         default: .accentColor
@@ -83,7 +87,9 @@ struct DownloadRow: View {
         switch download.state {
         case .connecting: facts("Connecting…")
         case .queued: facts("Waiting for other downloads")
+        case .scheduled: facts(startText(app.downloads.quietUntil))
         case .checking: facts("Checking the file…")
+        case .unpacking: facts("Checking Apple's signature and unpacking…")
         case .offline: facts("Waiting for the connection…")
         case .paused: facts("Paused")
         case .downloading:
@@ -100,13 +106,21 @@ struct DownloadRow: View {
             .foregroundStyle(.orange)
         case .needsChoice:
             Label("This link opens a web page. Choose the file there.", systemImage: "safari")
+        case .hasFiles:
+            Label("This link stands for several files.", systemImage: "square.stack.3d.up")
         case .finished(let isVerified):
             HStack(spacing: 6) {
                 Text(sizeText(download.bytesDone))
-                if isVerified {
+                if isVerified || download.isSignedByApple == true {
                     Text("·")
-                    Label("Checksum verified", systemImage: "checkmark.seal.fill")
+                    Label(isVerified ? "Checksum verified" : "Signed by Apple, unpacked", systemImage: "checkmark.seal.fill")
                         .foregroundStyle(.green)
+                }
+                if let remark = download.remark {
+                    Text("·")
+                    Label(remark, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .lineLimit(2)
                 }
             }
         case .failed(let reason):
@@ -138,12 +152,25 @@ struct DownloadRow: View {
 
     @ViewBuilder private var button: some View {
         switch download.state {
+        case _ where download.isInBrowser:
+            // The browser can't continue a file later.
+            roundButton("Cancel Download", "xmark") { isAskingToCancel = true }
         case .connecting, .queued, .downloading, .checking, .offline:
             roundButton("Pause", "pause.fill") { app.downloads.pause(download.id) }
+        case .scheduled:
+            roundButton("Start Now", "play.fill") { app.downloads.startNow(download.id) }
+        case .unpacking:
+            ProgressView().controlSize(.small).frame(width: 36)
         case .paused:
             roundButton("Resume", "play.fill") { app.downloads.resume(download.id) }
         case .failed:
-            roundButton("Try Again", "arrow.clockwise") { app.downloads.resume(download.id) }
+            HStack {
+                if download.canKeepAnyway {
+                    Button("Keep Anyway") { app.downloads.keepAnyway(download.id) }
+                        .controlSize(.large)
+                }
+                roundButton("Try Again", "arrow.clockwise") { app.downloads.resume(download.id) }
+            }
         case .finished:
             roundButton("Show in Finder", "magnifyingglass", action: showInFinder)
         case .needsSignIn:
@@ -154,27 +181,25 @@ struct DownloadRow: View {
             Button("Open Page") { app.openPage(for: download) }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
+        case .hasFiles:
+            Button("Choose Files…") { app.chooseFiles(for: download) }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
         }
     }
 
     private func roundButton(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: symbol)
-                .labelStyle(.iconOnly)
-                .frame(width: 16, height: 16)
-        }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.circle)
-        .controlSize(.large)
-        .help(title)
-        .accessibilityLabel("\(title) \(download.name)")
+        RoundButton(title: title, symbol: symbol, subject: download.name, action: action)
     }
 
     @ViewBuilder private var menu: some View {
         if download.isFinished {
             Button("Open") { withFile { NSWorkspace.shared.open($0) } }
             Button("Show in Finder", action: showInFinder)
-        } else if download.isActive {
+        } else if download.state == .unpacking {
+            Button("Stop Unpacking") { app.downloads.pause(download.id) }
+        } else if download.isActive, !download.isInBrowser {
+            if download.state == .scheduled { Button("Start Now") { app.downloads.startNow(download.id) } }
             Button("Pause") { app.downloads.pause(download.id) }
         } else if download.state == .paused {
             Button("Resume") { app.downloads.resume(download.id) }
@@ -186,7 +211,7 @@ struct DownloadRow: View {
         Divider()
         if download.isFinished || download.bytesDone == 0 {
             Button("Remove from List") { app.downloads.remove(download.id) }
-        } else {
+        } else if download.state != .unpacking {
             Button("Cancel Download…", role: .destructive) { isAskingToCancel = true }
         }
     }
@@ -196,7 +221,8 @@ struct DownloadRow: View {
     }
 
     private func withFile(_ action: (URL) -> Void) {
-        if let file = download.file, FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
+        let files = [download.unpackedItem, download.file].compactMap(\.self)
+        if let file = files.first(where: { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }) {
             action(file)
         } else {
             isMissing = true
@@ -208,7 +234,7 @@ struct DownloadRow: View {
     }
 }
 
-private struct ThinBar: ProgressViewStyle {
+struct ThinBar: ProgressViewStyle {
     static let height = 5.0
     let color: Color
 

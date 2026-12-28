@@ -23,20 +23,54 @@ struct DownloaderApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
     let updater = Updater()
+    private var dockProgress: DockProgress?
+    private var isAskingToQuit = false
+
+    override init() {
+        super.init()
+        AppModel.current = model
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        Task { await model.downloads.startEngine() }
+        dockProgress = DockProgress(of: model.downloads)
+        Task {
+            await model.downloads.startEngine()
+            #if DEBUG
+            // Runs the action for Shortcuts the way it is run from there: -testAction https://example.com/file.zip
+            if let link = UserDefaults.standard.string(forKey: "testAction").flatMap(URL.init) {
+                let action = DownloadLink()
+                action.link = link
+                _ = try? await action.perform()
+            }
+            #endif
+        }
     }
 
     /// Downloads carry on when the window is closed.
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { false }
 
     func applicationShouldTerminate(_ app: NSApplication) -> NSApplication.TerminateReply {
+        if isAskingToQuit { return .terminateCancel }
+        if !isSessionEnding,
+           let question = QuitQuestion(about: model.downloads.active, startsAgain: updater.isStartingAgain) {
+            isAskingToQuit = true
+            defer { isAskingToQuit = false }
+            guard question.isAnsweredWithQuit() else {
+                updater.isStartingAgain = false
+                return .terminateCancel
+            }
+        }
         Task {
             await model.downloads.stopEngine()
             app.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
+    }
+
+    /// Whether the Mac shuts down or restarts, or someone logs out. That shouldn't have to wait for an answer.
+    private var isSessionEnding: Bool {
+        let reason = AEKeyword(0x7768_793F) // "why?", which only macOS itself sends along
+        return NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: reason) != nil
     }
 }
 

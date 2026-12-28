@@ -8,9 +8,13 @@ public struct Download: Identifiable, Sendable, Codable {
         case connecting
         /// Others go first.
         case queued
+        /// It starts by itself when the quiet hours are over.
+        case scheduled
         case downloading
         /// Comparing the file with its published checksum.
         case checking
+        /// Everything has arrived. Checking Apple's signature, and taking Xcode out of its archive.
+        case unpacking
         /// The connection was lost. It continues by itself when that is back.
         case offline
         case paused
@@ -18,9 +22,18 @@ public struct Download: Identifiable, Sendable, Codable {
         case needsSignIn
         /// The link leads to a web page, where someone has to choose the file.
         case needsChoice
+        /// The link stands for several files, and someone has to say which.
+        case hasFiles
         /// - Parameter isVerified: Whether the file matches its published checksum. Most files have none.
         case finished(isVerified: Bool)
         case failed(String)
+    }
+
+    /// Files that were chosen together, such as those of a model.
+    public struct Batch: Identifiable, Hashable, Sendable, Codable {
+        public let id: UUID
+        public let name: String
+        public let folder: URL
     }
 
     public let id: UUID
@@ -28,29 +41,54 @@ public struct Download: Identifiable, Sendable, Codable {
     public internal(set) var link: URL
     public internal(set) var siteID: Site.ID?
     public let folder: URL
+    /// Nil for one that stands alone.
+    public internal(set) var batch: Batch?
     public internal(set) var state = State.connecting
     public internal(set) var bytesDone: Int64 = 0
     /// Nil until the size is known.
     public internal(set) var bytesTotal: Int64?
     public internal(set) var bytesPerSecond: Int64 = 0
+    /// Whether the site's page has to stay open for this one. It can't be paused.
+    public internal(set) var isInBrowser = false
+    /// Nil unless it is an archive that has been checked.
+    public internal(set) var isSignedByApple: Bool?
+    /// Why something that comes after the download didn't work.
+    public internal(set) var remark: String?
 
     /// Nil until the site has said what the file is.
     var fileName: String?
     /// What the site calls it. The file has a number added if that name was taken.
     var originalName: String?
+    /// What came out of the archive.
+    var unpackedName: String?
+    /// The SHA-256 that came with the link.
+    var sha256: String?
     var referer: String?
     var marks: Set<String> = []
+    /// Whether it should start in spite of the quiet hours.
+    var ignoresQuietHours: Bool?
+    /// Whether everything has arrived, but doesn't match a checksum from a list next to the file.
+    var differsFromList: Bool?
+    /// Whether the file has no link of its own, so someone has to choose it on the page once more.
+    var needsPage: Bool?
+
+    init(id: UUID = UUID(), link: URL, siteID: Site.ID?, folder: URL) {
+        self.id = id
+        self.link = link
+        self.siteID = siteID
+        self.folder = folder
+    }
 
     /// The file's name, or a guess for as long as only the link is known.
     public var name: String {
-        fileName ?? (link.pathComponents.last { $0 != "/" } ?? link.shortHost)
+        fileName ?? originalName ?? (link.pathComponents.last { $0 != "/" } ?? link.shortHost)
     }
 
     /// Whether it is under way, without needing anyone.
     public var isActive: Bool {
         switch state {
-        case .connecting, .queued, .downloading, .checking, .offline: true
-        case .paused, .needsSignIn, .needsChoice, .finished, .failed: false
+        case .connecting, .queued, .scheduled, .downloading, .checking, .unpacking, .offline: true
+        case .paused, .needsSignIn, .needsChoice, .hasFiles, .finished, .failed: false
         }
     }
 
@@ -58,9 +96,19 @@ public struct Download: Identifiable, Sendable, Codable {
         if case .finished = state { true } else { false }
     }
 
+    /// Whether someone can decide that the file is good in spite of its checksum.
+    public var canKeepAnyway: Bool {
+        if case .failed = state { differsFromList == true } else { false }
+    }
+
     /// The complete file. Someone may have moved it since.
     public var file: URL? {
         isFinished ? fileName.map { folder.appending(path: $0) } : nil
+    }
+
+    /// What was in the archive, if the app has unpacked it.
+    public var unpackedItem: URL? {
+        isFinished ? unpackedName.map { folder.appending(path: $0) } : nil
     }
 
     var unfinishedFile: URL { folder.appending(path: name + unfinishedSuffix) }
@@ -75,6 +123,7 @@ public struct Download: Identifiable, Sendable, Codable {
 
     // The cookies are left out on purpose, because this ends up in a file on disk.
     private enum CodingKeys: String, CodingKey {
-        case id, link, siteID, folder, state, bytesDone, bytesTotal, fileName, originalName, referer, marks
+        case id, link, siteID, folder, batch, state, bytesDone, bytesTotal, isSignedByApple, remark
+        case fileName, originalName, unpackedName, sha256, referer, marks, ignoresQuietHours, needsPage, differsFromList
     }
 }

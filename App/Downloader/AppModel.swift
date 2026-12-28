@@ -12,6 +12,20 @@ final class AppModel {
         case site(Site.ID)
     }
 
+    /// Several files, for someone to choose from.
+    struct Choice: Identifiable {
+        let id = UUID()
+        let list: FileList
+        let site: Site?
+        /// The download that turned out to be this list, if any.
+        var download: Download.ID?
+        /// Whether the sheet opens by itself, right after someone pasted the link.
+        var isNew = false
+    }
+
+    /// For the action in Shortcuts, which has no window to get it from.
+    static weak var current: AppModel?
+
     var selection: Selection? = .all {
         didSet { if selection != waiting.map({ .site($0.site) }) { waiting = nil } }
     }
@@ -23,7 +37,12 @@ final class AppModel {
     }
     let sites: SiteList
     let downloads: DownloadList
+    /// What the sheet shows, if it is open.
+    var choice: Choice?
+    /// Sites that show their own pages instead of the list of versions.
+    var openWebsites: Set<Site.ID> = []
 
+    @ObservationIgnored private let notifier = Notifier()
     @ObservationIgnored private var browsers: [Site.ID: SiteBrowser] = [:]
     /// The download that a site's page was opened for. What is chosen there takes its place.
     @ObservationIgnored private var waiting: (download: Download.ID, site: Site.ID)?
@@ -39,6 +58,8 @@ final class AppModel {
             sites: sites, settings: preferences.downloadSettings, savedAt: folder.appending(path: "Downloads.json")
         )
         if let site = Site.forTesting.first { selection = .site(site.id) }
+        downloads.didStop = { [weak self] in self?.didStop($0) }
+        notifier.didClick = { [weak self] in self?.open(fromNotification: $0) }
     }
 
     // MARK: Downloads
@@ -49,9 +70,63 @@ final class AppModel {
     func download(_ text: String) -> Bool {
         let links = webLinks(in: text)
         // The newest is on top, so the first link has to come last.
-        for link in links.reversed() { downloads.add(link, to: preferences.downloadFolder) }
-        if !links.isEmpty, selection != .active { selection = .all }
-        return !links.isEmpty
+        for link in links.reversed() { downloads.add(link, to: folder(for: sites.site(for: link))) }
+        if links.isEmpty { return false }
+        if selection != .active { selection = .all }
+        if preferences.notifies { notifier.askForPermission() }
+        return true
+    }
+
+    /// Where files from a site go.
+    func folder(for site: Site?) -> URL {
+        site.flatMap { preferences.siteFolders[$0.id.uuidString] }.map { URL(filePath: $0, directoryHint: .isDirectory) }
+            ?? preferences.downloadFolder
+    }
+
+    private func didStop(_ download: Download) {
+        if download.state == .hasFiles, choice == nil, NSApp.isActive { chooseFiles(for: download, isNew: true) }
+        if preferences.notifies { notifier.notify(about: download, in: downloads) }
+    }
+
+    private func open(fromNotification id: Download.ID) {
+        NSApp.activate()
+        guard let download = downloads[id] else { return }
+        if let file = download.unpackedItem ?? download.file, download.batch == nil {
+            NSWorkspace.shared.activateFileViewerSelecting([file])
+        } else {
+            selection = .all
+        }
+    }
+
+    // MARK: Several files
+
+    /// Shows what is behind a link that stands for several files.
+    func chooseFiles(for download: Download, isNew: Bool = false) {
+        if let list = downloads.fileLists[download.id] {
+            choice = Choice(list: list, site: sites.site(withID: download.siteID), download: download.id, isNew: isNew)
+        } else {
+            // It was forgotten when the app quit. The sheet opens as soon as it is here again.
+            downloads.resume(download.id)
+        }
+    }
+
+    func add(_ files: [FileList.File], from choice: Choice, in folder: URL) {
+        downloads.add(files, from: choice.list, on: choice.site, to: folder, for: choice.download)
+        self.choice = nil
+        selection = .all
+        if preferences.notifies { notifier.askForPermission() }
+    }
+
+    func cancel(_ choice: Choice) {
+        self.choice = nil
+        if choice.isNew, let download = choice.download { downloads.remove(download) }
+    }
+
+    func add(_ version: AppleVersion, from site: Site) {
+        let list = FileList(title: version.name, files: [version.file])
+        downloads.add([version.file], from: list, on: site, to: folder(for: site))
+        selection = .all
+        if preferences.notifies { notifier.askForPermission() }
     }
 
     /// The name of the site that a download is from, or else its address.
@@ -61,18 +136,17 @@ final class AppModel {
 
     /// Opens the page behind a download that needs someone to sign in or to choose a file.
     func openPage(for download: Download) {
-        let site = sites.site(withID: download.siteID) ?? sites.site(for: download.link) ?? {
-            let site = Site(name: download.link.shortHost, homePage: URL(string: "/", relativeTo: download.link)!.absoluteURL)
-            sites.add(site)
-            return site
-        }()
+        let site = sites.site(withID: download.siteID) ?? sites.site(for: download.link) ?? sites.add(
+            Site(name: download.link.shortHost, homePage: URL(string: "/", relativeTo: download.link)!.absoluteURL)
+        )
         browser(for: site, startingAt: download.link)
+        openWebsites.insert(site.id)
         waiting = (download.id, site.id)
         selection = .site(site.id)
     }
 
-    func openFolder() {
-        NSWorkspace.shared.open(preferences.downloadFolder)
+    func openFolder(for site: Site? = nil) {
+        NSWorkspace.shared.open(folder(for: site))
     }
 
     // MARK: Sites
@@ -84,27 +158,49 @@ final class AppModel {
             if let page { browser.open(page) }
             return browser
         }
-        let browser = SiteBrowser(site: site, in: sites) { [weak self] in self?.start($0, from: site) }
+        let browser = SiteBrowser(site: site, in: sites) { [weak self] in self?.start($0, startedAs: $1, from: site) }
         browsers[site.id] = browser
         browser.open(page ?? site.homePage)
         return browser
     }
 
-    private func start(_ file: RemoteFile, from site: Site) {
+    private func start(_ file: RemoteFile, startedAs own: BrowserDownload?, from site: Site) {
         let waiting = waiting?.site == site.id ? waiting?.download : nil
-        downloads.add(file, from: site, to: preferences.downloadFolder, for: waiting)
+        downloads.add(file, startedAs: own, from: site, to: folder(for: site), for: waiting)
         selection = .all
+        // The page was only open to sign in.
+        if waiting != nil { openWebsites.remove(site.id) }
+        if preferences.notifies { notifier.askForPermission() }
     }
 
     func add(_ site: Site) {
-        let known = sites.all.first { $0.homePage == site.homePage }
-        if known == nil { sites.add(site) }
-        selection = .site((known ?? site).id)
+        selection = .site(sites.add(site).id)
+    }
+
+    func change(_ site: Site, name: String, homePage: URL) {
+        sites.change(site, name: name, homePage: homePage)
+        // The open page is from the old address.
+        if sites.site(withID: site.id)?.homePage != site.homePage { browsers[site.id] = nil }
+    }
+
+    /// - Parameter folder: Nil for the same one as all other downloads.
+    func setFolder(_ folder: String?, for site: Site) {
+        preferences.siteFolders[site.id.uuidString] = folder
+    }
+
+    func signOut(of site: Site) {
+        Task {
+            await sites.signOut(of: site)
+            // The open page may still show what is in the account.
+            browsers[site.id]?.open(site.homePage)
+        }
     }
 
     func remove(_ site: Site) {
         if selection == .site(site.id) { selection = .all }
         browsers[site.id] = nil
+        openWebsites.remove(site.id)
+        setFolder(nil, for: site)
         Task { await sites.remove(site) }
     }
 }
@@ -122,7 +218,7 @@ extension Site {
     static let forTesting: [Site] = {
         #if DEBUG
         if let address = UserDefaults.standard.string(forKey: "testSite"), let page = URL(string: address) {
-            return [Site(id: UUID(uuidString: "2D3B1F7E-8C55-4F0A-A1C4-7E9D5B60C3F2")!, name: "Test Site", homePage: page)]
+            return [.forTesting(at: page)]
         }
         #endif
         return []
@@ -133,6 +229,7 @@ extension Site {
         case Site.appleDeveloper.id: "hammer"
         case Site.gitHub.id: "chevron.left.forwardslash.chevron.right"
         case Site.huggingFace.id: "shippingbox"
+        case Site.ipsw.id: "ipad.and.iphone"
         default: "globe"
         }
     }

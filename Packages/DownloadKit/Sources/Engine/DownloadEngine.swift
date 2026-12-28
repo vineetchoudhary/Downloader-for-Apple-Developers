@@ -23,10 +23,12 @@ public actor DownloadEngine {
     public func start() async throws -> String {
         // When several programs look for /dev/stdin at the same moment, macOS now and then tells
         // one of them that it isn't there. It happened to 1 in 4000, and never to a program on its own.
+        // Another program can also take the port just before aria2 does.
+        let passing = ["/dev/stdin is not found", "failed to bind TCP port"]
         for _ in 0..<3 {
             do {
                 return try await launch()
-            } catch EngineError.didNotStart(let reason) where reason.contains("/dev/stdin is not found") {}
+            } catch EngineError.didNotStart(let reason) where passing.contains(where: reason.contains) {}
         }
         return try await launch()
     }
@@ -91,13 +93,12 @@ public actor DownloadEngine {
         deadline.cancel()
     }
 
-    /// Sets limits for all downloads together. They apply at once.
+    /// Limits the speed of all downloads together, at once.
     ///
     /// - Parameter bytesPerSecond: Nil for no limit.
-    public func setLimits(downloadsAtOnce: Int, bytesPerSecond: Int64?) async throws {
+    public func setSpeedLimit(_ bytesPerSecond: Int64?) async throws {
         let _: String = try await call("changeGlobalOption", .options([
-            "max-concurrent-downloads": .text("\(downloadsAtOnce)"),
-            "max-overall-download-limit": .text("\(bytesPerSecond ?? 0)"),
+            "max-overall-download-limit": .text("\(bytesPerSecond ?? 0)")
         ]))
     }
 
@@ -131,15 +132,22 @@ public actor DownloadEngine {
     ///   - sha256: If given, the download only finishes when the file matches it.
     ///   - connections: How many to use for this file, from 1 to 16.
     ///   - options: These win over the number of connections.
+    ///   - connectionLimit: How many the site allows. This wins over both.
     public func add(
         _ link: URL, named name: String, in folder: URL, headers: [String: String] = [:], sha256: String? = nil,
-        connections: Int = 16, options: EngineOptions = EngineOptions()
+        connections: Int = 16, options: EngineOptions = EngineOptions(), connectionLimit: Int? = nil
     ) async throws -> Transfer.ID {
         var all: [String: Parameter] = [
             "split": .text("\(connections)"),
             "max-connection-per-server": .text("\(connections)"),
         ]
         for (name, value) in options.values { all[name] = .text(value) }
+        if let connectionLimit {
+            for name in ["split", "max-connection-per-server"] {
+                let wanted = options.values[name].flatMap { Int($0) } ?? connections
+                all[name] = .text("\(min(wanted, connectionLimit))")
+            }
+        }
         all["dir"] = .text(folder.path(percentEncoded: false))
         all["out"] = .text(name)
         all["header"] = .list(headers.map { "\($0): \($1)" })
@@ -197,12 +205,15 @@ public actor DownloadEngine {
     ///
     /// With a retry-wait, a connection that a busy server turns away tries again. Leave always-resume on:
     /// without it, aria2 1.37 starts files over by itself when a server can't continue them, and then crashes.
+    ///
+    /// Whose turn it is gets decided outside, so aria2 never has to make a download wait.
     private func settings(port: UInt16, secret: String) -> String {
         """
         enable-rpc=true
         rpc-listen-port=\(port)
         rpc-secret=\(secret)
         stop-with-process=\(ProcessInfo.processInfo.processIdentifier)
+        max-concurrent-downloads=100
         min-split-size=1M
         file-allocation=none
         auto-save-interval=10

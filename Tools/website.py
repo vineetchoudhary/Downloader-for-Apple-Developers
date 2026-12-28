@@ -17,13 +17,13 @@ PAGES = {
         "Install Downloader for Mac on a Mac with Apple silicon, keep it up to date, and what to know when you come from version 2."),
     "usage.md": (
         "Download any link",
-        "Paste or drop a link, pause and resume, what each message means, and when many connections make a download faster."),
+        "Paste a link, choose files from a model or release, pause and resume, what each message means, and when many connections help."),
     "sites.md": (
         "Downloads that need a sign-in",
-        "Sign in to Apple Developer, GitHub, Hugging Face or a site you add, and download its files with aria2."),
+        "Sign in to Apple Developer, GitHub, Hugging Face or a site you add, and pick a version of Xcode, iOS or macOS from a list."),
     "settings.md": (
         "Settings and aria2 options",
-        "The download folder, downloads at once, connections per file, a speed limit, and any other option of aria2."),
+        "The download folder, a folder for each site, a schedule, connections per file, a speed limit, and any other option of aria2."),
     "troubleshooting.md": (
         "When something doesn't work",
         "What to do when a site refuses a download, a sign-in doesn't work, or the app can't save, open or update."),

@@ -13,8 +13,21 @@ struct Preferences: Equatable {
     /// In megabytes per second.
     var speedLimit = 10.0
     var keepsMacAwake = true
+    var unpacksXcode = true
+    var notifies = true
     /// More options for aria2, one per line, as name=value.
     var aria2Options = ""
+    /// For sites whose files go somewhere else, by the site's ID.
+    var siteFolders: [String: String] = [:]
+
+    var hasQuietHours = false
+    /// In minutes after midnight.
+    var quietStart = 8 * 60
+    var quietEnd = 18 * 60
+    var quietOnlyOnWeekdays = false
+    var quietPauses = false
+    /// In megabytes per second.
+    var quietSpeed = 2.0
 
     init(from defaults: UserDefaults = .standard) {
         func isSet(_ key: String) -> Bool { defaults.object(forKey: key) != nil }
@@ -26,7 +39,16 @@ struct Preferences: Equatable {
         if isSet("limitsSpeed") { limitsSpeed = defaults.bool(forKey: "limitsSpeed") }
         if isSet("speedLimit") { speedLimit = defaults.double(forKey: "speedLimit") }
         if isSet("keepsMacAwake") { keepsMacAwake = defaults.bool(forKey: "keepsMacAwake") }
+        if isSet("unpacksXcode") { unpacksXcode = defaults.bool(forKey: "unpacksXcode") }
+        if isSet("notifies") { notifies = defaults.bool(forKey: "notifies") }
         aria2Options = defaults.string(forKey: "aria2Options") ?? ""
+        siteFolders = defaults.dictionary(forKey: "siteFolders") as? [String: String] ?? [:]
+        hasQuietHours = defaults.bool(forKey: "hasQuietHours")
+        if isSet("quietStart") { quietStart = defaults.integer(forKey: "quietStart") }
+        if isSet("quietEnd") { quietEnd = defaults.integer(forKey: "quietEnd") }
+        quietOnlyOnWeekdays = defaults.bool(forKey: "quietOnlyOnWeekdays")
+        quietPauses = defaults.bool(forKey: "quietPauses")
+        if isSet("quietSpeed") { quietSpeed = defaults.double(forKey: "quietSpeed") }
     }
 
     /// Saves only what is different, so a value from the command line doesn't end up in the preferences.
@@ -39,7 +61,16 @@ struct Preferences: Equatable {
         if limitsSpeed != old.limitsSpeed { defaults.set(limitsSpeed, forKey: "limitsSpeed") }
         if speedLimit != old.speedLimit { defaults.set(speedLimit, forKey: "speedLimit") }
         if keepsMacAwake != old.keepsMacAwake { defaults.set(keepsMacAwake, forKey: "keepsMacAwake") }
+        if unpacksXcode != old.unpacksXcode { defaults.set(unpacksXcode, forKey: "unpacksXcode") }
+        if notifies != old.notifies { defaults.set(notifies, forKey: "notifies") }
         if aria2Options != old.aria2Options { defaults.set(aria2Options, forKey: "aria2Options") }
+        if siteFolders != old.siteFolders { defaults.set(siteFolders, forKey: "siteFolders") }
+        if hasQuietHours != old.hasQuietHours { defaults.set(hasQuietHours, forKey: "hasQuietHours") }
+        if quietStart != old.quietStart { defaults.set(quietStart, forKey: "quietStart") }
+        if quietEnd != old.quietEnd { defaults.set(quietEnd, forKey: "quietEnd") }
+        if quietOnlyOnWeekdays != old.quietOnlyOnWeekdays { defaults.set(quietOnlyOnWeekdays, forKey: "quietOnlyOnWeekdays") }
+        if quietPauses != old.quietPauses { defaults.set(quietPauses, forKey: "quietPauses") }
+        if quietSpeed != old.quietSpeed { defaults.set(quietSpeed, forKey: "quietSpeed") }
     }
 
     /// The part that concerns the download list, within what aria2 allows.
@@ -47,9 +78,18 @@ struct Preferences: Equatable {
         var settings = DownloadSettings()
         settings.downloadsAtOnce = max(1, downloadsAtOnce)
         settings.connectionsPerFile = min(max(1, connectionsPerFile), 16)
-        settings.bytesPerSecond = limitsSpeed ? Int64(max(0.1, speedLimit) * 1_000_000) : nil
+        settings.bytesPerSecond = limitsSpeed ? bytes(speedLimit) : nil
+        if hasQuietHours {
+            settings.quietHours = QuietHours(
+                from: quietStart, to: quietEnd, onlyOnWeekdays: quietOnlyOnWeekdays,
+                effect: quietPauses ? .pause : .slowDown(bytesPerSecond: bytes(quietSpeed))
+            )
+        }
         settings.keepsMacAwake = keepsMacAwake
+        settings.unpacksXcode = unpacksXcode
         settings.engineOptions = aria2Options
         return settings
     }
+
+    private func bytes(_ megabytes: Double) -> Int64 { Int64(max(0.1, megabytes) * 1_000_000) }
 }

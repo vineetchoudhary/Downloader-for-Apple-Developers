@@ -10,6 +10,12 @@ import Synchronization
 /// - `/resolve`: leads to the public file, and says which checksum it has.
 /// - `/elsewhere`: leads to the public file on another host.
 /// - `/page`: a web page.
+/// - `/once`: a page with a link that works a single time.
+/// - `/form`: a page that sends a form to get the file.
+/// - `/blob`: a page that makes a file by itself.
+/// - `/popup`: a page with a button that opens a window to sign in, and then leads to the file.
+/// - `/pub/…` and `/…/resolve/…`: the public file, whatever its name.
+/// - Anything in `Behavior.pages`.
 public final class TestServer: Sendable {
     public struct Request: Sendable {
         public let method: String
@@ -31,6 +37,24 @@ public final class TestServer: Sendable {
         public var isDown = false
         /// What the site says about the file, whether it is true or not.
         public var checksum = ""
+        /// How many connections of aria2 it puts up with at the same time.
+        public var connectionLimit: Int?
+        /// What the others get. Without it, the server hangs up.
+        public var refusal: String?
+        /// Small texts, by their path. One can lead on to another, as in long lists.
+        public var pages: [String: Page] = [:]
+    }
+
+    public struct Page: Sendable {
+        let type: String
+        let text: String
+        let next: String?
+
+        public init(_ text: String, type: String = "text/plain", next: String? = nil) {
+            self.text = text
+            self.type = type
+            self.next = next
+        }
     }
 
     private struct State {
@@ -40,6 +64,10 @@ public final class TestServer: Sendable {
         var requests: [Request] = []
         var bytesSent = 0
         var lastPass = 0
+        var openConnections = 0
+        var mostConnections = 0
+        var refusals = 0
+        var usedTickets: Set<String> = []
         /// How much of the file each sign-in or signed link has had.
         var spent: [String: Int] = [:]
     }
@@ -53,9 +81,13 @@ public final class TestServer: Sendable {
     public var requests: [Request] { state.withLock { $0.requests } }
     /// How much of the file went to aria2. Browsers and look-ups hang up, but some of it is on its way by then.
     public var bytesSent: Int { state.withLock { $0.bytesSent } }
+    /// How many connections aria2 had at the same time, at the most.
+    public var mostConnections: Int { state.withLock { $0.mostConnections } }
+    public var refusals: Int { state.withLock { $0.refusals } }
 
-    public init(fileSize: Int = 8 << 20) async throws {
-        state = Mutex(State(file: randomData(fileSize)))
+    /// - Parameter file: Something random of that size, if nothing else is given.
+    public init(fileSize: Int = 8 << 20, file: Data? = nil) async throws {
+        state = Mutex(State(file: file ?? randomData(fileSize)))
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
         let listener = try NWListener(using: parameters)
@@ -109,6 +141,11 @@ public final class TestServer: Sendable {
         let session = request.headers["cookie"]?.split(separator: "; ").first { $0.hasPrefix("session=") }.map(String.init)
         let isSignedIn = session.map(isGood) ?? false
         let path = String(request.path.split(separator: "?")[0])
+        if let page = state.withLock({ $0.behavior.pages[request.path] ?? $0.behavior.pages[path] }) {
+            var response = Response(headers: [("Content-Type", page.type)], body: Data(page.text.utf8))
+            if let next = page.next { response.headers.append(("Link", "<\(address.absoluteString)\(next)>; rel=\"next\"")) }
+            return response
+        }
         switch (request.method, path) {
         case ("GET", "/login"):
             return .page("<form method=post action=/login></form><script>document.forms[0].submit()</script>")
@@ -137,6 +174,35 @@ public final class TestServer: Sendable {
             return .redirect("http://localhost:\(address.port!)/public")
         case ("GET", "/page"):
             return .page("<h1>Downloads</h1><a href=/public>File</a>")
+        case ("GET", "/once"):
+            return .page("<a href=/ticket/\(newPass())>Download</a><script>document.links[0].click()</script>")
+        case (_, _) where path.hasPrefix("/ticket/"):
+            return state.withLock({ $0.usedTickets.insert(path).inserted }) ? fileResponse(to: request)
+                : .page("Used", status: "410 Gone")
+        case ("GET", "/form"):
+            return .page("<form method=post action=/generate></form><script>document.forms[0].submit()</script>")
+        case ("POST", "/generate"):
+            return fileResponse(to: request)
+        case ("GET", "/blob"):
+            return .page("""
+                <a download="made here.bin">Save</a><script>
+                document.links; const link = document.querySelector("a")
+                link.href = URL.createObjectURL(new Blob(["x".repeat(300000)], {type: "application/octet-stream"}))
+                link.click()</script>
+                """)
+        case ("GET", "/popup"):
+            return .page("""
+                <button onclick="open('/popup/login', 'signin', 'width=400,height=500')">Sign in</button>
+                <script>onmessage = event => { location = "/get?id=42" }</script>
+                """)
+        case ("GET", "/popup/login"):
+            return .page("<h1>Account</h1><form method=post action=/popup/login></form>")
+        case ("POST", "/popup/login"):
+            var response = Response.page("<script>opener.postMessage('done', '*'); close()</script>")
+            response.headers.append(("Set-Cookie", "session=\(newPass()); Path=/; HttpOnly"))
+            return response
+        case (_, _) where path.hasPrefix("/pub/") || path.contains("/resolve/"):
+            return fileResponse(to: request)
         default:
             return .page("Not here", status: "404 Not Found")
         }
@@ -182,6 +248,37 @@ public final class TestServer: Sendable {
         let response = respond(to: request)
         // Only aria2 asks for this.
         let isDownload = response.isFile && request.headers["want-digest"] != nil
+        if isDownload {
+            let (isWelcome, refusal) = state.withLock { state in
+                let isWelcome = state.behavior.connectionLimit.map { state.openConnections < $0 } ?? true
+                if isWelcome {
+                    state.openConnections += 1
+                    state.mostConnections = max(state.mostConnections, state.openConnections)
+                } else {
+                    state.refusals += 1
+                }
+                return (isWelcome, state.behavior.refusal)
+            }
+            guard isWelcome else {
+                if let refusal { _ = await send(Data("HTTP/1.1 \(refusal)\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".utf8), to: connection) }
+                return
+            }
+        }
+        let hasLeft = Mutex(!isDownload)
+        @Sendable func leave() {
+            let isFirst = hasLeft.withLock { hasLeft in
+                defer { hasLeft = true }
+                return !hasLeft
+            }
+            if isFirst { state.withLock { $0.openConnections -= 1 } }
+        }
+        defer { leave() }
+        // aria2 also hangs up early, when another connection already has the rest. Sending would notice that too late.
+        if isDownload {
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 1) { _, _, isAtEnd, error in
+                if isAtEnd || error != nil { leave() }
+            }
+        }
         var head = "HTTP/1.1 \(response.status)\r\nConnection: close\r\n"
         if !response.isFile { head += "Content-Length: \(response.body.count)\r\n" }
         for (name, value) in response.headers { head += "\(name): \(value)\r\n" }
@@ -198,6 +295,8 @@ public final class TestServer: Sendable {
             }
             if behavior.isDown { return }
             if let pass = response.pass, !isGood(pass) { return }
+            // The other side may already be back while the last piece is on its way.
+            if rest.isEmpty { leave() }
             guard await send(Data(piece), to: connection) else { return }
             if response.isFile, let speed = behavior.bytesPerSecond {
                 try? await Task.sleep(for: .seconds(Double(piece.count) / Double(speed)))

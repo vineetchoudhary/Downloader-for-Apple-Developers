@@ -27,9 +27,73 @@ import Testing
             #expect(sites.site(for: URL(string: "https://cdn.example.com/a.zip")!) == site)
             await sites.remove(site)
             #expect(SiteList(savedAt: file).all == Site.builtIn)
-            await sites.remove(.gitHub)
-            #expect(sites.all == Site.builtIn)
         }
+    }
+
+    @Test func readsTheListOfVersion300() async throws {
+        try await withTemporaryFolder { folder in
+            let file = folder.appending(path: "Sites.json")
+            let site = Site(name: "Example", homePage: URL(string: "https://example.com/files")!)
+            try JSONEncoder().encode([site]).write(to: file)
+            #expect(SiteList(savedAt: file).inSidebar == Site.builtIn + [site])
+        }
+    }
+
+    @Test func changesASiteThatWasAdded() async throws {
+        try await withTemporaryFolder { folder in
+            let file = folder.appending(path: "Sites.json")
+            let sites = SiteList(savedAt: file)
+            let site = sites.add(Site(name: "Example", homePage: URL(string: "https://example.com/files")!))
+            sites.change(site, name: " Work ", homePage: URL(string: "https://files.example.org/new")!)
+            for list in [sites, SiteList(savedAt: file)] {
+                let changed = try #require(list.site(withID: site.id))
+                #expect(changed.name == "Work")
+                #expect(changed.homePage.absoluteString == "https://files.example.org/new")
+                #expect(list.site(for: URL(string: "https://files.example.org/a.zip")!) == changed)
+                #expect(list.site(for: URL(string: "https://example.com/a.zip")!) == nil)
+            }
+            sites.change(site, name: "", homePage: site.homePage)
+            #expect(sites.site(withID: site.id)?.name == "example.com")
+        }
+    }
+
+    @Test func changesOnlyTheNameOfABuiltInSite() async throws {
+        try await withTemporaryFolder { folder in
+            let file = folder.appending(path: "Sites.json")
+            let sites = SiteList(savedAt: file)
+            sites.change(.gitHub, name: "Code", homePage: URL(string: "https://example.com")!)
+            let changed = try #require(SiteList(savedAt: file).site(withID: Site.gitHub.id))
+            #expect(changed.name == "Code")
+            #expect(changed.homePage == Site.gitHub.homePage)
+            #expect(sites.isBuiltIn(changed))
+            sites.change(changed, name: " ", homePage: changed.homePage)
+            #expect(SiteList(savedAt: file).all == Site.builtIn)
+        }
+    }
+
+    @Test(arguments: ["https://github.com", "https://www.github.com/", "https://github.com/search"])
+    func builtInSitesCanGoAndComeBack(address: String) async throws {
+        try await withTemporaryFolder { folder in
+            let file = folder.appending(path: "Sites.json")
+            let sites = SiteList(savedAt: file)
+            await sites.remove(.gitHub)
+            for list in [sites, SiteList(savedAt: file)] {
+                #expect(!list.inSidebar.contains(.gitHub))
+                #expect(list.removed == [.gitHub])
+                // Its links still work as before.
+                #expect(list.site(for: URL(string: "https://github.com/a/b/releases")!) == .gitHub)
+            }
+            #expect(sites.add(Site(name: "Mine", homePage: URL(string: address)!)) == .gitHub)
+            #expect(SiteList(savedAt: file).inSidebar == Site.builtIn)
+        }
+    }
+
+    @Test func aPageOfABuiltInSiteCanBeASiteOfItsOwn() {
+        let sites = SiteList(savedAt: nil)
+        let videos = Site(name: "WWDC", homePage: URL(string: "https://developer.apple.com/videos")!)
+        #expect(sites.add(videos) == videos)
+        #expect(sites.add(Site(name: "Again", homePage: videos.homePage)) == videos)
+        #expect(sites.inSidebar == Site.builtIn + [videos])
     }
 
     @Test(arguments: [

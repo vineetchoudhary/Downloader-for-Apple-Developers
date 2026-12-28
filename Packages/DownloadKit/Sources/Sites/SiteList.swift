@@ -1,10 +1,13 @@
 import Observation
 import WebKit
 
-/// The sites in the sidebar. Each keeps its own cookies, so signing out of one doesn't affect the others.
+/// The sites the app knows. Each keeps its own cookies, so signing out of one doesn't affect the others.
 @MainActor @Observable
 public final class SiteList {
+    /// Also those that aren't in the sidebar.
     public private(set) var all: [Site]
+    /// Built-in sites that someone took out of the sidebar. The app still knows what to do with their links.
+    private var hidden: Set<Site.ID>
     private let builtIn: [Site]
 
     @ObservationIgnored private let file: URL?
@@ -14,9 +17,73 @@ public final class SiteList {
     public init(builtIn: [Site] = Site.builtIn, savedAt file: URL?) {
         self.builtIn = builtIn
         self.file = file
-        let added = file.flatMap { try? JSONDecoder().decode([Site].self, from: Data(contentsOf: $0)) }
-        all = builtIn + (added ?? [])
+        let data = file.flatMap { try? Data(contentsOf: $0) } ?? Data()
+        // Version 3.0.0 saved nothing but the sites that were added.
+        let saved = (try? JSONDecoder().decode(Saved.self, from: data))
+            ?? Saved(added: (try? JSONDecoder().decode([Site].self, from: data)) ?? [])
+        hidden = saved.hidden
+        all = builtIn.map { site in
+            var site = site
+            site.name = saved.names[site.id] ?? site.name
+            return site
+        }
+        // A site that someone added may have come with the app since.
+        + saved.added.filter { site in !builtIn.contains { $0.isSame(as: site) } }
     }
+
+    /// What there is to forget about a site.
+    public enum Visit: Sendable {
+        case signedIn
+        /// The site has saved cookies. As far as the app can tell, nobody is signed in.
+        case onlyCookies
+    }
+
+    /// What `updateVisits` found out.
+    public private(set) var visits: [Site.ID: Visit] = [:]
+    /// Sites whose open page asks for a sign-in. Nobody is signed in there, whatever the cookies say.
+    @ObservationIgnored private var askingForSignIn: Set<Site.ID> = []
+
+    /// Takes note of the page that is open for a site, and looks where someone is signed in.
+    func didOpen(_ page: URL?, of site: Site) async {
+        if page?.looksLikeSignIn == true { askingForSignIn.insert(site.id) } else { askingForSignIn.remove(site.id) }
+        await updateVisits()
+    }
+
+    /// Looks where someone is signed in.
+    public func updateVisits() async {
+        var visits: [Site.ID: Visit] = [:]
+        // Nobody has opened the others yet. Asking for their cookies would only make a place to keep some.
+        let opened = await sitesWithStores
+        for site in all where opened.contains(site.id) {
+            let cookies = await store(for: site).httpCookieStore.allCookies()
+            if cookies.isEmpty { continue }
+            let hasSignIn = cookies.contains { site.signInCookies?.contains($0.name) == true }
+            visits[site.id] = hasSignIn && !askingForSignIn.contains(site.id) ? .signedIn : .onlyCookies
+        }
+        if visits != self.visits { self.visits = visits }
+    }
+
+    private var sitesWithStores: Set<Site.ID> {
+        get async {
+            if file == nil { return Set(stores.keys) }
+            // WebKit crashes if this is the first thing that the app wants from it. A store that nobody uses
+            // gets it going.
+            _ = WKWebsiteDataStore.nonPersistent()
+            return Set(await WKWebsiteDataStore.allDataStoreIdentifiers)
+        }
+    }
+
+    private struct Saved: Codable {
+        var added: [Site]
+        /// What someone calls the built-in sites instead.
+        var names: [Site.ID: String] = [:]
+        var hidden: Set<Site.ID> = []
+    }
+
+    public var inSidebar: [Site] { all.filter { !hidden.contains($0.id) } }
+
+    /// Built-in sites that can come back.
+    public var removed: [Site] { all.filter { hidden.contains($0.id) } }
 
     public func site(withID id: Site.ID?) -> Site? {
         all.first { $0.id == id }
@@ -27,24 +94,54 @@ public final class SiteList {
         all.first { $0.owns(link) }
     }
 
-    public func add(_ site: Site) {
-        all.append(site)
+    /// Puts a site in the sidebar, and returns it. If the app knows it already, that is the one it has.
+    @discardableResult
+    public func add(_ site: Site) -> Site {
+        // Just "github.com" means the site that came with the app.
+        let isWholeSite = site.homePage.path().count < 2
+        let known = all.first {
+            $0.isSame(as: site) || isWholeSite && isBuiltIn($0) && $0.homePage.shortHost == site.homePage.shortHost
+        }
+        if let known { hidden.remove(known.id) } else { all.append(site) }
         save()
+        return known ?? site
     }
 
     public func isBuiltIn(_ site: Site) -> Bool {
-        builtIn.contains(site)
+        builtIn.contains { $0.id == site.id }
     }
 
-    /// Takes a site that was added off the list, and forgets its cookies.
-    public func remove(_ site: Site) async {
-        guard !isBuiltIn(site) else { return }
-        all.removeAll { $0.id == site.id }
+    /// What a site is called if nobody gives it a name.
+    public func usualName(of site: Site) -> String {
+        builtIn.first { $0.id == site.id }?.name ?? site.homePage.shortHost
+    }
+
+    /// Changes the name of a site, and its address if someone added it. It stays signed in.
+    public func change(_ site: Site, name: String, homePage: URL) {
+        guard let place = all.firstIndex(where: { $0.id == site.id }) else { return }
+        if !isBuiltIn(site) {
+            all[place].homePage = homePage
+            all[place].hosts = [homePage.shortHost]
+        }
+        let name = name.trimmingCharacters(in: .whitespaces)
+        all[place].name = name.isEmpty ? usualName(of: all[place]) : name
         save()
-        await store(for: site).removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
+    }
+
+    /// Takes a site out of the sidebar, and forgets its cookies.
+    public func remove(_ site: Site) async {
+        if isBuiltIn(site) { hidden.insert(site.id) } else { all.removeAll { $0.id == site.id } }
+        save()
+        await signOut(of: site)
         stores[site.id] = nil
         // This fails while a page of the site is still closing. It is empty by now, so that does no harm.
         try? await WKWebsiteDataStore.remove(forIdentifier: site.id)
+    }
+
+    /// Forgets the cookies of a site, and whatever else its pages have saved.
+    public func signOut(of site: Site) async {
+        await store(for: site).removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
+        await updateVisits()
     }
 
     func store(for site: Site) -> WKWebsiteDataStore {
@@ -56,7 +153,12 @@ public final class SiteList {
 
     private func save() {
         guard let file else { return }
-        try? JSONEncoder().encode(all.filter { !isBuiltIn($0) }).write(to: file, options: .atomic)
+        let renamed = all.filter { isBuiltIn($0) && $0.name != usualName(of: $0) }
+        let saved = Saved(
+            added: all.filter { !isBuiltIn($0) },
+            names: Dictionary(uniqueKeysWithValues: renamed.map { ($0.id, $0.name) }), hidden: hidden
+        )
+        try? JSONEncoder().encode(saved).write(to: file, options: .atomic)
     }
 }
 

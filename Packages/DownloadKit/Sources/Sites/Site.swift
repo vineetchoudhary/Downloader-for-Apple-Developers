@@ -4,20 +4,43 @@ import Foundation
 public struct Site: Sendable, Identifiable, Equatable, Codable {
     /// Also names the site's own cookie store, so it must never change.
     public let id: UUID
-    public let name: String
-    public let homePage: URL
+    public internal(set) var name: String
+    public internal(set) var homePage: URL
     /// Links to these hosts, and to hosts below them, belong to this site.
-    let hosts: [String]
+    var hosts: [String]
     /// The cookies a download needs. Nil passes on whatever the browser would send.
     let downloadCookies: Set<String>?
+    /// With one of these cookies, someone is signed in. Nil if nobody knows, and empty if the site has no accounts.
+    let signInCookies: Set<String>?
     let checksums: Checksums?
+    let collections: Collections?
+    /// What the app has a list of versions for, so that nobody has to look for them on the site.
+    public let versions: Versions?
 
     /// Where a site publishes the SHA-256 of its files.
-    enum Checksums: Codable {
+    enum Checksums: Codable, Equatable {
         /// In GitHub's list of the files in a release.
         case inRelease
         /// In the answer to a download link, before it leads on to the file. Hugging Face does this.
         case inRedirect
+        /// In a description of the system file, as on ipsw.me.
+        case byDevice(api: URL)
+        /// Nowhere. Apple signs its files, which proves more.
+        case signedInstead
+    }
+
+    /// Links that stand for several files, for someone to choose from.
+    enum Collections: Codable, Equatable {
+        /// Repositories with releases, as on GitHub.
+        case releases(api: URL)
+        /// Models, data sets and spaces, as on Hugging Face.
+        case models
+    }
+
+    public enum Versions: Codable, Sendable {
+        case xcode
+        /// The systems of all devices.
+        case devices
     }
 
     public init(id: UUID = UUID(), name: String, homePage: URL) {
@@ -26,21 +49,39 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
 
     init(
         id: UUID, name: String, homePage: URL, hosts: [String], downloadCookies: Set<String>? = nil,
-        checksums: Checksums? = nil
+        signInCookies: Set<String>? = nil, checksums: Checksums? = nil, collections: Collections? = nil,
+        versions: Versions? = nil
     ) {
         self.id = id
         self.name = name
         self.homePage = homePage
         self.hosts = hosts
         self.downloadCookies = downloadCookies
+        self.signInCookies = signInCookies
         self.checksums = checksums
+        self.collections = collections
+        self.versions = versions
     }
 
     func owns(_ link: URL) -> Bool {
         hosts.contains { link.shortHost == $0 || link.shortHost.hasSuffix("." + $0) }
     }
 
-    public static let builtIn = [appleDeveloper, gitHub, huggingFace]
+    /// Whether everything on it is signed by Apple.
+    public var isApples: Bool {
+        if case .signedInstead = checksums { true } else { false }
+    }
+
+    /// Whether signing in could help when a file is refused. ipsw.me only lists files that Apple has for everyone.
+    var hasAccounts: Bool { signInCookies != [] }
+
+    /// Whether both start on the same page.
+    func isSame(as other: Site) -> Bool {
+        func path(of site: Site) -> [String] { site.homePage.pathComponents.filter { $0 != "/" } }
+        return homePage.shortHost == other.homePage.shortHost && path(of: self) == path(of: other)
+    }
+
+    public static let builtIn = [appleDeveloper, gitHub, huggingFace, ipsw]
 
     public static let appleDeveloper = Site(
         id: UUID(uuidString: "6B1C0A52-6D0C-4B0E-9B8D-0D6B3C7F2A11")!,
@@ -48,7 +89,11 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         homePage: URL(string: "https://developer.apple.com/download/all/")!,
         hosts: ["developer.apple.com", "devstreaming-cdn.apple.com"],
         // Downloads need only this one. The others would hand aria2 the whole Apple Account session.
-        downloadCookies: ["ADCDownloadAuth"]
+        downloadCookies: ["ADCDownloadAuth"],
+        // The one for downloads isn't among them. It stays for a while after Apple asks for a new sign-in.
+        signInCookies: ["myacinfo"],
+        checksums: .signedInstead,
+        versions: .xcode
     )
 
     public static let gitHub = Site(
@@ -56,7 +101,9 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         name: "GitHub",
         homePage: URL(string: "https://github.com/search")!,
         hosts: ["github.com", "githubusercontent.com"],
-        checksums: .inRelease
+        signInCookies: ["user_session"],
+        checksums: .inRelease,
+        collections: .releases(api: URL(string: "https://api.github.com")!)
     )
 
     public static let huggingFace = Site(
@@ -64,8 +111,37 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         name: "Hugging Face",
         homePage: URL(string: "https://huggingface.co/models")!,
         hosts: ["huggingface.co", "hf.co"],
-        checksums: .inRedirect
+        signInCookies: ["token"],
+        checksums: .inRedirect,
+        collections: .models
     )
+
+    /// Lists the system files of all Apple devices. The files themselves come from Apple.
+    public static let ipsw = Site(
+        id: UUID(uuidString: "4A1B7D3C-92E4-4F65-8D0B-7C25E1F6A9B8")!,
+        name: "ipsw.me",
+        homePage: URL(string: "https://ipsw.me/")!,
+        hosts: ["ipsw.me"],
+        signInCookies: [],
+        checksums: .byDevice(api: URL(string: "https://api.ipsw.me/v4")!),
+        versions: .devices
+    )
+
+    #if DEBUG
+    /// Offers models the way Hugging Face does, wherever it is.
+    public static func forTesting(at homePage: URL) -> Site {
+        Site(
+            id: UUID(uuidString: "2D3B1F7E-8C55-4F0A-A1C4-7E9D5B60C3F2")!, name: "Test Site", homePage: homePage,
+            hosts: [homePage.shortHost], signInCookies: ["session"], collections: .models
+        )
+    }
+    #endif
+}
+
+/// How many connections a host allows from one place, if it says so publicly.
+public func publishedConnectionLimit(of host: String) -> Int? {
+    // "Capped at 3 connections per-IP": https://dumps.wikimedia.org
+    host == "dumps.wikimedia.org" ? 3 : nil
 }
 
 extension URL {

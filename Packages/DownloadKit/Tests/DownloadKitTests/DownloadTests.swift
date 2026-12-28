@@ -6,102 +6,6 @@ import TestServer
 @testable import Engine
 @testable import Sites
 
-/// A list with an engine of its own, a folder to save in, and the test server as its site.
-@MainActor private struct Setup {
-    let server: TestServer
-    let engine: DownloadEngine
-    let site: Site
-    let sites: SiteList
-    let list: DownloadList
-    let folder: URL
-
-    /// The only download in the list.
-    var download: Download {
-        get throws {
-            try #require(list.downloads.count == 1)
-            return list.downloads[0]
-        }
-    }
-
-    var files: [String] { (try? contents(of: folder)) ?? ["The folder can't be read"] }
-
-    func link(_ path: String) -> URL { server.address.appending(path: path) }
-
-    func waitForEnd() async throws -> Download.State {
-        try await wait(for: "the download to end") { try !download.isActive }
-        return try download.state
-    }
-
-    /// Waits for a download that should fail, and returns the reason it gives.
-    func waitForFailure() async throws -> String {
-        guard case .failed(let reason) = try await waitForEnd() else {
-            Issue.record("It should fail")
-            return ""
-        }
-        return reason
-    }
-
-    /// Lets a download get going, so there is something to interrupt.
-    func waitForProgress(_ bytes: Int = 1 << 20) async throws {
-        try await wait(for: "some of the file to arrive") { try download.bytesDone >= bytes }
-    }
-
-    /// Opens a page in the site's browser, which signs in and clicks the download link by itself.
-    func fileChosen(on page: URL) async throws -> RemoteFile {
-        var chosen: RemoteFile?
-        let browser = SiteBrowser(site: site, in: sites) { chosen = $0 }
-        browser.open(page)
-        try await wait(for: "the browser to catch the download") { chosen != nil }
-        #expect(browser.problem == nil)
-        return try #require(chosen)
-    }
-
-    /// Waits for the download to finish, and checks that the folder holds nothing but the complete file.
-    func expectFile(
-        named name: String = TestServer.fileName, isVerified: Bool = false, at place: SourceLocation = #_sourceLocation
-    ) async throws {
-        let end = try await waitForEnd()
-        try #require(end == .finished(isVerified: isVerified), sourceLocation: place)
-        #expect(files == [name], sourceLocation: place)
-        #expect(try hash(of: folder.appending(path: name)) == SHA256.hash(data: server.file), sourceLocation: place)
-    }
-}
-
-/// Per connection. At full speed on one Mac, megabytes are already on their way when aria2 closes a connection,
-/// so counting what was sent would say little about what was downloaded twice.
-private let realisticSpeed = 2 << 20
-
-private func hash(of file: URL) throws -> SHA256.Digest {
-    SHA256.hash(data: try Data(contentsOf: file))
-}
-
-/// A site as they come, except that it lists checksums the way Hugging Face does.
-private func testSite(at server: TestServer, cookies: Set<String>? = nil) -> Site {
-    Site(
-        id: UUID(), name: "Test", homePage: server.address.appending(path: "login"),
-        hosts: [server.address.shortHost], downloadCookies: cookies, checksums: .inRedirect
-    )
-}
-
-@MainActor private func withSetup(
-    fileSize: Int = 8 << 20, cookies: Set<String>? = nil, _ body: (Setup) async throws -> Void
-) async throws {
-    try await withTemporaryFolder { folder in
-        let server = try await TestServer(fileSize: fileSize)
-        let site = testSite(at: server, cookies: cookies)
-        let sites = SiteList(builtIn: [site], savedAt: nil)
-        let engine = DownloadEngine(program: aria2)
-        let setup = Setup(
-            server: server, engine: engine, site: site, sites: sites,
-            list: DownloadList(engine: engine, sites: sites, savedAt: nil, retryDelay: .milliseconds(200)), folder: folder
-        )
-        await setup.list.startEngine()
-        #expect(setup.list.engineState == .ready(version: "1.37.0"))
-        try await body(setup)
-        await setup.list.stopEngine()
-    }
-}
-
 @MainActor @Suite struct PastedLinkTests {
     @Test func savesTheFile() async throws {
         try await withSetup { it in
@@ -175,6 +79,56 @@ private func testSite(at server: TestServer, cookies: Set<String>? = nil) -> Sit
             for name in names {
                 #expect(try hash(of: it.folder.appending(path: name)) == SHA256.hash(data: it.server.file))
             }
+        }
+    }
+
+    @Test func asksForASignInOnlyWhereThereAreAccounts() async throws {
+        try await withSetup { it in
+            it.server.change { $0.allowance = 0 }
+            let refused = it.link("signed/used-up")
+            let answer = try await it.sites.lookUp(refused, as: it.site)
+            #expect(answer == .signIn)
+            let open = Site(id: UUID(), name: "Files", homePage: it.server.address, hosts: [], signInCookies: [])
+            await #expect(throws: LinkProblem.refused) { _ = try await it.sites.lookUp(refused, as: open) }
+        }
+    }
+
+    @Test(arguments: [
+        (["session"], .signedIn), (["another"], .onlyCookies), ([], .onlyCookies), (nil, .onlyCookies),
+    ] as [(Set<String>?, SiteList.Visit)])
+    func knowsWhereSomeoneIsSignedIn(signInCookies: Set<String>?, visit: SiteList.Visit) async throws {
+        try await withSetup(signInCookies: signInCookies) { it in
+            await it.sites.updateVisits()
+            #expect(it.sites.visits.isEmpty)
+            _ = try await it.fileChosen(on: it.site.homePage)
+            // The browser makes the list look after every page.
+            try await wait(for: "the list to notice") { it.sites.visits[it.site.id] == visit }
+
+            // A page that asks for a sign-in knows better than the cookies.
+            await it.sites.didOpen(it.link("login"), of: it.site)
+            #expect(it.sites.visits[it.site.id] == .onlyCookies)
+            await it.sites.didOpen(it.link("home"), of: it.site)
+            #expect(it.sites.visits[it.site.id] == visit)
+
+            await it.sites.signOut(of: it.site)
+            #expect(it.sites.visits.isEmpty)
+            await it.sites.updateVisits()
+            #expect(it.sites.visits.isEmpty)
+        }
+    }
+
+    @Test func signingOutForgetsTheCookies() async throws {
+        try await withSetup { it in
+            func names() async -> Set<String> {
+                Set(await it.sites.store(for: it.site).httpCookieStore.allCookies().map(\.name))
+            }
+            let file = try await it.fileChosen(on: it.site.homePage)
+            #expect(await names() == ["session", "profile"])
+            #expect(try await it.sites.lookUp(file.source, as: it.site) != .signIn)
+            await it.sites.signOut(of: it.site)
+            #expect(await names() == [])
+            #expect(try await it.sites.lookUp(file.source, as: it.site) == .signIn)
+            #expect(it.sites.inSidebar == [it.site])
         }
     }
 
@@ -280,10 +234,13 @@ private func testSite(at server: TestServer, cookies: Set<String>? = nil) -> Sit
             it.list.pauseAll()
             #expect(try it.download.state == .paused)
             #expect(it.files == ["My Big File.zip.part", "My Big File.zip.part.aria2"])
-            try await Task.sleep(for: .milliseconds(400))
-            let sent = it.server.bytesSent
-            try await Task.sleep(for: .milliseconds(400))
-            #expect(it.server.bytesSent == sent, "Nothing should arrive during a pause")
+            // aria2 takes a moment to hang up, above all on a busy Mac.
+            var sent = it.server.bytesSent
+            var quietSince = ContinuousClock.now
+            try await wait(for: "the transfer to stop") {
+                if it.server.bytesSent != sent { (sent, quietSince) = (it.server.bytesSent, .now) }
+                return quietSince.duration(to: .now) > .milliseconds(500)
+            }
             #expect(try it.download.state == .paused)
 
             it.server.change { $0.bytesPerSecond = realisticSpeed }

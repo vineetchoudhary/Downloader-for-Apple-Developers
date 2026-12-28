@@ -15,12 +15,21 @@ final class Updater {
         }
     }
 
-    @ObservationIgnored private let controller = SPUStandardUpdaterController(
-        startingUpdater: Updater.isWanted, updaterDelegate: nil, userDriverDelegate: nil
-    )
+    /// Whether the app is quitting to open again as the new version.
+    var isStartingAgain: Bool {
+        get { watcher.isStartingAgain }
+        set { watcher.isStartingAgain = newValue }
+    }
+
+    @ObservationIgnored private let watcher: Watcher
+    @ObservationIgnored private let controller: SPUStandardUpdaterController
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
 
     init() {
+        watcher = Watcher()
+        controller = SPUStandardUpdaterController(
+            startingUpdater: Updater.isWanted, updaterDelegate: watcher, userDriverDelegate: nil
+        )
         // Sparkle's own windows can change these too.
         observations = [
             controller.updater.observe(\.canCheckForUpdates, options: .initial) { [weak self] updater, _ in
@@ -34,6 +43,12 @@ final class Updater {
 
     func check() {
         controller.checkForUpdates(nil)
+    }
+
+    private final class Watcher: NSObject, SPUUpdaterDelegate {
+        var isStartingAgain = false
+
+        func updaterWillRelaunchApplication(_ updater: SPUUpdater) { isStartingAgain = true }
     }
 
     /// A build from Xcode shouldn't replace itself with a release. Tests use a feed on this Mac.

@@ -26,6 +26,13 @@ func timeText(seconds: Int64) -> String {
     )
 }
 
+/// When downloads that wait for the end of the quiet hours will start.
+func startText(_ date: Date?) -> String {
+    guard let date else { return "Starts soon" }
+    let time = date.formatted(date: .omitted, time: .shortened)
+    return Calendar.current.isDateInToday(date) ? "Starts at \(time)" : "Starts on \(date.formatted(.dateTime.weekday(.wide))) at \(time)"
+}
+
 private struct Unit {
     private let size: Double
     private let unit: UnitInformationStorage

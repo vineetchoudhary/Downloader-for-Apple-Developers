@@ -1,9 +1,12 @@
+import Sites
 import SwiftUI
 
 struct SettingsView: View {
     var body: some View {
         TabView {
             Tab("General", systemImage: "gearshape") { GeneralSettings() }
+            Tab("Sites", systemImage: "globe") { SiteSettings() }
+            Tab("Schedule", systemImage: "clock") { ScheduleSettings() }
             Tab("aria2", systemImage: "slider.horizontal.3") { EngineSettings() }
         }
         .frame(width: 480)
@@ -33,6 +36,10 @@ private struct GeneralSettings: View {
                     .help(folder)
                 }
                 Toggle("Keep the Mac awake while downloading", isOn: $app.preferences.keepsMacAwake)
+                Toggle("Tell me when a download is done or needs me", isOn: $app.preferences.notifies)
+                    .help("As a notification, while the app is in the background")
+                Toggle("Unpack Xcode", isOn: $app.preferences.unpacksXcode)
+                    .help("Only after a check of Apple's signature")
                 Toggle("Look for new versions of this app", isOn: $updater.checksAutomatically)
                     .help("Once a day, on the project's GitHub page")
             }
@@ -63,14 +70,109 @@ private struct GeneralSettings: View {
     private var folder: String { app.preferences.downloadFolder.path(percentEncoded: false) }
 
     private func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.directoryURL = app.preferences.downloadFolder
-        panel.prompt = "Choose"
-        panel.message = "Choose where to save new downloads."
-        if panel.runModal() == .OK, let folder = panel.url { app.preferences.downloadFolder = folder }
+        if let folder = askForFolder(startingAt: app.preferences.downloadFolder, message: "Choose where to save new downloads.") {
+            app.preferences.downloadFolder = folder
+        }
+    }
+}
+
+func askForFolder(startingAt folder: URL, message: String) -> URL? {
+    let panel = NSOpenPanel()
+    panel.canChooseFiles = false
+    panel.canChooseDirectories = true
+    panel.canCreateDirectories = true
+    panel.directoryURL = folder
+    panel.prompt = "Choose"
+    panel.message = message
+    return panel.runModal() == .OK ? panel.url : nil
+}
+
+/// Where the files of each site go.
+private struct SiteSettings: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        @Bindable var app = app
+        Form {
+            Section {
+                ForEach(app.sites.inSidebar) { site in
+                    LabeledContent {
+                        SiteFolderMenu(site: site, folder: $app.preferences.siteFolders[site.id.uuidString])
+                    } label: {
+                        Label {
+                            Text(site.name)
+                        } icon: {
+                            // The symbols aren't equally wide.
+                            Image(systemName: site.symbol).frame(width: 24)
+                        }
+                    }
+                }
+            } header: {
+                Text("Save files from")
+            } footer: {
+                Text("This applies to new downloads. Files from other links go to the folder under General.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Hours in which downloads wait, or take it slowly.
+private struct ScheduleSettings: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        @Bindable var app = app
+        Form {
+            Section {
+                Toggle("Hold back at certain hours", isOn: $app.preferences.hasQuietHours)
+                if app.preferences.hasQuietHours {
+                    DatePicker("From", selection: time($app.preferences.quietStart), displayedComponents: .hourAndMinute)
+                    DatePicker("To", selection: time($app.preferences.quietEnd), displayedComponents: .hourAndMinute)
+                    Picker("On", selection: $app.preferences.quietOnlyOnWeekdays) {
+                        Text("Every Day").tag(false)
+                        Text("Weekdays").tag(true)
+                    }
+                    Picker("Then", selection: $app.preferences.quietPauses) {
+                        Text("Limit the Speed").tag(false)
+                        Text("Pause All Downloads").tag(true)
+                    }
+                    if !app.preferences.quietPauses {
+                        LabeledContent("All downloads together") {
+                            TextField("Speed limit in MB/s", value: $app.preferences.quietSpeed, format: .number)
+                                .labelsHidden()
+                                .frame(width: 70)
+                            Text("MB/s")
+                        }
+                    }
+                }
+            } footer: {
+                Text(explanation).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var explanation: String {
+        let preferences = app.preferences
+        if !preferences.hasQuietHours { return "For example, slow down during working hours, or download only at night." }
+        if preferences.quietStart == preferences.quietEnd { return "Both times are the same, so nothing changes." }
+        return preferences.quietPauses
+            ? "Downloads wait until these hours are over, and then start by themselves. The app has to be open, and the Mac awake."
+            : "Outside these hours, only the limit under General applies."
+    }
+
+    /// The time of day, as the control wants it.
+    private func time(_ minutes: Binding<Int>) -> Binding<Date> {
+        Binding {
+            Calendar.current.date(bySettingHour: minutes.wrappedValue / 60, minute: minutes.wrappedValue % 60, second: 0, of: .now) ?? .now
+        } set: {
+            let time = Calendar.current.dateComponents([.hour, .minute], from: $0)
+            minutes.wrappedValue = (time.hour ?? 0) * 60 + (time.minute ?? 0)
+        }
     }
 }
 

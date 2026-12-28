@@ -34,19 +34,19 @@ macOS&nbsp;26&nbsp;or&nbsp;later · Apple&nbsp;silicon · Free&nbsp;and&nbsp;ope
 
 -   :material-link-variant:{ .lg } __Any link__
 
-    Paste it anywhere in the window, or drop it there. The download starts right away, and a sign-in page is never saved in place of the file.
+    Paste it anywhere in the window, or drop it there. For a Hugging Face model or a GitHub project, tick the files you want.
 
-    [Using the app](usage.md) · [Speed](usage.md#speed)
+    [Using the app](usage.md) · [Several files](usage.md#several-files-at-once)
 
 -   :material-account-key:{ .lg } __Sites with a login__
 
-    Open Apple Developer, GitHub, Hugging Face or a site you add, right inside the app. Sign in, and click the site's own download button.
+    Open GitHub, Hugging Face or a site you add, right inside the app, and sign in there. For Xcode, and for the system of an iPhone, iPad or Mac, pick a version from a list.
 
-    [How it works](sites.md) · [Add a site](sites.md#add-a-site)
+    [How it works](sites.md) · [Xcode](download-xcode.md) · [Restore a device](sites.md#restore-a-device)
 
 -   :material-check-decagram:{ .lg } __The whole file__
 
-    Downloads carry on after a pause, a lost connection, a restart or an expired sign-in. Files from GitHub and Hugging Face are checked against their published checksums.
+    Downloads carry on after a pause, a lost connection, a restart or an expired sign-in. The app compares files with their published checksums, and checks Apple's signature on Xcode.
 
     [When one stops](usage.md#when-a-download-stops) · [Checksums](usage.md#checksums)
 
@@ -71,19 +71,19 @@ Do you use Homebrew? [Two commands](installation.md#with-homebrew) are enough.
 
 ## Set it up once { .center }
 
-Choose where files go, how many come at once, and how fast. Everything else that aria2 can do fits into one text field. New versions install with a click.
+Choose where files go, how many come at once, and how fast. A schedule keeps your connection free while you work. New versions install with a click.
 
 <div class="panels" markdown>
-<figure class="panel" style="--shape: 480 / 473" markdown>
+<figure class="panel" style="--shape: 480 / 552" markdown>
 
-![The general settings: folder, downloads at once, connections per file and speed limit](images/settings-light.webp#only-light){ width=480 height=473 loading=lazy }
-![The general settings: folder, downloads at once, connections per file and speed limit](images/settings-dark.webp#only-dark){ width=480 height=473 loading=lazy }
+![The general settings: folder, notifications, downloads at once, connections per file and speed limit](images/settings-light.webp#only-light){ width=480 height=552 loading=lazy }
+![The general settings: folder, notifications, downloads at once, connections per file and speed limit](images/settings-dark.webp#only-dark){ width=480 height=552 loading=lazy }
 
 </figure>
-<figure class="panel" style="--shape: 480 / 441" markdown>
+<figure class="panel" style="--shape: 480 / 393" markdown>
 
-![A text field for more aria2 options, which aria2 has accepted](images/aria2-light.webp#only-light){ width=480 height=441 loading=lazy }
-![A text field for more aria2 options, which aria2 has accepted](images/aria2-dark.webp#only-dark){ width=480 height=441 loading=lazy }
+![The schedule: from 8:00 AM to 6:00 PM on weekdays, limit the speed to 2 MB/s](images/schedule-light.webp#only-light){ width=480 height=393 loading=lazy }
+![The schedule: from 8:00 AM to 6:00 PM on weekdays, limit the speed to 2 MB/s](images/schedule-dark.webp#only-dark){ width=480 height=393 loading=lazy }
 
 </figure>
 <figure class="panel" style="--shape: 570 / 402" markdown>
@@ -128,7 +128,7 @@ Choose where files go, how many come at once, and how fast. Everything else that
 
 <div class="grid cards facts" markdown>
 
--   __Private.__ No analytics. The app talks to the sites you use, and to GitHub for updates and checksums.
+-   __Private.__ No analytics. The app talks to the sites you use, to GitHub for updates, and to [two others](sites.md#built-in-sites) for the lists of Xcode versions and system files.
 
 -   __Notarized.__ Apple has scanned every version for malware. An update is only installed if it has this project's signature.
 
