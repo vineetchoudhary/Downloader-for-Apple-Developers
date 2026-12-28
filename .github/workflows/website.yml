@@ -1,0 +1,67 @@
+name: Website
+
+# https://downloader-for-mac.dioss.org/, built from docs/, releases/ and mkdocs.yml.
+# A pull request only builds it, which finds links and pictures that lead nowhere.
+# A push to master that changes the site publishes it, and so does a run by hand.
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+      - "releases/**"
+      - "Tools/website.py"
+      - ".github/workflows/website.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  # What builds the site is other people's software, so this job can't write
+  # to the repository or publish.
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install MkDocs
+        run: |
+          python3 -m venv ../mkdocs
+          ../mkdocs/bin/pip install -q -r docs/requirements.txt
+
+      - name: Build the site
+        run: ../mkdocs/bin/mkdocs build --strict
+
+      - name: Keep it for the publish job
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build/website
+
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: pages           # one at a time
+    permissions:
+      pages: write
+      id-token: write        # proves to GitHub Pages where the site comes from
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+
+    steps:
+      - name: Publish it on GitHub Pages
+        id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

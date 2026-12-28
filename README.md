@@ -1,4 +1,4 @@
-<p align="center"><img src="images/icon.png" width="128" alt=""></p>
+<p align="center"><img src="docs/images/icon.png" width="128" alt=""></p>
 <h1 align="center">Downloader for Mac</h1>
 <p align="center">A fast and simple download manager for your Mac, powered by <a href="https://aria2.github.io">aria2</a>.<br>Formerly known as Downloader for Apple Developers.</p>
 <p align="center">
@@ -8,7 +8,17 @@
   <a href="https://github.com/vineetchoudhary/Downloader-for-Mac/releases"><img src="https://img.shields.io/github/downloads/vineetchoudhary/Downloader-for-Mac/total?style=for-the-badge&logo=github&logoColor=white&label=downloads" alt="Downloads"></a>
 </p>
 
-![The Downloads window](images/downloads.png)
+<p align="center">
+  <a href="https://downloader-for-mac.dioss.org"><b>Website</b></a> ·
+  <a href="https://downloader-for-mac.dioss.org/installation/">Installation</a> ·
+  <a href="https://downloader-for-mac.dioss.org/usage/">Using the app</a> ·
+  <a href="https://downloader-for-mac.dioss.org/troubleshooting/">Troubleshooting</a>
+</p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/downloads-dark.webp">
+  <img src="docs/images/downloads-light.webp" alt="The list of downloads: two running, one waiting for a sign-in, one paused and two finished">
+</picture>
 
 ## Install
 
@@ -37,7 +47,7 @@ It needs macOS 26 or later and a Mac with Apple silicon. Intel Macs aren't suppo
 
 Open `App/Downloader.xcodeproj` in Xcode 27 and press Run. The first build also builds aria2 from source, which takes a few minutes.
 
-After that, run the tests with `xcrun swift test --package-path Packages/DownloadKit`. How a release is made is explained at the top of [Tools/release.sh](Tools/release.sh).
+After that, run the tests with `xcrun swift test --package-path Packages/DownloadKit`. How a release is made is explained at the top of [Tools/release.sh](Tools/release.sh). The [website](https://downloader-for-mac.dioss.org) is made from [docs](docs), and [mkdocs.yml](mkdocs.yml) says how to see it while writing.
 
 ## Help out
 

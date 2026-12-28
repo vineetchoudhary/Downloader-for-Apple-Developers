@@ -1,0 +1,117 @@
+# The website: https://downloader-for-mac.dioss.org/. A push to master that changes it also publishes it.
+# To see it while writing, run this in the repository, then open http://localhost:8000:
+#   python3 -m venv build/mkdocs && build/mkdocs/bin/pip install -r docs/requirements.txt && build/mkdocs/bin/mkdocs serve
+# The pages in docs/ are also read on GitHub, so they stay plain Markdown. Only docs/index.md is made for the site alone.
+site_name: Downloader for Mac
+site_url: https://downloader-for-mac.dioss.org/
+site_description: A fast and simple download manager for your Mac. Paste any link, or sign in to Apple Developer, GitHub, Hugging Face and other sites.
+site_dir: build/website
+repo_url: https://github.com/vineetchoudhary/Downloader-for-Mac
+repo_name: GitHub
+edit_uri: edit/master/docs/
+copyright: An open-source project. It isn't made or supported by Apple. Free, under the <a href="https://github.com/vineetchoudhary/Downloader-for-Mac/blob/master/LICENSE">MIT license</a>.
+
+nav:
+  - Home: index.md
+  - Get started:
+      - Installation: installation.md
+      - Using the app: usage.md
+  - Guides:
+      - Sites with a login: sites.md
+      - Settings: settings.md
+      - Troubleshooting: troubleshooting.md
+  - What's new: whats-new.md            # made from releases/
+  - Sponsor on GitHub: https://github.com/sponsors/vineetchoudhary      # these two are buttons, at the right end of the tabs
+  - Buy me a coffee: https://buymeacoffee.com/vineetchoudhary
+
+theme:
+  name: material
+  custom_dir: docs/overrides
+  logo: images/logo.png
+  favicon: images/logo.png
+  font:
+    text: Inter
+    code: JetBrains Mono
+  icon:
+    repo: fontawesome/brands/github
+    edit: material/pencil-outline
+  palette:
+    - media: "(prefers-color-scheme)"
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-auto
+        name: As the system is. Switch to light
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/white-balance-sunny
+        name: Light. Switch to dark
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Dark. Switch to what the system is
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.top
+    - navigation.tracking
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+
+extra:
+  generator: false      # no "Made with Material for MkDocs"
+  social:
+    - icon: simple/githubsponsors
+      link: https://github.com/sponsors/vineetchoudhary
+      name: Sponsor on GitHub
+    - icon: simple/buymeacoffee
+      link: https://buymeacoffee.com/vineetchoudhary
+      name: Buy me a coffee
+
+hooks:
+  - Tools/website.py
+watch:
+  - releases
+
+plugins:
+  - search
+  - privacy:            # what the theme loads from elsewhere, such as its fonts, comes along
+      cache_dir: build/website-cache
+      assets_exclude:
+        - unpkg.com/mermaid@11/*        # 3 MB, for diagrams that no page here has; it's only loaded for those
+
+markdown_extensions:
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+extra_css:
+  - stylesheets/site.css
+extra_javascript:
+  - javascripts/site.js
+
+exclude_docs: |
+  overrides/
+  requirements.txt
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn

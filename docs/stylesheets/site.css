@@ -1,0 +1,149 @@
+/* This site's colours on top of the Material theme: ink, and the blue, cyan and violet of the app's icon. */
+:root {
+  --ink: #12161c;
+  --blue: #4d86ff;
+  --logo: linear-gradient(110deg, #16c7ef, #1a7dff 45%, #8159ff);
+  --md-primary-fg-color: var(--ink);
+  --md-primary-fg-color--light: #1b2129;
+  --md-primary-fg-color--dark: #0c0f14;
+  --md-primary-bg-color: #eef1f5;
+  --md-primary-bg-color--light: #9aa5b1;
+}
+[data-md-color-scheme=default] {
+  --md-accent-fg-color: #2f6fed;
+  --md-accent-fg-color--transparent: #2f6fed14;
+  --md-typeset-a-color: #2a66df;
+  --md-default-fg-color: #1c2530;
+  --md-default-fg-color--light: #5b6674;
+  --md-footer-bg-color: #12161c;
+  --md-footer-bg-color--dark: #0c0f14;
+  --card: #fff;
+  --line: #e3e7ec;
+  --soft-back: #f6f7f9;
+  --edge: #0003;
+}
+[data-md-color-scheme=slate] {
+  --md-hue: 215;
+  --md-accent-fg-color: var(--blue);
+  --md-accent-fg-color--transparent: #4d86ff1a;
+  --md-typeset-a-color: #7ba5ff;
+  --md-default-bg-color: #12161c;
+  --md-default-fg-color: #e6eaef;
+  --md-default-fg-color--light: #9aa5b1;
+  --md-code-bg-color: #1b2129;
+  --md-footer-bg-color: #0c0f14;
+  --md-footer-bg-color--dark: #090b0f;
+  --card: #1b2129;
+  --line: #2b333d;
+  --soft-back: #161b22;
+  --edge: #fff3;
+}
+
+/* the frame of the site */
+.md-header { box-shadow: none; border-bottom: 1px solid #2b333d; }
+.md-header--shadow { box-shadow: 0 6px 24px #05060a40; }
+.md-header__button.md-logo :is(img, svg) { height: 1.2rem; }
+@media (max-width: 76.234375em) { .md-header__button.md-logo { display: block; margin-inline: 0; padding-inline: .1rem; } .md-header__button[for=__drawer] { order: -1; } }     /* the theme hides it there */
+.md-header__topic:first-child { font-weight: 650; letter-spacing: -.01em; }
+@media (max-width: 30em) { .md-header .md-header__title { font-size: min(.76rem, 3.9vw); margin-inline: .4rem 0; } }
+.md-tabs { border-bottom: 1px solid #2b333d; }
+.md-tabs__link { font-size: .72rem; font-weight: 550; opacity: .72; }
+.md-tabs__item--active .md-tabs__link { opacity: 1; box-shadow: inset 0 -2px 0 var(--blue); padding-bottom: .55rem; }
+.md-search__form { border-radius: .5rem; }
+.md-grid { max-width: 64rem; }
+.md-nav__link--active, .md-nav__item .md-nav__link--active { font-weight: 600; }
+.md-copyright { max-width: 44rem; }
+.md-social__link svg { max-height: .9rem; }
+
+/* the two ways to support the project: buttons beside the tabs, and entries in the phone's menu */
+a[href*="github.com/sponsors"] { --brand: #d03592; --brand-text: #fff; --brand-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m12 21.35-1.45-1.32C5.4 15.36 2 12.27 2 8.5 2 5.41 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.08C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.41 22 8.5c0 3.77-3.4 6.86-8.55 11.53z'/%3E%3C/svg%3E"); }
+a[href*="buymeacoffee.com"] { --brand: #fd0; --brand-text: #0d0c22; --brand-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 21h18v-2H2M20 8h-2V5h2m0-2H4v10a4 4 0 0 0 4 4h6a4 4 0 0 0 4-4v-3h2a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2'/%3E%3C/svg%3E"); }
+:is(.md-tabs__link, .md-nav__link)[href^="https:"]::before { content: ""; flex: none; width: 1.15em; height: 1.15em; margin-right: .5em; background: currentcolor; -webkit-mask: var(--brand-icon) center / contain no-repeat; mask: var(--brand-icon) center / contain no-repeat; }
+.md-tabs__link[href^="https:"] { display: inline-flex; align-items: center; margin-top: .4rem; padding: .32rem .7rem; border-radius: .5rem; background: var(--brand); color: var(--brand-text); font-size: .66rem; font-weight: 650; opacity: 1; transition: filter .2s; }
+.md-tabs__link[href^="https:"]:is(:hover, :focus) { color: var(--brand-text); filter: brightness(1.1); }
+.md-tabs__item:has([href*="github.com/sponsors"]) { margin-left: auto; }
+.md-tabs__item:has([href^="https:"]) { padding-inline: .25rem; }
+.md-tabs__item:has([href^="https:"]):last-child { padding-right: .8rem; }
+.md-nav__link[href^="https:"] { justify-content: flex-start; align-items: center; }
+.md-nav .md-nav__link[href^="https:"]::before { margin-right: 0; background: var(--brand); }
+
+/* text */
+.md-typeset { font-size: .8rem; line-height: 1.68; }
+.md-typeset h1 { color: var(--md-default-fg-color); font-weight: 720; font-size: 2rem; letter-spacing: -.028em; line-height: 1.15; margin-bottom: 1.1rem; }
+.md-typeset h2 { font-weight: 680; letter-spacing: -.018em; margin-top: 2.6rem; }
+.md-typeset h3 { font-weight: 650; }
+.md-typeset pre > code { border-radius: .6rem; border: 1px solid var(--line); }
+.md-code__button { color: var(--md-default-fg-color--light); }
+.md-typeset table:not([class]) { border: 1px solid var(--line); border-radius: .6rem; font-size: .72rem; }
+.md-typeset table:not([class]) th { background: var(--soft-back); font-weight: 620; min-width: 5rem; }
+.md-typeset table:not([class]) td { border-top-color: var(--line); }
+.md-typeset table:not([class]) td code { white-space: nowrap; }
+@media (max-width: 44rem) {
+  .md-typeset .headerlink { display: none; }     /* it would take a line of its own below a heading as wide as the page */
+  .md-typeset table:not([class]) :is(th, td) { min-width: 0; padding-inline: .7rem; }
+  .md-typeset table:not([class]):has(code) td:nth-child(n+3) { min-width: 13rem; }     /* explains a setting. The table scrolls sideways then */
+}
+.md-typeset .md-button { border-radius: .55rem; border-width: 1px; font-weight: 600; padding: .55em 1.35em; }
+.md-typeset .md-button:not(.md-button--primary) { color: var(--md-default-fg-color); border-color: var(--line); background: var(--card); }
+.md-typeset .md-button:not(.md-button--primary):is(:hover, :focus) { border-color: var(--md-accent-fg-color); color: var(--md-accent-fg-color); }
+.md-typeset .md-button--primary, .md-typeset .md-button--primary:is(:hover, :focus) { background: #2f6fed; border-color: #2f6fed; color: #fff; }
+.md-typeset .md-button--primary:is(:hover, :focus) { filter: brightness(1.08); }
+
+/* pictures of the app: whole windows, with see-through corners */
+.md-typeset figure img, .md-content__inner > p > img { filter: drop-shadow(0 0 .5px var(--edge)) drop-shadow(0 .7rem 1.1rem #05060a38); cursor: zoom-in; }
+.md-content__inner > p > img { display: block; width: min(100%, var(--picture, 34rem)); margin: 1.6em auto 2.2em; }
+.md-content__inner > p > :is(img[src*="settings-"], img[src*="aria2-"]) { --picture: 20rem; }
+.md-content__inner > p > img[src*="update-"] { --picture: 24rem; }
+.md-typeset figure { margin: 1.2em 0; max-width: 100%; width: 100%; }
+.md-typeset figure p { margin: 0; }
+.md-typeset figure img { display: block; width: 100%; }
+/* several in a row, equally high, to swipe through on a phone */
+.md-typeset .panels { display: flex; align-items: start; gap: clamp(.8rem, 2.4vw, 1.4rem); margin: 2rem 0 1.6rem; }
+.md-typeset .panels figure { margin: 0; flex: calc(var(--shape)) 1 0; min-width: 0; }
+@media (max-width: 44rem) {
+  .md-typeset .panels { margin: 1.4em -.8rem 0; padding: .4rem .8rem 2.2rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: .8rem; }
+  .md-typeset .panels figure { flex: 0 0 calc(var(--shape) * 15rem); scroll-snap-align: start; }
+}
+dialog.large { max-width: none; max-height: none; width: 100vw; height: 100dvh; padding: 0; border: 0; background: #07080cee; cursor: zoom-out; }
+dialog.large[open] { display: grid; place-items: center; }
+dialog.large::backdrop { background: #07080ccc; backdrop-filter: blur(8px); }
+dialog.large img { max-width: 94vw; max-height: 92dvh; }
+dialog.large.whole { overflow: auto; }
+dialog.large.whole img { max-width: none; max-height: none; margin: 3vh 3vw; }
+
+/* the first page */
+.md-typeset .hero { display: grid; justify-items: center; text-align: center; margin: 1.2rem 0 1rem; }
+.md-typeset .hero-text { max-width: 36rem; }
+.md-typeset :is(.hero-text, .center, h2.center + p) { text-wrap: balance; }
+.md-typeset .hero h1 { font-size: clamp(2rem, 6.2vw, 3.3rem); line-height: 1.05; letter-spacing: -.04em; font-weight: 760; margin: 0 0 1rem; }
+.md-typeset .hero h1 .headerlink { display: none; }
+.md-content__inner:has(.hero) > .md-content__button { display: none; }
+.md-typeset .hero-text p { font-size: .98rem; color: var(--md-default-fg-color--light); }
+.md-typeset .hero .md-button { margin: .4rem .25rem 0; padding: .7em 1.6em; }
+.md-typeset .md-button .twemoji { margin-right: .3em; }
+.md-typeset .hero figure { position: relative; width: min(100%, 46rem, 980px); margin: 2.2rem auto 0; }
+.md-typeset .hero figure::before { content: ""; position: absolute; inset: 8% 4%; background: var(--logo); filter: blur(4rem); opacity: .28; }
+.md-typeset .hero figure p { position: relative; }
+@media (max-width: 36rem) {
+  .md-typeset .hero .md-button { font-size: .82rem; padding: .65em 1.15em; }
+  .md-typeset .hero figure p { overflow: hidden; border-radius: .7rem; box-shadow: 0 0 0 1px var(--line), 0 1rem 2rem -.8rem #05060a55; }
+  .md-typeset .hero figure img { width: 178%; max-width: none; margin-left: -36.4%; filter: none; }     /* without the sidebar, so there's something to read */
+}
+.md-typeset h2.center { font-size: 1.7rem; margin-top: 4rem; }
+.md-typeset h2.center .headerlink { display: none; }
+.md-typeset :is(.center, h2.center + p) { text-align: center; max-width: 36rem; margin-inline: auto; }
+.md-typeset .grid.cards > ul > li { border: 1px solid var(--line); border-radius: .8rem; background: var(--card); padding: 1.15rem 1.2rem; transition: border-color .2s; }
+.md-typeset .grid.cards > ul > li:is(:hover, :focus-within) { border-color: var(--md-accent-fg-color); box-shadow: none; }
+.md-typeset .cards .twemoji.lg { color: var(--md-accent-fg-color); margin-right: .35rem; vertical-align: -.35rem; }
+.md-typeset .cards .twemoji.lg svg { width: 1.45rem; height: 1.45rem; max-height: none; }
+.md-typeset .cards p { color: var(--md-default-fg-color--light); }
+.md-typeset .cards strong { color: var(--md-default-fg-color); }
+.md-typeset .jobs strong { font-size: .92rem; font-weight: 660; letter-spacing: -.01em; }
+.md-typeset .jobs a { font-weight: 600; white-space: nowrap; }
+.md-typeset .steps { max-width: 36rem; margin-inline: auto; }
+.md-typeset .steps > p:has(> .md-button) { text-align: center; }
+.md-typeset .facts { margin-top: 4rem; }
+.md-typeset p:has(> .more) { text-align: center; }
+.md-typeset .more { font-weight: 600; }
+.md-typeset .small-print, .md-typeset .hero-text .small-print { text-align: center; font-size: .68rem; color: var(--md-default-fg-color--light); }
+.md-typeset .hero-text .small-print { margin-top: 1.1rem; }

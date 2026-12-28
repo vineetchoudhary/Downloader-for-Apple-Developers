@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{# What shows when someone shares a link to a page. #}
+{% block extrahead %}
+  {% set title = config.site_name %}
+  {% if page and page.meta and page.meta.title %}{% set title = page.meta.title ~ " - " ~ config.site_name %}{% elif page and page.title and not page.is_homepage %}{% set title = page.title | striptags ~ " - " ~ config.site_name %}{% endif %}
+  {% set about = page.meta.description if page and page.meta and page.meta.description else config.site_description %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ config.site_name | e }}">
+  <meta property="og:title" content="{{ title | e }}">
+  <meta property="og:description" content="{{ about | e }}">
+  <meta property="og:image" content="{{ config.site_url }}images/social.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:url" content="{{ page.canonical_url if page else config.site_url }}">
+  <meta name="twitter:card" content="summary_large_image">
+{% endblock %}
