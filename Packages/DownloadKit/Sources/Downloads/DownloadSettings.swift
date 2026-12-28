@@ -12,6 +12,8 @@ public struct DownloadSettings: Sendable, Equatable {
     public var keepsMacAwake = true
     /// Whether Xcode is unpacked once it has arrived. That includes a check of Apple's signature.
     public var unpacksXcode = true
+    /// Whether a download that failed tries again by itself, if that could help.
+    public var triesAgain = true
     /// More options for aria2, one per line, as name=value.
     public var engineOptions = ""
 

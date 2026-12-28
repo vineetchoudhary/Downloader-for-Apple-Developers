@@ -112,13 +112,13 @@ struct Chosen {
     var canPause: Bool { downloads.contains(where: \.canPause) }
     var canResume: Bool { downloads.contains { $0.state == .paused } }
     var canStartNow: Bool { downloads.contains { $0.state == .scheduled } }
-    var canTryAgain: Bool { downloads.contains(where: \.hasFailed) }
+    var canTryAgain: Bool { downloads.contains { $0.isRetrying || $0.hasFailed } }
     var canStopFinalStep: Bool { downloads.contains(where: \.isInFinalStep) }
 
     func pause() { for download in downloads where download.canPause { app.downloads.pause(download.id) } }
     func resume() { for download in downloads where download.state == .paused { app.downloads.resume(download.id) } }
     func startNow() { for download in downloads where download.state == .scheduled { app.downloads.startNow(download.id) } }
-    func tryAgain() { for download in downloads where download.hasFailed { app.downloads.resume(download.id) } }
+    func tryAgain() { for download in downloads where download.isRetrying || download.hasFailed { app.downloads.resume(download.id) } }
     func stopFinalStep() { for download in downloads where download.isInFinalStep { app.downloads.pause(download.id) } }
 
     var links: [String] { downloads.map(\.link.absoluteString) }

@@ -13,12 +13,15 @@ public enum LinkTarget: Sendable, Equatable {
 public enum LinkProblem: LocalizedError, Equatable {
     case refused
     case notFound
+    /// Hugging Face has files that it doesn't send to anyone else's programs.
+    case tooBig
     case siteError(Int)
 
     public var errorDescription: String? {
         switch self {
         case .refused: "The site refused access. The file may be gone, or the link may have expired."
         case .notFound: "The site doesn't have this file, or shows it only to people who are signed in."
+        case .tooBig: "Hugging Face gives out files over 50 GB only through its own command, hf."
         case .siteError(let status): "The site isn't working right now (error \(status)). Try again later."
         }
     }
@@ -29,7 +32,9 @@ extension SiteList {
     ///
     /// aria2 would save whatever comes back, even a sign-in page. It would also send its cookies along
     /// to every other host on the way.
-    public func lookUp(_ link: URL, referer: String? = nil, as site: Site? = nil) async throws -> LinkTarget {
+    ///
+    /// - Parameter size: How big the file should be, if that is known from a list.
+    public func lookUp(_ link: URL, referer: String? = nil, as site: Site? = nil, size: Int64? = nil) async throws -> LinkTarget {
         if let site, let list = await fileList(behind: link, on: site) { return .files(list) }
         let jar = await CookieJar(site: site, store: site.map(store(for:)))
         let session = URLSession(cookies: jar.storage, timeout: 20)
@@ -51,6 +56,8 @@ extension SiteList {
         // File servers answer in XML or nothing at all, and there is no signing in to those.
         case 403: if site?.hasAccounts ?? isWebPage { return .signIn } else { throw LinkProblem.refused }
         case 404, 410: throw LinkProblem.notFound
+        // That's all it says about a file that is too big for its servers.
+        case 400 where site?.collections == .models && (size ?? .max) > 50_000_000_000: throw LinkProblem.tooBig
         case let status: throw LinkProblem.siteError(status)
         }
         if isWebPage { return page != link && page.looksLikeSignIn ? .signIn : .webPage }

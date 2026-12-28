@@ -38,6 +38,8 @@ private struct GeneralSettings: View {
                 Toggle("Keep the Mac awake while downloading", isOn: $app.preferences.keepsMacAwake)
                 Toggle("Tell me when a download is done or needs me", isOn: $app.preferences.notifies)
                     .help("As a notification, while the app is in the background")
+                Toggle("Try failed downloads again", isOn: $app.preferences.triesAgain)
+                    .help("After 1, 5 and 15 minutes, and then every half hour, for about four hours")
                 Toggle("Unpack Xcode", isOn: $app.preferences.unpacksXcode)
                     .help("Only after a check of Apple's signature")
                 Toggle("Look for new versions of this app", isOn: $updater.checksAutomatically)

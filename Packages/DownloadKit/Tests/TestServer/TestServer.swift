@@ -35,6 +35,8 @@ public final class TestServer: Sendable {
         public var sendsLength = true
         /// Hangs up on everyone.
         public var isDown = false
+        /// Answers every request with this, such as "503 Service Unavailable".
+        public var outage: String?
         /// What the site says about the file, whether it is true or not.
         public var checksum = ""
         /// How many connections of aria2 it puts up with at the same time.
@@ -141,6 +143,7 @@ public final class TestServer: Sendable {
         let session = request.headers["cookie"]?.split(separator: "; ").first { $0.hasPrefix("session=") }.map(String.init)
         let isSignedIn = session.map(isGood) ?? false
         let path = String(request.path.split(separator: "?")[0])
+        if let outage = state.withLock({ $0.behavior.outage }) { return .page("Come back later", status: outage) }
         if let page = state.withLock({ $0.behavior.pages[request.path] ?? $0.behavior.pages[path] }) {
             var response = Response(headers: [("Content-Type", page.type)], body: Data(page.text.utf8))
             if let next = page.next { response.headers.append(("Link", "<\(address.absoluteString)\(next)>; rel=\"next\"")) }

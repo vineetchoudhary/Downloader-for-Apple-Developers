@@ -51,6 +51,8 @@ public final class DownloadList {
     /// Tests have neither Apple's certificate nor a site that is known for its limits.
     @ObservationIgnored var testRoot: SecCertificate?
     @ObservationIgnored var publishedLimit: (String) -> Int? = publishedConnectionLimit(of:)
+    /// How long to leave a site in peace before trying again: longer each time, and no more after about four hours.
+    @ObservationIgnored var breaks: [Duration] = [.seconds(60), .seconds(300), .seconds(900)] + Array(repeating: .seconds(1800), count: 7)
     @ObservationIgnored var discard: (URL) -> Void = { try? FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     @ObservationIgnored private var engineOptions = EngineOptions()
     @ObservationIgnored private var turns: Turns!
@@ -185,7 +187,7 @@ public final class DownloadList {
         }
         if known == nil {
             run(insert(file.source, siteID: site.id, folder: folder), with: file, startedAs: own)
-        } else if let known, !known.isActive {
+        } else if let known, !known.isActive || known.isRetrying {
             update(known.id) {
                 $0.link = file.source
                 $0.siteID = site.id
@@ -239,9 +241,9 @@ public final class DownloadList {
         return download.id
     }
 
-    /// Continues a download from where it stopped.
+    /// Continues a download from where it stopped. One that waits to try again does so right away.
     public func resume(_ id: Download.ID) {
-        guard let download = self[id], !download.isActive, !download.isFinished else { return }
+        guard let download = self[id], !download.isActive || download.isRetrying, !download.isFinished else { return }
         run(id)
     }
 
@@ -301,6 +303,8 @@ public final class DownloadList {
 
     private func run(_ id: Download.ID, with file: RemoteFile? = nil, startedAs own: BrowserDownload? = nil) {
         let previous = tasks[id]
+        // It may only be waiting to try again.
+        previous?.cancel()
         update(id) {
             $0.state = .connecting
             $0.remark = nil
@@ -325,6 +329,9 @@ public final class DownloadList {
         var bytesAtSetback: Int64?
         /// Where it is trying to get by with fewer connections.
         var hosts: Set<String> = []
+        /// The breaks that are left, and how much was here before the last one.
+        var breaks = breaks[...]
+        var bytesAtBreak: Int64 = 0
         defer { stopTrying(id) }
         while !Task.isCancelled, let download = self[id] {
             do {
@@ -389,14 +396,44 @@ public final class DownloadList {
                     update(id) { $0.state = .offline }
                     try? await Task.sleep(for: retryDelay)
                 case .stop(let state):
+                    guard case .failed(let reason) = state else {
+                        update(id) { $0.state = state }
+                        return
+                    }
                     // It made no difference, so it wasn't the number of connections.
-                    if case .failed = state { for host in hosts { learnedLimits[host] = nil } }
-                    update(id) { $0.state = state }
-                    return
+                    for host in hosts { learnedLimits[host] = nil }
+                    // Whenever more of the file has arrived, it was worth it.
+                    if download.bytesDone > bytesAtBreak { breaks = self.breaks[...] }
+                    guard settings.triesAgain, mayPass(error), let pause = breaks.popFirst() else {
+                        update(id) { $0.state = state }
+                        return
+                    }
+                    bytesAtBreak = download.bytesDone
+                    bytesAtSetback = nil
+                    stopTrying(id)
+                    let seconds = TimeInterval(pause.components.seconds)
+                    update(id) {
+                        $0.state = .retrying(reason: reason.replacing(" Try again later.", with: ""), at: now() + seconds)
+                    }
+                    try? await Task.sleep(for: pause)
+                    if !Task.isCancelled { update(id) { $0.state = .connecting } }
                 }
                 continue
             }
             return await unpack(id)
+        }
+    }
+
+    /// Whether a problem that ended a download can go away without anyone doing something about it.
+    private func mayPass(_ error: any Error) -> Bool {
+        switch error {
+        case DownloadProblem.engine(.refused), DownloadProblem.engine(.busy), DownloadProblem.engine(.cannotContinue),
+             DownloadProblem.engine(.noConnection), DownloadProblem.engine(.other):
+            true
+        case LinkProblem.siteError(let status): status >= 500 || status == 408 || status == 429
+        // A name that nobody knows is more likely a typing error.
+        case let error as URLError: error.isAboutConnection && error.code != .cannotFindHost
+        default: false
         }
     }
 
@@ -419,6 +456,7 @@ public final class DownloadList {
             return .stop(.needsChoice)
         // Where there used to be a file, a page can only mean that the site doesn't know us any more.
         case DownloadProblem.webPage: return .stop(.needsSignIn)
+        case let error as URLError where error.code == .notConnectedToInternet: return .waitForConnection
         // If nothing is known about the file yet, the link may simply be wrong.
         case let error as URLError where error.isAboutConnection && (download.bytesDone > 0 || download.originalName != nil):
             return .waitForConnection
@@ -440,7 +478,7 @@ public final class DownloadList {
     }
 
     private func lookUp(_ download: Download, on site: Site?) async throws -> RemoteFile {
-        switch try await sites.lookUp(download.link, referer: download.referer, as: site) {
+        switch try await sites.lookUp(download.link, referer: download.referer, as: site, size: download.bytesTotal) {
         case .file(let file): return file
         case .files(let list): throw DownloadProblem.severalFiles(list)
         case .signIn: throw DownloadProblem.needsSignIn
@@ -770,6 +808,13 @@ public final class DownloadList {
         saving?.cancel()
         saving = nil
         guard let file else { return }
+        // Version 3.1.0 doesn't know this state, and would lose the whole list because of it. After a start, both lead
+        // to the same.
+        let downloads = downloads.map { download in
+            var download = download
+            if download.isRetrying { download.state = .queued }
+            return download
+        }
         try? JSONEncoder().encode(downloads).write(to: file, options: .atomic)
     }
 }

@@ -41,10 +41,13 @@ struct BatchRow: View {
 
     /// Whether all that is left waits for the end of the quiet hours.
     private var isScheduled: Bool { !active.isEmpty && active.allSatisfy { $0.state == .scheduled } }
+    /// Whether all that is left waits to try again.
+    private var isRetrying: Bool { !active.isEmpty && active.allSatisfy(\.isRetrying) }
     private var signIn: Download? { downloads.first { $0.state == .needsSignIn } }
     private var failures: Int { downloads.count(where: \.hasFailed) }
 
     private var color: Color {
+        if isRetrying { return .orange }
         if !active.isEmpty { return isScheduled ? .secondary : .accentColor }
         if signIn != nil { return .orange }
         return failures > 0 ? .red : .secondary
@@ -83,6 +86,8 @@ struct BatchRow: View {
             "Paused"
         } else if isScheduled {
             startText(app.downloads.quietUntil)
+        } else if isRetrying {
+            "Tries again soon"
         } else {
             speed > 0 ? speedText(speed) : nil
         }
@@ -102,6 +107,8 @@ struct BatchRow: View {
             RoundButton(title: "Show in Finder", symbol: "magnifyingglass", subject: batch.name, action: all.showInFinder)
         } else if isScheduled {
             RoundButton(title: "Start Now", symbol: "play.fill", subject: batch.name, action: all.startNow)
+        } else if isRetrying {
+            RoundButton(title: "Try Again Now", symbol: "arrow.clockwise", subject: batch.name, action: all.tryAgain)
         } else if !active.isEmpty {
             RoundButton(title: "Pause", symbol: "pause.fill", subject: batch.name, action: all.pause)
         } else if let signIn {

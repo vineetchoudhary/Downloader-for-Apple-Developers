@@ -17,6 +17,8 @@ public struct Download: Identifiable, Sendable, Codable {
         case unpacking
         /// The connection was lost. It continues by itself when that is back.
         case offline
+        /// It failed, for a reason that may go away. Then it tries again by itself.
+        case retrying(reason: String, at: Date)
         case paused
         /// Only someone who signs in can get this file.
         case needsSignIn
@@ -87,7 +89,7 @@ public struct Download: Identifiable, Sendable, Codable {
     /// Whether it is under way, without needing anyone.
     public var isActive: Bool {
         switch state {
-        case .connecting, .queued, .scheduled, .downloading, .checking, .unpacking, .offline: true
+        case .connecting, .queued, .scheduled, .downloading, .checking, .unpacking, .offline, .retrying: true
         case .paused, .needsSignIn, .needsChoice, .hasFiles, .finished, .failed: false
         }
     }
@@ -98,6 +100,11 @@ public struct Download: Identifiable, Sendable, Codable {
 
     /// Whether everything is here already, and the app is only looking after the file.
     public var isInFinalStep: Bool { state == .unpacking }
+
+    /// Whether it waits before it tries again.
+    public var isRetrying: Bool {
+        if case .retrying = state { true } else { false }
+    }
 
     /// Whether someone can decide that the file is good in spite of its checksum.
     public var canKeepAnyway: Bool {

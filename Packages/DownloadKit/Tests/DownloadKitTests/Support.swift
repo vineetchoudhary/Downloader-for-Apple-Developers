@@ -119,7 +119,7 @@ func testSite(
 @MainActor func withSetup(
     fileSize: Int = 8 << 20, file: Data? = nil, cookies: Set<String>? = nil, signInCookies: Set<String>? = nil,
     checksums: Site.Checksums? = .inRedirect, collections: Site.Collections? = nil,
-    now: @escaping () -> Date = { Date() }, _ body: (Setup) async throws -> Void
+    triesAgain: Bool = false, now: @escaping () -> Date = { Date() }, _ body: (Setup) async throws -> Void
 ) async throws {
     try await withTemporaryFolder { folder in
         let server = try await TestServer(fileSize: fileSize, file: file)
@@ -128,10 +128,12 @@ func testSite(
         )
         let sites = SiteList(builtIn: [site], savedAt: nil)
         let engine = DownloadEngine(program: aria2)
+        var settings = DownloadSettings()
+        settings.triesAgain = triesAgain
         let setup = Setup(
             server: server, engine: engine, site: site, sites: sites,
             list: DownloadList(
-                engine: engine, sites: sites, savedAt: nil, retryDelay: .milliseconds(200),
+                engine: engine, sites: sites, settings: settings, savedAt: nil, retryDelay: .milliseconds(200),
                 clockInterval: .milliseconds(100), now: now
             ),
             folder: folder

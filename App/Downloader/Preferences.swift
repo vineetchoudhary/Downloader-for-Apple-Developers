@@ -14,6 +14,7 @@ struct Preferences: Equatable {
     var speedLimit = 10.0
     var keepsMacAwake = true
     var unpacksXcode = true
+    var triesAgain = true
     var notifies = true
     /// More options for aria2, one per line, as name=value.
     var aria2Options = ""
@@ -40,6 +41,7 @@ struct Preferences: Equatable {
         if isSet("speedLimit") { speedLimit = defaults.double(forKey: "speedLimit") }
         if isSet("keepsMacAwake") { keepsMacAwake = defaults.bool(forKey: "keepsMacAwake") }
         if isSet("unpacksXcode") { unpacksXcode = defaults.bool(forKey: "unpacksXcode") }
+        if isSet("triesAgain") { triesAgain = defaults.bool(forKey: "triesAgain") }
         if isSet("notifies") { notifies = defaults.bool(forKey: "notifies") }
         aria2Options = defaults.string(forKey: "aria2Options") ?? ""
         siteFolders = defaults.dictionary(forKey: "siteFolders") as? [String: String] ?? [:]
@@ -62,6 +64,7 @@ struct Preferences: Equatable {
         if speedLimit != old.speedLimit { defaults.set(speedLimit, forKey: "speedLimit") }
         if keepsMacAwake != old.keepsMacAwake { defaults.set(keepsMacAwake, forKey: "keepsMacAwake") }
         if unpacksXcode != old.unpacksXcode { defaults.set(unpacksXcode, forKey: "unpacksXcode") }
+        if triesAgain != old.triesAgain { defaults.set(triesAgain, forKey: "triesAgain") }
         if notifies != old.notifies { defaults.set(notifies, forKey: "notifies") }
         if aria2Options != old.aria2Options { defaults.set(aria2Options, forKey: "aria2Options") }
         if siteFolders != old.siteFolders { defaults.set(siteFolders, forKey: "siteFolders") }
@@ -87,6 +90,7 @@ struct Preferences: Equatable {
         }
         settings.keepsMacAwake = keepsMacAwake
         settings.unpacksXcode = unpacksXcode
+        settings.triesAgain = triesAgain
         settings.engineOptions = aria2Options
         return settings
     }

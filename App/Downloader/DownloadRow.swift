@@ -24,7 +24,7 @@ struct DownloadRow: View {
     @ViewBuilder private var bar: some View {
         let color: Color = switch download.state {
         case .paused, .scheduled: .secondary
-        case .needsSignIn: .orange
+        case .needsSignIn, .retrying: .orange
         case .failed: .red
         default: .accentColor
         }
@@ -50,6 +50,10 @@ struct DownloadRow: View {
         case .checking: facts("Checking the file…")
         case .unpacking: facts("Checking Apple's signature and unpacking…")
         case .offline: facts("Waiting for the connection…")
+        case .retrying(let reason, let date):
+            Label("\(reason) Tries again at \(date.formatted(date: .omitted, time: .shortened)).", systemImage: "clock.arrow.circlepath")
+                .colored(.orange)
+                .fixedSize(horizontal: false, vertical: true)
         case .paused: facts("Paused")
         case .downloading:
             if download.bytesPerSecond == 0 {
@@ -122,6 +126,8 @@ struct DownloadRow: View {
             ProgressView().controlSize(.small).frame(width: 36)
         case .paused:
             RoundButton(title: "Resume", symbol: "play.fill", subject: download.name, action: only.resume)
+        case .retrying:
+            RoundButton(title: "Try Again Now", symbol: "arrow.clockwise", subject: download.name, action: only.tryAgain)
         case .failed:
             HStack {
                 if download.canKeepAnyway {
