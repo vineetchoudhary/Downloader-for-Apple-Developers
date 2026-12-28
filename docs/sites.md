@@ -2,8 +2,7 @@
 
 Some files are only for people who are signed in. Open the site inside the app, sign in, and click the download there.
 
-![A release page on GitHub inside the app, with the files to download](images/site-light.webp#gh-light-mode-only)
-![A release page on GitHub inside the app, with the files to download](images/site-dark.webp#gh-dark-mode-only)
+![Apple's download page inside the app, with Xcode 27.3 at the top](images/apple-developer.webp)
 
 ## Sign in and download
 
@@ -17,9 +16,14 @@ The title of the window always shows which site you're on, so you can see where 
 
 | Site | What you get there |
 |---|---|
-| Apple Developer | Xcode and everything else on Apple's download page. It needs an Apple Account. |
+| Apple Developer | Xcode and everything else on Apple's download page. Click **View Details** there to see the files. It needs an Apple Account. |
 | GitHub | The files of any release. Private repositories need a sign-in. |
 | Hugging Face | Models and datasets. Some of them need a sign-in, and that you accept their terms. |
+
+On GitHub, the files are at the end of each release:
+
+![A release page on GitHub inside the app, with the files to download](images/site-light.webp#gh-light-mode-only)
+![A release page on GitHub inside the app, with the files to download](images/site-dark.webp#gh-dark-mode-only)
 
 ## Add a site
 
