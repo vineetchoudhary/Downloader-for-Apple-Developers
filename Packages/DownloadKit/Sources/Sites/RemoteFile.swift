@@ -1,0 +1,56 @@
+import Foundation
+
+/// A file on a server, with what is needed to fetch it outside the browser.
+public struct RemoteFile: Sendable, Equatable {
+    /// The link that was pasted or clicked. It often leads to a signed link that soon expires,
+    /// so this is the one to follow again later.
+    public let source: URL
+    /// Where the file is right now.
+    public let link: URL
+    public let name: String
+    /// Nil if the server didn't say.
+    public let size: Int64?
+    /// Whether the server says it can send the rest of a file. Some can without saying so.
+    public let isResumable: Bool
+    /// What the server marks this version of the file with. If none of the marks are the same
+    /// later on, it has become another file.
+    public let marks: Set<String>
+    public let headers: [String: String]
+
+    public init(
+        source: URL, link: URL, name: String, size: Int64? = nil, isResumable: Bool = false,
+        marks: Set<String> = [], headers: [String: String] = [:]
+    ) {
+        self.source = source
+        self.link = link
+        self.name = name
+        self.size = size
+        self.isResumable = isResumable
+        self.marks = marks
+        self.headers = headers
+    }
+
+    init(_ response: URLResponse, at link: URL, from source: URL, headers: [String: String]) {
+        let http = response as? HTTPURLResponse
+        // A compressed response has a different length from the file.
+        let isCompressed = http?.value(forHTTPHeaderField: "Content-Encoding").map { $0 != "identity" } ?? false
+        let size = response.expectedContentLength
+        self.init(
+            source: source,
+            link: link,
+            name: response.suggestedFilename ?? link.lastPathComponent,
+            size: size > 0 && !isCompressed ? size : nil,
+            isResumable: http?.value(forHTTPHeaderField: "Accept-Ranges")?.lowercased() == "bytes",
+            marks: Set(["ETag", "Last-Modified"].compactMap { http?.value(forHTTPHeaderField: $0) }),
+            headers: headers
+        )
+    }
+}
+
+extension URLResponse {
+    /// Whether the server asks for this to be saved, whatever it is.
+    var isAttachment: Bool {
+        let disposition = (self as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
+        return disposition.lowercased().hasPrefix("attachment")
+    }
+}

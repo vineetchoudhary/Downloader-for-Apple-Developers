@@ -1,0 +1,38 @@
+import Foundation
+
+/// Unfinished downloads end in this, so a file with its real name is always complete.
+let unfinishedSuffix = ".part"
+
+/// Turns whatever a server sent into a name that is safe to use for a file.
+func safeFileName(_ name: String) -> String {
+    let unsafe = CharacterSet(charactersIn: "/:").union(.controlCharacters)
+    var name = name.components(separatedBy: unsafe).joined(separator: "-")
+        .trimmingCharacters(in: .whitespaces)
+    name = String(name.drop { $0 == "." })
+    // macOS allows 255 bytes, and aria2 adds an ending of its own.
+    let ending = (name as NSString).pathExtension
+    var stem = (name as NSString).deletingPathExtension
+    while stem.utf8.count + ending.utf8.count > 220, !stem.isEmpty { stem.removeLast() }
+    if stem.isEmpty { stem = "Download" }
+    return ending.isEmpty ? stem : "\(stem).\(ending)"
+}
+
+/// The name itself, or "Name 2.zip" if it is reserved or a finished or unfinished file has it.
+func unusedFileName(_ name: String, in folder: URL, reserved: Set<String> = []) -> String {
+    // To most Mac disks, "A.zip" and "a.zip" are the same file.
+    let reserved = Set(reserved.map { $0.lowercased() })
+    func isTaken(_ name: String) -> Bool {
+        reserved.contains(name.lowercased()) || [name, name + unfinishedSuffix].contains {
+            FileManager.default.fileExists(atPath: folder.appending(path: $0).path(percentEncoded: false))
+        }
+    }
+    let ending = (name as NSString).pathExtension
+    let stem = (name as NSString).deletingPathExtension
+    var candidate = name
+    var number = 2
+    while isTaken(candidate) {
+        candidate = ending.isEmpty ? "\(stem) \(number)" : "\(stem) \(number).\(ending)"
+        number += 1
+    }
+    return candidate
+}

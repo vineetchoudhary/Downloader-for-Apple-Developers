@@ -1,0 +1,15 @@
+/// How files are downloaded.
+///
+/// Changes apply at once, except that a running download keeps its connections and options until it is resumed.
+public struct DownloadSettings: Sendable, Equatable {
+    public var downloadsAtOnce = 5
+    /// From 1 to 16.
+    public var connectionsPerFile = 16
+    /// For all downloads together. Nil for no limit.
+    public var bytesPerSecond: Int64?
+    public var keepsMacAwake = true
+    /// More options for aria2, one per line, as name=value.
+    public var engineOptions = ""
+
+    public init() {}
+}
