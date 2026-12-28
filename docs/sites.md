@@ -2,7 +2,8 @@
 
 Some files are only for people who are signed in. Open the site inside the app, sign in, and click the download there.
 
-![Apple's download page inside the app, with Xcode 27.3 at the top](images/apple-developer.webp)
+![Apple's download page inside the app, with Xcode 27.3 at the top](images/apple-light.webp#gh-light-mode-only)
+![Apple's download page inside the app, with Xcode 27.3 at the top](images/apple-dark.webp#gh-dark-mode-only)
 
 ## Sign in and download
 
