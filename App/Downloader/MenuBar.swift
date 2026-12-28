@@ -105,6 +105,8 @@ struct MenuBarPanel: View {
 
     private var menu: some View {
         Menu {
+            WhenDonePicker(app: app, isInMenu: true)
+                .pickerStyle(.menu)
             Button("Open Downloads Folder") { app.openFolder() }
             Divider()
             Button("Settings…") {

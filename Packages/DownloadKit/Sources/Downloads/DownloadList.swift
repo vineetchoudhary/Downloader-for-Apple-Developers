@@ -36,6 +36,9 @@ public final class DownloadList {
 
     /// Called when a download comes to an end, or needs someone. Not after a pause.
     @ObservationIgnored public var didStop: ((Download) -> Void)?
+    /// Called when nothing goes on by itself any more, and there are new files. Not if someone has just paused or
+    /// cancelled the last download, because then someone is there.
+    @ObservationIgnored public var didFinishAll: (() -> Void)?
 
     public var active: [Download] { downloads.filter(\.isActive) }
     public var bytesPerSecond: Int64 { active.reduce(0) { $0 + $1.bytesPerSecond } }
@@ -65,8 +68,14 @@ public final class DownloadList {
     @ObservationIgnored private var tasks: [Download.ID: Task<Void, Never>] = [:]
     @ObservationIgnored private var launch: Task<Void, any Error>?
     @ObservationIgnored private var wakefulness: (any NSObjectProtocol)?
-    /// Whether the list has changed since someone looked if the Mac has to stay awake.
+    /// Whether the list has changed since `takeStock` last looked at it.
     @ObservationIgnored private var isNews = false
+    /// Whether anything was under way then.
+    @ObservationIgnored private var wasBusy = false
+    /// Whether a file has arrived since the list last became busy.
+    @ObservationIgnored private var hasNewFiles = false
+    /// Whether it was a person who stopped the last download that stopped.
+    @ObservationIgnored private var someoneIsThere = false
     @ObservationIgnored private var clock: Task<Void, Never>?
     @ObservationIgnored private var saving: Task<Void, Never>?
 
@@ -263,6 +272,7 @@ public final class DownloadList {
             $0.state = download.isInFinalStep ? .finished(isVerified: false) : .paused
             $0.bytesPerSecond = 0
         }
+        someoneIsThere = true
     }
 
     /// Leaves out those that would have to start over.
@@ -289,6 +299,7 @@ public final class DownloadList {
         downloads.removeAll { ids.contains($0.id) }
         updatePlaces()
         for id in ids where fileLists[id] != nil { fileLists[id] = nil }
+        if removed.contains(where: \.isActive) { someoneIsThere = true }
         listDidChange()
         for download in removed {
             let task = tasks.removeValue(forKey: download.id)
@@ -801,6 +812,8 @@ public final class DownloadList {
         change(&downloads[place])
         let download = downloads[place]
         guard download.state != state else { return }
+        if download.isFinished { hasNewFiles = true }
+        if !download.isActive { someoneIsThere = false }
         listDidChange()
         if !download.isActive, download.state != .paused { didStop?(download) }
     }
@@ -812,8 +825,17 @@ public final class DownloadList {
         isNews = true
         Task {
             isNews = false
-            updateWakefulness()
+            takeStock()
         }
+    }
+
+    private func takeStock() {
+        updateWakefulness()
+        let isBusy = downloads.contains(where: \.isActive)
+        if isBusy, !wasBusy { hasNewFiles = false }
+        let isDone = !isBusy && wasBusy && hasNewFiles && !someoneIsThere
+        wasBusy = isBusy
+        if isDone { didFinishAll?() }
     }
 
     /// A Mac that goes to sleep stops downloading.

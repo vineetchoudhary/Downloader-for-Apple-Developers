@@ -234,9 +234,11 @@ extension FileKind {
     }
 }
 
-/// Hours in which downloads wait, or take it slowly.
+/// Hours in which downloads wait, or take it slowly, and what comes after the last one.
 private struct ScheduleSettings: View {
     @Environment(AppModel.self) private var app
+    /// The names of all shortcuts on this Mac. Nil until they are known.
+    @State private var shortcuts: [String]?
 
     var body: some View {
         @Bindable var app = app
@@ -266,8 +268,31 @@ private struct ScheduleSettings: View {
             } footer: {
                 Text(explanation).foregroundStyle(.secondary)
             }
+            Section {
+                WhenDonePicker(app: app)
+                if app.preferences.whenDone == .runShortcut, let shortcuts, !shortcuts.isEmpty {
+                    Picker("Shortcut", selection: $app.preferences.shortcut) {
+                        if !shortcuts.contains(app.preferences.shortcut) {
+                            Text(app.preferences.shortcut.isEmpty ? "None" : "\(app.preferences.shortcut) (missing)").tag(app.preferences.shortcut)
+                        }
+                        ForEach(shortcuts, id: \.self) { Text($0).tag($0) }
+                    }
+                }
+            } footer: {
+                Text(ending).foregroundStyle(.secondary)
+            }
         }
         .modifier(Page())
+        .task { shortcuts = await Finisher.shortcuts() }
+    }
+
+    private var ending: String {
+        switch app.preferences.whenDone {
+        case .nothing: "For example, put the Mac to sleep after a night of downloading."
+        case .sleep, .shutDown: "This happens once. After that, it's back to Do Nothing. If you are there, you have a minute to cancel it."
+        case .runShortcut where shortcuts?.isEmpty == true: "There are no shortcuts on this Mac yet. You can make one in the Shortcuts app."
+        case .runShortcut: "This happens every time."
+        }
     }
 
     private var explanation: String {

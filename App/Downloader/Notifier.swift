@@ -47,6 +47,14 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         center.add(UNNotificationRequest(identifier: (download.batch?.id ?? download.id).uuidString, content: content, trigger: nil))
     }
 
+    /// For anything that isn't about a download.
+    func say(_ title: String, _ text: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = text
+        center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+    }
+
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {

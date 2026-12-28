@@ -217,3 +217,65 @@ import TestServer
         }
     }
 }
+
+/// When the app may put the Mac to sleep.
+@MainActor @Suite struct FinishingTests {
+    @MainActor private final class Count { var value = 0 }
+
+    @Test func noticesWhenEverythingIsDone() async throws {
+        try await withSetup { it in
+            let times = Count()
+            it.list.didFinishAll = { times.value += 1 }
+            it.list.settings.downloadsAtOnce = 1
+            for name in ["a", "b", "c"] { it.list.add(it.link("pub/\(name).zip"), to: it.folder) }
+            // Nobody is there to sign in, so this doesn't hold the others up.
+            it.list.add(it.link("get"), to: it.folder)
+            try await wait(for: "all to end") { it.list.active.isEmpty }
+            try await wait(for: "it to notice") { times.value > 0 }
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(times.value == 1)
+            #expect(it.list.downloads.count(where: \.isFinished) == 3)
+
+            it.list.add(it.link("public"), to: it.folder)
+            try await wait(for: "it to notice again") { times.value == 2 }
+        }
+    }
+
+    @Test func aPauseIsNotTheEnd() async throws {
+        try await withSetup { it in
+            let times = Count()
+            it.list.didFinishAll = { times.value += 1 }
+            it.list.add(it.link("public"), to: it.folder)
+            try await wait(for: "the first") { times.value == 1 }
+
+            it.server.change { $0.bytesPerSecond = 128 << 10 }
+            it.list.add(it.link("signed"), to: it.folder)
+            try await wait(for: "it to start") { it.list.downloads[0].bytesDone > 0 }
+            it.list.pause(it.list.downloads[0].id)
+            it.list.add(it.link("elsewhere"), to: it.folder)
+            try await wait(for: "it to start") { it.list.downloads[0].bytesDone > 0 }
+            it.list.remove(it.list.downloads[0].id)
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(it.list.active.isEmpty)
+            #expect(times.value == 1)
+
+            it.server.change { $0.bytesPerSecond = nil }
+            it.list.resumeAll()
+            try await wait(for: "the paused one") { times.value == 2 }
+        }
+    }
+
+    @Test func nothingNewIsNotTheEnd() async throws {
+        try await withSetup { it in
+            let times = Count()
+            it.list.didFinishAll = { times.value += 1 }
+            it.list.add(it.link("public"), to: it.folder)
+            try await wait(for: "the first") { times.value == 1 }
+            // Someone is there, and has just pasted these.
+            for path in ["page", "get", "nothing"] { it.list.add(it.link(path), to: it.folder) }
+            try await wait(for: "all to end") { it.list.active.isEmpty }
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(times.value == 1)
+        }
+    }
+}

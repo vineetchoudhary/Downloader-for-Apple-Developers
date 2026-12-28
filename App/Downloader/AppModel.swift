@@ -46,6 +46,7 @@ final class AppModel {
     let sites: SiteList
     let downloads: DownloadList
     let progress: OverallProgress
+    let finisher = Finisher()
     /// What the sheet shows, if it is open.
     var choice: Choice?
     /// What the app wants to know before it removes downloads.
@@ -78,6 +79,7 @@ final class AppModel {
         progress = OverallProgress(of: downloads)
         if let site = Site.forTesting.first { selection = .site(site.id) }
         downloads.didStop = { [weak self] in self?.didStop($0) }
+        downloads.didFinishAll = { [weak self] in self?.didFinishAll() }
         notifier.didClick = { [weak self] in self?.open(fromNotification: $0) }
     }
 
@@ -135,6 +137,37 @@ final class AppModel {
     private func didStop(_ download: Download) {
         if download.state == .hasFiles, choice == nil, NSApp.isActive { chooseFiles(for: download, isNew: true) }
         if preferences.notifies { notifier.notify(about: download, in: downloads) }
+    }
+
+    private func didFinishAll() {
+        switch preferences.whenDone {
+        case .nothing: break
+        case .runShortcut where preferences.shortcut.isEmpty:
+            notifier.say("No shortcut has run.", "Choose one in Settings, under Schedule.")
+        case .runShortcut:
+            let name = preferences.shortcut
+            Task { if let problem = await Finisher.runShortcut(name) { notifier.say("“\(name)” didn't run.", problem) } }
+        case .sleep, .shutDown:
+            finisher.countDown(to: preferences.whenDone) { [weak self] in
+                self?.downloads.active.isEmpty == true
+            } didAnswer: { [weak self] in
+                // Once is enough. Nobody wants this again tomorrow, after a small file.
+                self?.preferences.whenDone = .nothing
+            }
+        }
+    }
+
+    /// Changes what happens once everything is done.
+    func setWhenDone(_ action: WhenDone) {
+        preferences.whenDone = action
+        guard action == .shutDown else { return }
+        // Better now than in the middle of the night.
+        Task {
+            if await !Finisher.askToShutDown(), preferences.whenDone == .shutDown {
+                preferences.whenDone = .nothing
+                Finisher.explainWhyNot()
+            }
+        }
     }
 
     private func open(fromNotification id: Download.ID) {

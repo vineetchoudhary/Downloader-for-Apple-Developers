@@ -76,15 +76,16 @@ sign "$sparkle/Versions/B/Autoupdate"
 sign "$sparkle/Versions/B/Updater.app"
 sign "$sparkle"
 sign --identifier "$bundle.aria2c" "$app/Contents/Helpers/aria2c"
+# Without these, macOS wouldn't even ask whether the app may shut down the Mac.
+allowed=$(mktemp -t release)
+cp "$root/App/Downloader.entitlements" "$allowed"
 if [ "$identity" = - ]; then
   # Without a certificate nothing shows that Sparkle belongs to the app, and macOS would refuse to load it.
-  allowed=$(mktemp -t release)
-  echo '<plist version="1.0"><dict><key>com.apple.security.cs.disable-library-validation</key><true/></dict></plist>' >"$allowed"
-  sign --entitlements "$allowed" "$app"
-  rm "$allowed"
-else
-  sign "$app"
+  plutil -insert 'com\.apple\.security\.cs\.disable-library-validation' -bool true "$allowed"
 fi
+sign --entitlements "$allowed" "$app"
+rm "$allowed"
+[[ $(codesign -d --entitlements - "$app" 2>&1) == *automation.apple-events* ]] || fail "the app can't ask to shut down the Mac"
 
 # Apple would refuse any of these, but only after an upload.
 codesign --verify --deep --strict "$app"

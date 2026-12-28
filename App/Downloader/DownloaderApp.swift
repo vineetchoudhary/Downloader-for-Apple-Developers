@@ -120,6 +120,7 @@ private struct DownloadCommands: Commands {
             Button("Clear Finished") { app.downloads.removeFinished() }
                 .disabled(!app.downloads.downloads.contains(where: \.isFinished))
             Divider()
+            WhenDonePicker(app: app, isInMenu: true)
             Button("Open Downloads Folder") { app.openFolder() }
                 .keyboardShortcut("l", modifiers: [.option, .command])
         }

@@ -28,6 +28,10 @@ struct Preferences: Equatable {
     /// Where those are, if someone chose another one than the usual. Empty for kinds that aren't sorted.
     var kindFolders: [String: String] = [:]
 
+    var whenDone = WhenDone.nothing
+    /// The name of the one to run when everything is done.
+    var shortcut = ""
+
     var hasQuietHours = false
     /// In minutes after midnight.
     var quietStart = 8 * 60
@@ -55,6 +59,8 @@ struct Preferences: Equatable {
         siteFolders = defaults.dictionary(forKey: "siteFolders") as? [String: String] ?? [:]
         sortsByKind = defaults.bool(forKey: "sortsByKind")
         kindFolders = defaults.dictionary(forKey: "kindFolders") as? [String: String] ?? [:]
+        whenDone = defaults.string(forKey: "whenDone").flatMap(WhenDone.init) ?? whenDone
+        shortcut = defaults.string(forKey: "shortcut") ?? ""
         hasQuietHours = defaults.bool(forKey: "hasQuietHours")
         if isSet("quietStart") { quietStart = defaults.integer(forKey: "quietStart") }
         if isSet("quietEnd") { quietEnd = defaults.integer(forKey: "quietEnd") }
@@ -81,6 +87,8 @@ struct Preferences: Equatable {
         if siteFolders != old.siteFolders { defaults.set(siteFolders, forKey: "siteFolders") }
         if sortsByKind != old.sortsByKind { defaults.set(sortsByKind, forKey: "sortsByKind") }
         if kindFolders != old.kindFolders { defaults.set(kindFolders, forKey: "kindFolders") }
+        if whenDone != old.whenDone { defaults.set(whenDone.rawValue, forKey: "whenDone") }
+        if shortcut != old.shortcut { defaults.set(shortcut, forKey: "shortcut") }
         if hasQuietHours != old.hasQuietHours { defaults.set(hasQuietHours, forKey: "hasQuietHours") }
         if quietStart != old.quietStart { defaults.set(quietStart, forKey: "quietStart") }
         if quietEnd != old.quietEnd { defaults.set(quietEnd, forKey: "quietEnd") }
