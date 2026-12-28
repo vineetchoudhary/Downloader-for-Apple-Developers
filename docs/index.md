@@ -66,6 +66,9 @@ macOS&nbsp;26&nbsp;or&nbsp;later · Apple&nbsp;silicon · Free&nbsp;and&nbsp;ope
 
 [Installation, updates and version 2 :material-arrow-right:](installation.md){ .more }
 
+Do you use Homebrew? [Two commands](installation.md#with-homebrew) are enough.
+{ .center }
+
 ## Set it up once { .center }
 
 Choose where files go, how many come at once, and how fast. Everything else that aria2 can do fits into one text field. New versions install with a click.

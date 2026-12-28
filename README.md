@@ -25,6 +25,16 @@
 1. Download the zip from the [latest release](https://github.com/vineetchoudhary/Downloader-for-Mac/releases/latest).
 2. Open it, and move **Downloader for Mac** to your Applications folder.
 
+Or use [Homebrew](https://brew.sh):
+
+```bash
+brew tap vineetchoudhary/downloader https://github.com/vineetchoudhary/Downloader-for-Mac
+```
+
+```bash
+brew install --cask vineetchoudhary/downloader/downloader-for-mac
+```
+
 It needs macOS 26 or later and a Mac with Apple silicon. Intel Macs aren't supported. The app is notarized by Apple and keeps itself up to date.
 
 **Coming from version 2?** It no longer opens, because its signing certificate was revoked. Please don't turn off your Mac's protection to get around that. Delete it and install the new version.

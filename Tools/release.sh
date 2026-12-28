@@ -15,6 +15,7 @@
 #
 # The result goes to build/release: the app in a zip, and appcast.xml, the signed list of versions that
 # installed copies look at. They only accept one signed with the key "Downloader for Mac" in your Keychain.
+# The script also writes the version and its checksum into the Homebrew cask in Casks.
 set -euo pipefail
 
 fail() { echo "release: $*" >&2; exit 1; }
@@ -134,7 +135,12 @@ cp "$notes" "$out/feed/${archive%.zip}.md"
 grep -q "sparkle:edSignature" "$out/appcast.xml" || fail "the list of versions isn't signed"
 mv "$out/feed/$archive" "$out/$archive"
 rm -r "$out/feed"
+checksum=$(shasum -a 256 "$out/$archive" | cut -d' ' -f1)
+cask=$root/Casks/downloader-for-mac.rb
+sed -i '' -e "s/^  version .*/  version \"$version\"/" -e "s/^  sha256 .*/  sha256 \"$checksum\"/" "$cask"
+grep -q "$checksum" "$cask" || fail "the checksum isn't in $cask"
 echo "Ready to publish: $out/$archive and appcast.xml"
-shasum -a 256 "$out/$archive"
+echo "$checksum  $archive"
 echo "To publish it, once version $version is on the main branch:"
 echo "  gh release create $version --title '$name $version' --notes-file 'releases/$version.md' 'build/release/$archive' build/release/appcast.xml"
+echo "Then push Casks/downloader-for-mac.rb, so that Homebrew installs this version."

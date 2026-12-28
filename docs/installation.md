@@ -10,6 +10,20 @@ Downloader for Mac needs macOS 26 or later and a Mac with Apple silicon. Intel M
 
 With your first download, macOS also asks for access to your Downloads folder. That's where files are saved, unless you choose [another folder](settings.md#general).
 
+### With Homebrew
+
+If you use [Homebrew](https://brew.sh), two commands are enough:
+
+```bash
+brew tap vineetchoudhary/downloader https://github.com/vineetchoudhary/Downloader-for-Mac
+```
+
+```bash
+brew install --cask vineetchoudhary/downloader/downloader-for-mac
+```
+
+The first one adds this project to Homebrew. You need it only once. After that, the app keeps itself up to date.
+
 ## Updates
 
 Once a day, the app looks for a new version on GitHub. It shows what's new, and installs it when you click **Install Update**. Downloads that are running carry on afterwards.
@@ -30,7 +44,7 @@ Please don't turn off your Mac's protection to open version 2. Older guides also
 
 ## Remove the app
 
-Quit the app, and move it to the Trash. To delete its data too, open your Library folder: in the Finder, hold ⌥ and choose **Go > Library**. Then move these to the Trash:
+Quit the app, and move it to the Trash. If you installed it with Homebrew, use `brew uninstall --cask vineetchoudhary/downloader/downloader-for-mac` instead. To delete its data too, open your Library folder: in the Finder, hold ⌥ and choose **Go > Library**. Then move these to the Trash:
 
 - `Application Support/io.github.vineetchoudhary.Downloader`: the list of downloads, and the sites you added
 - `WebKit/io.github.vineetchoudhary.Downloader`: your sign-ins
