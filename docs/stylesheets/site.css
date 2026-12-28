@@ -140,6 +140,7 @@ dialog.large.whole img { max-width: none; max-height: none; margin: 3vh 3vw; }
 .md-typeset .cards strong { color: var(--md-default-fg-color); }
 .md-typeset .jobs strong { font-size: .92rem; font-weight: 660; letter-spacing: -.01em; }
 .md-typeset .jobs a { font-weight: 600; white-space: nowrap; }
+.md-typeset .grid.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); max-width: 52rem; margin-inline: auto; }
 .md-typeset .steps { max-width: 36rem; margin-inline: auto; }
 .md-typeset .steps > p:has(> .md-button) { text-align: center; }
 .md-typeset .facts { margin-top: 4rem; }

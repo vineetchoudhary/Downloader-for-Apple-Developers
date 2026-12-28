@@ -37,6 +37,6 @@ GitHub and Hugging Face publish checksums for many of their files. If there is o
 
 ## Speed
 
-The app fetches each file over up to 16 connections. That helps a lot when a site limits the speed of each connection. When it doesn't, your internet connection sets the pace, as in any browser.
+The app fetches each file over up to 16 connections. That helps a lot when a site limits the speed of each connection. When it doesn't, your internet connection sets the pace, as in any browser. [Faster downloads on a Mac](faster-downloads-on-mac.md) shows how to find out which one it is.
 
 A few sites refuse many connections at once. If downloads from a site keep failing, try fewer **Connections per file** in the [settings](settings.md#general).

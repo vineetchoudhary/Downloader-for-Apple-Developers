@@ -17,7 +17,7 @@ The title of the window always shows which site you're on, so you can see where 
 
 | Site | What you get there |
 |---|---|
-| Apple Developer | Xcode and everything else on Apple's download page. Click **View Details** there to see the files. It needs an Apple Account. |
+| Apple Developer | Xcode and everything else on Apple's download page. Click **View Details** there to see the files. It needs an Apple Account. More in [Download Xcode](download-xcode.md). |
 | GitHub | The files of any release. Private repositories need a sign-in. |
 | Hugging Face | Models and datasets. Some of them need a sign-in, and that you accept their terms. |
 

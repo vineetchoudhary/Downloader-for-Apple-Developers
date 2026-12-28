@@ -23,7 +23,7 @@ A download that is already running keeps its connections until you pause and res
 ![The text field for more aria2 options](images/aria2-light.webp#gh-light-mode-only)
 ![The text field for more aria2 options](images/aria2-dark.webp#gh-dark-mode-only)
 
-aria2 can do much more than the settings under **General**. Write one [option](https://aria2.github.io/manual/en/html/aria2c.html#http-ftp-sftp-options) per line, as `name=value`. Lines that start with `#` are for your own notes.
+[aria2](aria2-for-mac.md) can do much more than the settings under **General**. Write one [option](https://aria2.github.io/manual/en/html/aria2c.html#http-ftp-sftp-options) per line, as `name=value`. Lines that start with `#` are for your own notes.
 
 ```ini
 # For a slow connection

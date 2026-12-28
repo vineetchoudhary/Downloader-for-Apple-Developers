@@ -27,6 +27,18 @@ PAGES = {
     "troubleshooting.md": (
         "When something doesn't work",
         "What to do when a site refuses a download, a sign-in doesn't work, or the app can't save, open or update."),
+    "aria2-for-mac.md": (
+        "aria2 for Mac, with Homebrew or as an app",
+        "aria2 has no official Mac version any more. Install it with Homebrew, use 16 connections the right way, or get it as a free Mac app with a window."),
+    "download-xcode.md": (
+        "Download Xcode without the App Store",
+        "Get any version of Xcode from Apple's download page with a free Apple Account, continue after an interruption, and open the .xip or .aea file."),
+    "faster-downloads-on-mac.md": (
+        "Faster downloads on a Mac",
+        "Find out if your connection or the site is slow, and when 16 connections make a download faster. With measured times and free tools."),
+    "resume-download-on-mac.md": (
+        "Resume a download on a Mac",
+        "Continue an interrupted download in Safari, Chrome, the Terminal or an app, and learn why some downloads start from zero again."),
     "whats-new.md": (
         "What's new in each version",
         "What changed in each version of Downloader for Mac."),

@@ -40,6 +40,7 @@ It needs macOS 26 or later and a Mac with Apple silicon. Intel Macs aren't suppo
 ## Good to know
 
 - **Speed:** the app uses up to 16 connections per file. That helps a lot when a site limits each connection. When it doesn't, your internet connection sets the pace, as in any browser.
+- **Guides:** [aria2 for Mac](https://downloader-for-mac.dioss.org/aria2-for-mac/), [Xcode without the App Store](https://downloader-for-mac.dioss.org/download-xcode/), [faster downloads](https://downloader-for-mac.dioss.org/faster-downloads-on-mac/) and [resuming a download](https://downloader-for-mac.dioss.org/resume-download-on-mac/).
 - **Google sign-in** doesn't work inside the app, because Google blocks it in every app that isn't a full browser.
 - **Privacy:** no analytics. The app talks to the sites you use, and to GitHub: once a day to look for a new version, which you can turn off in Settings, and for the checksum of a GitHub file.
 

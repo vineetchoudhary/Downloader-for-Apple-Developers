@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://downloader-for-mac.dioss.org/sitemap.xml

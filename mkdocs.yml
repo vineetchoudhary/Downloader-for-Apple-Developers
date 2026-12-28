@@ -4,7 +4,7 @@
 # The pages in docs/ are also read on GitHub, so they stay plain Markdown. Only docs/index.md is made for the site alone.
 site_name: Downloader for Mac
 site_url: https://downloader-for-mac.dioss.org/
-site_description: A fast and simple download manager for your Mac. Paste any link, or sign in to Apple Developer, GitHub, Hugging Face and other sites.
+site_description: Free and open-source download manager for Mac, powered by aria2. Paste any link, or sign in to Apple Developer, GitHub, Hugging Face and other sites.
 site_dir: build/website
 repo_url: https://github.com/vineetchoudhary/Downloader-for-Mac
 repo_name: GitHub
@@ -16,10 +16,14 @@ nav:
   - Get started:
       - Installation: installation.md
       - Using the app: usage.md
-  - Guides:
       - Sites with a login: sites.md
       - Settings: settings.md
       - Troubleshooting: troubleshooting.md
+  - Guides:
+      - aria2 for Mac: aria2-for-mac.md
+      - Download Xcode: download-xcode.md
+      - Faster downloads: faster-downloads-on-mac.md
+      - Resume a download: resume-download-on-mac.md
   - What's new: whats-new.md            # made from releases/
   - Sponsor on GitHub: https://github.com/sponsors/vineetchoudhary      # these two are buttons, at the right end of the tabs
   - Buy me a coffee: https://buymeacoffee.com/vineetchoudhary

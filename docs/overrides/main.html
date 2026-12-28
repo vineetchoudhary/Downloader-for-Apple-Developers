@@ -14,4 +14,13 @@
   <meta property="og:image:height" content="640">
   <meta property="og:url" content="{{ page.canonical_url if page else config.site_url }}">
   <meta name="twitter:card" content="summary_large_image">
+  {% if page and page.is_homepage %}
+  {# Tells search engines that this page is about an app. #}
+  <script type="application/ld+json">{{ {
+    "@context": "https://schema.org", "@type": "SoftwareApplication", "name": config.site_name, "description": about,
+    "url": config.site_url, "image": config.site_url ~ "images/icon.png", "screenshot": config.site_url ~ "images/downloads-light.webp",
+    "applicationCategory": "UtilitiesApplication", "operatingSystem": "macOS 26 or later", "downloadUrl": config.repo_url ~ "/releases/latest",
+    "license": config.repo_url ~ "/blob/master/LICENSE", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+  } | tojson }}</script>
+  {% endif %}
 {% endblock %}

@@ -1,6 +1,6 @@
 ---
-title: Fast downloads, even behind a login
-description: A fast and simple download manager for your Mac, powered by aria2. Paste any link, or sign in to Apple Developer, GitHub, Hugging Face and other sites.
+title: Download manager for Mac with aria2
+description: Free and open-source download manager for Mac, powered by aria2. Paste any link, or sign in to Apple Developer, GitHub, Hugging Face and other sites.
 hide:
   - navigation
   - toc
@@ -92,6 +92,36 @@ Choose where files go, how many come at once, and how fast. Everything else that
 </div>
 
 [All settings :material-arrow-right:](settings.md){ .more }
+
+## Guides { .center }
+
+<div class="grid cards jobs two" markdown>
+
+-   :material-console-line:{ .lg } __aria2 for Mac__
+
+    Install it with Homebrew, use 16 connections the right way, or get it with a window.
+
+    [aria2 on a Mac](aria2-for-mac.md)
+
+-   :material-hammer:{ .lg } __Xcode__
+
+    Get any version from Apple's download page with a free Apple Account, without the App Store.
+
+    [Download Xcode](download-xcode.md)
+
+-   :material-speedometer:{ .lg } __Faster downloads__
+
+    Find out if your connection or the site is slow, and when more connections help.
+
+    [Speed up downloads](faster-downloads-on-mac.md)
+
+-   :material-restart:{ .lg } __Interrupted downloads__
+
+    Continue them in Safari, Chrome, the Terminal or the app, instead of starting from zero.
+
+    [Resume a download](resume-download-on-mac.md)
+
+</div>
 
 <div class="grid cards facts" markdown>
 
