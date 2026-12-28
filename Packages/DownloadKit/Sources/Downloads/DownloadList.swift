@@ -164,18 +164,21 @@ public final class DownloadList {
     // MARK: Changing the list
 
     /// Downloads whatever a link leads to.
-    public func add(_ link: URL, to folder: URL) {
+    ///
+    /// - Parameter isSorted: Whether the folder for its kind of file comes first, if there is one.
+    public func add(_ link: URL, to folder: URL, isSorted: Bool = false) {
         if let known = downloads.first(where: { $0.link == link && !$0.isFinished }) { return resume(known.id) }
-        run(insert(link, siteID: sites.site(for: link)?.id, folder: folder))
+        run(insert(link, siteID: sites.site(for: link)?.id, folder: folder, isSorted: isSorted))
     }
 
     /// Downloads a file that someone chose on a site's own page.
     ///
     /// - Parameters:
     ///   - own: The download that the browser has started, if nobody else can get the file.
+    ///   - isSorted: Whether the folder for its kind of file comes first, if there is one.
     ///   - waiting: The download that the page was opened for, if any.
     public func add(
-        _ file: RemoteFile, startedAs own: BrowserDownload? = nil, from site: Site, to folder: URL,
+        _ file: RemoteFile, startedAs own: BrowserDownload? = nil, from site: Site, to folder: URL, isSorted: Bool = false,
         for waiting: Download.ID? = nil
     ) {
         // Signing in again leads to a file that is already partly here.
@@ -186,7 +189,7 @@ public final class DownloadList {
             return (isSameName || download.link == file.source) && download.isSame(as: file)
         }
         if known == nil {
-            run(insert(file.source, siteID: site.id, folder: folder), with: file, startedAs: own)
+            run(insert(file.source, siteID: site.id, folder: folder, isSorted: isSorted), with: file, startedAs: own)
         } else if let known, !known.isActive || known.isRetrying {
             update(known.id) {
                 $0.link = file.source
@@ -205,9 +208,11 @@ public final class DownloadList {
     /// - Parameters:
     ///   - site: Whose sign-in the files need, if any.
     ///   - folder: Gets the files, with any folders that they belong in.
+    ///   - isSorted: Whether the folder for its kind of file comes first, if there is only one file.
     ///   - waiting: The download that turned out to be this list, if any. The files take its place.
     public func add(
-        _ files: [FileList.File], from list: FileList, on site: Site? = nil, to folder: URL, for waiting: Download.ID? = nil
+        _ files: [FileList.File], from list: FileList, on site: Site? = nil, to folder: URL, isSorted: Bool = false,
+        for waiting: Download.ID? = nil
     ) {
         if let waiting { remove(waiting) }
         let batch = files.count > 1 ? Download.Batch(id: UUID(), name: list.title, folder: folder) : nil
@@ -222,6 +227,8 @@ public final class DownloadList {
             download.batch = batch
             download.sha256 = file.sha256
             download.bytesTotal = file.size
+            // Several belong together.
+            download.isSorted = isSorted && batch == nil
             return download
         }
         downloads.insert(contentsOf: new, at: 0)
@@ -233,8 +240,9 @@ public final class DownloadList {
         }
     }
 
-    private func insert(_ link: URL, siteID: Site.ID?, folder: URL) -> Download.ID {
-        let download = Download(link: link, siteID: siteID, folder: folder)
+    private func insert(_ link: URL, siteID: Site.ID?, folder: URL, isSorted: Bool) -> Download.ID {
+        var download = Download(link: link, siteID: siteID, folder: folder)
+        download.isSorted = isSorted
         downloads.insert(download, at: 0)
         updatePlaces()
         listDidChange()
@@ -537,11 +545,14 @@ public final class DownloadList {
     private func prepare(_ id: Download.ID, for file: RemoteFile) -> Download? {
         guard let download = self[id] else { return nil }
         if download.fileName == nil {
-            // One that has only just started has no file yet, but its name is taken.
-            let taken = downloads.filter { !$0.isFinished && $0.folder == download.folder }.compactMap(\.fileName)
             let wanted = download.originalName ?? safeFileName(file.name)
-            let name = unusedFileName(wanted, in: download.folder, reserved: Set(taken))
+            let kind = download.isSorted == true ? FileKind(ofFileNamed: wanted) : nil
+            let folder = kind.flatMap { settings.kindFolders[$0] } ?? download.folder
+            // One that has only just started has no file yet, but its name is taken.
+            let taken = downloads.filter { !$0.isFinished && $0.folder == folder }.compactMap(\.fileName)
+            let name = unusedFileName(wanted, in: folder, reserved: Set(taken))
             update(id) {
+                $0.folder = folder
                 $0.fileName = name
                 $0.originalName = wanted
             }

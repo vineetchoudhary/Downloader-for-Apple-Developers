@@ -155,3 +155,65 @@ import TestServer
         }
     }
 }
+
+@MainActor @Suite struct SortingTests {
+    @Test(arguments: [
+        ("Xcode_27.3.xip", .installer), ("disk.DMG", .installer), ("macOS.pkg", .installer), ("a_Restore.ipsw", .installer),
+        ("ubuntu.iso", .installer), ("app-1.0.tar.gz", .archive), ("a.zip", .archive), ("a.7z", .archive),
+        ("wwdc2026-102_hd.mp4", .video), ("a.mkv", .video), ("a.mov", .video), ("song.mp3", .audio), ("a.flac", .audio),
+        ("a.HEIC", .picture), ("a.png", .picture), ("manual.pdf", .document), ("table.xlsx", .document), ("a.txt", .document),
+        ("model.safetensors", nil), ("main.swift", nil), ("config.json", nil), ("README", nil), ("", nil), (".zip", nil),
+    ] as [(String, FileKind?)])
+    func knowsWhatAFileIs(name: String, kind: FileKind?) {
+        #expect(FileKind(ofFileNamed: name) == kind)
+    }
+
+    @Test func putsFilesInTheFolderForTheirKind() async throws {
+        try await withSetup { it in
+            it.list.settings.kindFolders = [.archive: it.folder.appending(path: "Archives", directoryHint: .isDirectory)]
+            it.list.add(it.link("public"), to: it.folder, isSorted: true)
+            _ = try await it.waitForEnd()
+            #expect(it.files == ["Archives"])
+            #expect(try hash(of: #require(try it.download.file)) == SHA256.hash(data: it.server.file))
+            #expect(try it.download.file?.path().hasSuffix("/Archives/My%20Big%20File.zip") == true)
+            // The same name again, but this time it isn't to be sorted.
+            it.list.add(it.link("signed"), to: it.folder)
+            try await wait(for: "the second to finish") { it.list.downloads[0].isFinished }
+            #expect(it.files == ["Archives", TestServer.fileName])
+        }
+    }
+
+    @Test func leavesOtherKindsWhereTheyAre() async throws {
+        try await withSetup { it in
+            it.list.settings.kindFolders = [.video: it.folder.appending(path: "Videos", directoryHint: .isDirectory)]
+            it.list.add(it.link("public"), to: it.folder, isSorted: true)
+            try await it.expectFile()
+        }
+    }
+
+    @Test func aFileThatHasBegunStaysInItsFolder() async throws {
+        try await withSetup { it in
+            it.server.change { $0.bytesPerSecond = 256 << 10 }
+            it.list.add(it.link("public"), to: it.folder, isSorted: true)
+            try await it.waitForProgress(1)
+            it.list.pause(try it.download.id)
+            it.list.settings.kindFolders = [.archive: it.folder.appending(path: "Archives", directoryHint: .isDirectory)]
+            it.server.change { $0.bytesPerSecond = nil }
+            it.list.resume(try it.download.id)
+            try await it.expectFile()
+        }
+    }
+
+    @Test func filesThatBelongTogetherStayTogether() async throws {
+        try await withSetup { it in
+            it.list.settings.kindFolders = [.archive: it.folder.appending(path: "Archives", directoryHint: .isDirectory)]
+            let files = ["a.zip", "b.zip"].map { FileList.File(path: $0, link: it.link("pub/\($0)")) }
+            it.list.add(files, from: FileList(title: "Both", files: files), to: it.folder, isSorted: true)
+            try await wait(for: "both to finish") { it.list.downloads.allSatisfy(\.isFinished) }
+            #expect(it.files == ["a.zip", "b.zip"])
+            it.list.add([files[0]], from: FileList(title: "One", files: files), to: it.folder, isSorted: true)
+            try await wait(for: "the third to finish") { it.list.downloads.allSatisfy(\.isFinished) }
+            #expect(it.files == ["Archives", "a.zip", "b.zip"])
+        }
+    }
+}

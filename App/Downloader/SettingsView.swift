@@ -1,3 +1,4 @@
+import Downloads
 import Sites
 import SwiftUI
 
@@ -5,11 +6,26 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             Tab("General", systemImage: "gearshape") { GeneralSettings() }
-            Tab("Sites", systemImage: "globe") { SiteSettings() }
+            Tab("Folders", systemImage: "folder") { FolderSettings() }
             Tab("Schedule", systemImage: "clock") { ScheduleSettings() }
             Tab("aria2", systemImage: "slider.horizontal.3") { EngineSettings() }
         }
         .frame(width: 480)
+    }
+}
+
+/// Lets the window follow the size of what it shows, up to the size of the screen. After that, it scrolls.
+private struct Page: ViewModifier {
+    func body(content: Content) -> some View {
+        ScrollView {
+            content
+                .formStyle(.grouped)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        // Leaves room for the title and the tabs.
+        .frame(maxHeight: (NSScreen.main?.visibleFrame.height ?? 800) - 100)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -64,9 +80,7 @@ private struct GeneralSettings: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped)
-        // Lets the window follow the size of what it shows.
-        .fixedSize(horizontal: false, vertical: true)
+        .modifier(Page())
     }
 
     private var folder: String { app.preferences.downloadFolder.path(percentEncoded: false) }
@@ -89,8 +103,8 @@ func askForFolder(startingAt folder: URL, message: String) -> URL? {
     return panel.runModal() == .OK ? panel.url : nil
 }
 
-/// Where the files of each site go.
-private struct SiteSettings: View {
+/// Where the files of each site go, and those of each kind.
+private struct FolderSettings: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
@@ -110,14 +124,93 @@ private struct SiteSettings: View {
                     }
                 }
             } header: {
-                Text("Save files from")
+                Text("Files from a site")
             } footer: {
                 Text("This applies to new downloads. Files from other links go to the folder under General.")
                     .foregroundStyle(.secondary)
             }
+            Section {
+                Toggle("Sort them by type", isOn: $app.preferences.sortsByKind)
+                if app.preferences.sortsByKind {
+                    ForEach(FileKind.allCases, id: \.self) { kind in
+                        LabeledContent {
+                            KindFolderMenu(kind: kind, folder: $app.preferences.kindFolders[kind.rawValue])
+                        } label: {
+                            Label {
+                                Text(kind.title)
+                            } icon: {
+                                Image(systemName: kind.symbol).frame(width: 24)
+                            }
+                        }
+                    }
+                }
+            } header: {
+                Text("All other files")
+            } footer: {
+                Text(app.preferences.sortsByKind
+                    ? "Files that you choose together, such as those of a model, stay together."
+                    : "For example, archives go to a folder called Archives, and videos to one called Videos.")
+                    .foregroundStyle(.secondary)
+            }
         }
-        .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
+        .modifier(Page())
+    }
+}
+
+/// Shows where the files of a kind go, and changes that.
+private struct KindFolderMenu: View {
+    let kind: FileKind
+    /// Nil for the usual one, and empty if they aren't sorted.
+    @Binding var folder: String?
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let place = app.preferences.folder(for: kind)
+        Menu(title) {
+            Button("“\(kind.folderName)” in \(FileManager.default.displayName(atPath: usualFolder.path(percentEncoded: false)))") { folder = nil }
+            Button("Same as Other Downloads") { folder = "" }
+            Button("Choose…") {
+                let start = place.flatMap { $0.exists ? $0 : nil } ?? usualFolder
+                let chosen = askForFolder(startingAt: start, message: "Choose where to save \(kind.folderName.lowercased()).")
+                if let chosen { folder = chosen.path(percentEncoded: false) }
+            }
+        }
+        .fixedSize()
+        .help((place ?? usualFolder).path(percentEncoded: false))
+    }
+
+    private var usualFolder: URL { app.preferences.downloadFolder }
+
+    private var title: String {
+        switch folder {
+        case nil: kind.folderName
+        case ""?: "Same as Other Downloads"
+        case let path?: FileManager.default.displayName(atPath: path)
+        }
+    }
+}
+
+extension FileKind {
+    fileprivate var title: LocalizedStringKey {
+        switch self {
+        case .installer: "Installers and disk images"
+        case .archive: "Archives"
+        case .video: "Videos"
+        case .audio: "Music"
+        case .picture: "Pictures"
+        case .document: "Documents"
+        }
+    }
+
+    fileprivate var symbol: String {
+        switch self {
+        case .installer: "opticaldiscdrive"
+        case .archive: "zipper.page"
+        case .video: "film"
+        case .audio: "music.note"
+        case .picture: "photo"
+        case .document: "text.document"
+        }
     }
 }
 
@@ -154,8 +247,7 @@ private struct ScheduleSettings: View {
                 Text(explanation).foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
+        .modifier(Page())
     }
 
     private var explanation: String {
@@ -217,9 +309,7 @@ private struct EngineSettings: View {
                 .multilineTextAlignment(.leading)
             }
         }
-        .formStyle(.grouped)
-        // Lets the window follow the size of what it shows.
-        .fixedSize(horizontal: false, vertical: true)
+        .modifier(Page())
         .onAppear { text = app.preferences.aria2Options }
         .onDisappear { app.preferences.aria2Options = text }
         .task(id: text) {

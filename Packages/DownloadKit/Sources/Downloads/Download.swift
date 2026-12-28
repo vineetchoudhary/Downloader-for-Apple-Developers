@@ -42,7 +42,7 @@ public struct Download: Identifiable, Sendable, Codable {
     /// The link that was pasted or clicked.
     public internal(set) var link: URL
     public internal(set) var siteID: Site.ID?
-    public let folder: URL
+    public internal(set) var folder: URL
     /// Nil for one that stands alone.
     public internal(set) var batch: Batch?
     public internal(set) var state = State.connecting
@@ -67,6 +67,8 @@ public struct Download: Identifiable, Sendable, Codable {
     var sha256: String?
     var referer: String?
     var marks: Set<String> = []
+    /// Whether it goes to the folder for its kind of file, if there is one. Only its name tells what kind it is.
+    var isSorted: Bool?
     /// Whether it should start in spite of the quiet hours.
     var ignoresQuietHours: Bool?
     /// Whether everything has arrived, but doesn't match a checksum from a list next to the file.
@@ -134,6 +136,7 @@ public struct Download: Identifiable, Sendable, Codable {
     // The cookies are left out on purpose, because this ends up in a file on disk.
     private enum CodingKeys: String, CodingKey {
         case id, link, siteID, folder, batch, state, bytesDone, bytesTotal, isSignedByApple, remark
-        case fileName, originalName, unpackedName, sha256, referer, marks, ignoresQuietHours, needsPage, differsFromList
+        case fileName, originalName, unpackedName, sha256, referer, marks, isSorted, ignoresQuietHours, needsPage
+        case differsFromList
     }
 }

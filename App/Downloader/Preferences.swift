@@ -20,6 +20,10 @@ struct Preferences: Equatable {
     var aria2Options = ""
     /// For sites whose files go somewhere else, by the site's ID.
     var siteFolders: [String: String] = [:]
+    /// Whether other files go to a folder for their kind.
+    var sortsByKind = false
+    /// Where those are, if someone chose another one than the usual. Empty for kinds that aren't sorted.
+    var kindFolders: [String: String] = [:]
 
     var hasQuietHours = false
     /// In minutes after midnight.
@@ -45,6 +49,8 @@ struct Preferences: Equatable {
         if isSet("notifies") { notifies = defaults.bool(forKey: "notifies") }
         aria2Options = defaults.string(forKey: "aria2Options") ?? ""
         siteFolders = defaults.dictionary(forKey: "siteFolders") as? [String: String] ?? [:]
+        sortsByKind = defaults.bool(forKey: "sortsByKind")
+        kindFolders = defaults.dictionary(forKey: "kindFolders") as? [String: String] ?? [:]
         hasQuietHours = defaults.bool(forKey: "hasQuietHours")
         if isSet("quietStart") { quietStart = defaults.integer(forKey: "quietStart") }
         if isSet("quietEnd") { quietEnd = defaults.integer(forKey: "quietEnd") }
@@ -68,6 +74,8 @@ struct Preferences: Equatable {
         if notifies != old.notifies { defaults.set(notifies, forKey: "notifies") }
         if aria2Options != old.aria2Options { defaults.set(aria2Options, forKey: "aria2Options") }
         if siteFolders != old.siteFolders { defaults.set(siteFolders, forKey: "siteFolders") }
+        if sortsByKind != old.sortsByKind { defaults.set(sortsByKind, forKey: "sortsByKind") }
+        if kindFolders != old.kindFolders { defaults.set(kindFolders, forKey: "kindFolders") }
         if hasQuietHours != old.hasQuietHours { defaults.set(hasQuietHours, forKey: "hasQuietHours") }
         if quietStart != old.quietStart { defaults.set(quietStart, forKey: "quietStart") }
         if quietEnd != old.quietEnd { defaults.set(quietEnd, forKey: "quietEnd") }
@@ -92,7 +100,21 @@ struct Preferences: Equatable {
         settings.unpacksXcode = unpacksXcode
         settings.triesAgain = triesAgain
         settings.engineOptions = aria2Options
+        if sortsByKind {
+            settings.kindFolders = Dictionary(uniqueKeysWithValues: FileKind.allCases.compactMap { kind in
+                folder(for: kind).map { (kind, $0) }
+            })
+        }
         return settings
+    }
+
+    /// Where files of a kind go when they are sorted. Nil for the same folder as all others.
+    func folder(for kind: FileKind) -> URL? {
+        switch kindFolders[kind.rawValue] {
+        case nil: downloadFolder.appending(component: kind.folderName, directoryHint: .isDirectory)
+        case ""?: nil
+        case let path?: URL(filePath: path, directoryHint: .isDirectory)
+        }
     }
 
     private func bytes(_ megabytes: Double) -> Int64 { Int64(max(0.1, megabytes) * 1_000_000) }

@@ -101,7 +101,10 @@ final class AppModel {
     func download(_ text: String) -> Bool {
         let links = webLinks(in: text)
         // The newest is on top, so the first link has to come last.
-        for link in links.reversed() { downloads.add(link, to: folder(for: sites.site(for: link))) }
+        for link in links.reversed() {
+            let site = sites.site(for: link)
+            downloads.add(link, to: folder(for: site), isSorted: !hasOwnFolder(site))
+        }
         if links.isEmpty { return false }
         if selection != .active { selection = .all }
         if preferences.notifies { notifier.askForPermission() }
@@ -112,6 +115,11 @@ final class AppModel {
     func folder(for site: Site?) -> URL {
         site.flatMap { preferences.siteFolders[$0.id.uuidString] }.map { URL(filePath: $0, directoryHint: .isDirectory) }
             ?? preferences.downloadFolder
+    }
+
+    /// Whether someone chose a folder for a site. Then its files aren't sorted.
+    private func hasOwnFolder(_ site: Site?) -> Bool {
+        site.map { preferences.siteFolders[$0.id.uuidString] != nil } ?? false
     }
 
     private func didStop(_ download: Download) {
@@ -142,7 +150,9 @@ final class AppModel {
     }
 
     func add(_ files: [FileList.File], from choice: Choice, in folder: URL) {
-        downloads.add(files, from: choice.list, on: choice.site, to: folder, for: choice.download)
+        // A single file can go to the others of its kind, unless it belongs in a folder with other files.
+        let isSorted = choice.list.folder == nil && !hasOwnFolder(choice.site)
+        downloads.add(files, from: choice.list, on: choice.site, to: folder, isSorted: isSorted, for: choice.download)
         self.choice = nil
         selection = .all
         if preferences.notifies { notifier.askForPermission() }
@@ -155,7 +165,7 @@ final class AppModel {
 
     func add(_ version: AppleVersion, from site: Site) {
         let list = FileList(title: version.name, files: [version.file])
-        downloads.add([version.file], from: list, on: site, to: folder(for: site))
+        downloads.add([version.file], from: list, on: site, to: folder(for: site), isSorted: !hasOwnFolder(site))
         selection = .all
         if preferences.notifies { notifier.askForPermission() }
     }
@@ -197,7 +207,7 @@ final class AppModel {
 
     private func start(_ file: RemoteFile, startedAs own: BrowserDownload?, from site: Site) {
         let waiting = waiting?.site == site.id ? waiting?.download : nil
-        downloads.add(file, startedAs: own, from: site, to: folder(for: site), for: waiting)
+        downloads.add(file, startedAs: own, from: site, to: folder(for: site), isSorted: !hasOwnFolder(site), for: waiting)
         selection = .all
         // The page was only open to sign in.
         if waiting != nil { openWebsites.remove(site.id) }
