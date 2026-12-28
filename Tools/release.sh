@@ -32,7 +32,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 out=$root/build/release
 name="Downloader for Mac"
 app=$out/$name.app
-repository=https://github.com/vineetchoudhary/Downloader-for-Apple-Developers
+repository=https://github.com/vineetchoudhary/Downloader-for-Mac
 version=$(sed -n 's/.*MARKETING_VERSION = \(.*\);/\1/p' "$root/App/Downloader.xcodeproj/project.pbxproj" | sort -u)
 notes=$root/releases/$version.md
 [ -z "$profile" ] || [ -f "$notes" ] || fail "write what is new in version $version in $notes first"

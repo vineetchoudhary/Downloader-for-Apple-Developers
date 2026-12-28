@@ -2,16 +2,17 @@
 <h1 align="center">Downloader for Mac</h1>
 <p align="center">A fast and simple download manager for your Mac, powered by <a href="https://aria2.github.io">aria2</a>.<br>Formerly known as Downloader for Apple Developers.</p>
 <p align="center">
-  <a href="https://github.com/vineetchoudhary/Downloader-for-Apple-Developers/releases/latest"><img src="https://img.shields.io/github/release/vineetchoudhary/Downloader-for-Apple-Developers.svg?style=flat-square" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square" alt="MIT license"></a>
-  <a href="https://paypal.me/vineetchoudhary/"><img src="https://img.shields.io/static/v1?logo=paypal&label=PayPal&message=Support&color=brightgreen&style=flat-square" alt="Support with PayPal"></a>
+  <a href="https://github.com/sponsors/vineetchoudhary"><img src="https://img.shields.io/badge/Sponsor%20on%20GitHub-EA4AAA?style=for-the-badge&logo=github&logoColor=white" alt="Sponsor on GitHub"></a>
+  <a href="https://buymeacoffee.com/vineetchoudhary"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy me a coffee"></a>
+  <a href="https://github.com/vineetchoudhary/Downloader-for-Mac/releases/latest"><img src="https://img.shields.io/github/v/release/vineetchoudhary/Downloader-for-Mac?style=for-the-badge&logo=apple&logoColor=white&label=release" alt="Latest release"></a>
+  <a href="https://github.com/vineetchoudhary/Downloader-for-Mac/releases"><img src="https://img.shields.io/github/downloads/vineetchoudhary/Downloader-for-Mac/total?style=for-the-badge&logo=github&logoColor=white&label=downloads" alt="Downloads"></a>
 </p>
 
 ![The Downloads window](images/downloads.png)
 
 ## Install
 
-1. Download the zip from the [latest release](https://github.com/vineetchoudhary/Downloader-for-Apple-Developers/releases/latest).
+1. Download the zip from the [latest release](https://github.com/vineetchoudhary/Downloader-for-Mac/releases/latest).
 2. Open it, and move **Downloader for Mac** to your Applications folder.
 
 It needs macOS 26 or later and a Mac with Apple silicon. Intel Macs aren't supported. The app is notarized by Apple and keeps itself up to date.
@@ -40,7 +41,21 @@ After that, run the tests with `xcrun swift test --package-path Packages/Downloa
 
 ## Help out
 
-Bug reports and ideas are welcome as [issues](https://github.com/vineetchoudhary/Downloader-for-Apple-Developers/issues), and so are pull requests.
+Bug reports and ideas are welcome as [issues](https://github.com/vineetchoudhary/Downloader-for-Mac/issues), and so are pull requests.
+
+## Support
+
+If Downloader for Mac has been useful to you, consider supporting its continued development.
+
+<a href="https://github.com/sponsors/vineetchoudhary">
+  <img src="https://img.shields.io/badge/Sponsor%20on%20GitHub-EA4AAA?style=for-the-badge&logo=github&logoColor=white" alt="Sponsor on GitHub" height="50">
+</a>
+&nbsp;
+<a href="https://buymeacoffee.com/vineetchoudhary">
+  <img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee" height="50">
+</a>
+
+Thank you for supporting open source! 🙏
 
 ## Thanks and licences
 
