@@ -1,55 +1,53 @@
-[![Build Status](https://img.shields.io/travis/vineetchoudhary/AppBox-iOSAppsWirelessInstallation.svg?style=flat-square)](https://travis-ci.org/vineetchoudhary/Downloader-for-Apple-Developers)
-[![GitHub Release](https://img.shields.io/github/release/vineetchoudhary/Downloader-for-Apple-Developers.svg?style=flat-square)](https://github.com/vineetchoudhary/Downloader-for-Apple-Developers/releases/latest)
-[![License](https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square)](#license)
-[![Support](https://img.shields.io/static/v1?logo=paypal&label=PayPal&message=Support&color=brightgreen&style=flat-square)](https://paypal.me/vineetchoudhary/)
+<p align="center"><img src="images/icon.png" width="128" alt=""></p>
+<h1 align="center">Downloader for Mac</h1>
+<p align="center">A fast and simple download manager for your Mac, powered by <a href="https://aria2.github.io">aria2</a>.<br>Formerly known as Downloader for Apple Developers.</p>
+<p align="center">
+  <a href="https://github.com/vineetchoudhary/Downloader-for-Apple-Developers/releases/latest"><img src="https://img.shields.io/github/release/vineetchoudhary/Downloader-for-Apple-Developers.svg?style=flat-square" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square" alt="MIT license"></a>
+  <a href="https://paypal.me/vineetchoudhary/"><img src="https://img.shields.io/static/v1?logo=paypal&label=PayPal&message=Support&color=brightgreen&style=flat-square" alt="Support with PayPal"></a>
+</p>
 
-## Downloader for Apple Developers
-Download Xcode and other developer tools up to 16 times faster with resume capability.
+![The Downloads window](images/downloads.png)
 
-## Features
-- 🚀 Download Xcode and other developer tools up to 16 times faster.    
-- 🎥 Download WWDC, Tech Talks and other videos up to 16 times faster.    
-- ✨ Resume download automatically if the download failed due to any reason.    
-- ⏬ Multiple downloads supported.
+## Install
 
-## Installation
+1. Download the zip from the [latest release](https://github.com/vineetchoudhary/Downloader-for-Apple-Developers/releases/latest).
+2. Open it, and move **Downloader for Mac** to your Applications folder.
 
-Download latest version `Downloader.app.zip` file from [here](https://github.com/vineetchoudhary/Downloader-for-Apple-Developers/releases/latest/). After that, unzip Downloader.app.zip and move Downloader.app into the /Applications directory.
+It needs macOS 26 or later and a Mac with Apple silicon. Intel Macs aren't supported. The app is notarized by Apple and keeps itself up to date.
 
-## How to use  
+**Coming from version 2?** It no longer opens, because its signing certificate was revoked. Please don't turn off your Mac's protection to get around that. Delete it and install the new version.
 
-#### Download Xcode and Other Developer Tools
-| Step | Description |
-| :--- | :--- |
-| 1. | Log in with your Apple Developer Account. |
-| 2. | After login, you'll see the Apple Developer Downloads page. |
-| 3. | Select any file to start the download. |
+## What it does
 
-#### Download WWDC, Tech Talks, and Other Videos 
-| Step | Description |
-| :--- | :--- |
-| 1. | Select "Videos (WWDC, Tech Talks, etc.)" from the right side download source list. |
-| 2. | After that, you'll see the Apple Developer Videos page. |
-| 3. | Select any video which you want to download. |
-| 4. | Now just select "HD Video" or "SD Video" from the Resources section to start the download. |
+- **Any link.** Paste one anywhere in the window, or drop it there. The download starts right away.
+- **Sites with a login.** Open Apple Developer, GitHub, Hugging Face or a site you add yourself, right inside the app. Sign in, and click the site's own download button.
+- **Picks up where it stopped.** After a pause, a lost connection, a restart or an expired sign-in.
+- **Checks what arrives.** Files from GitHub and Hugging Face are compared with their published checksum. A sign-in page is never saved in place of a file.
+- **Your settings.** Download folder, speed limit, connections per file, and any other aria2 option.
 
-## Screenshots
-![](/docs/CommonCover.png)
-![](/docs/DownloadXcodeCover.png)
+## Good to know
 
-## How does it work?
-Basically, this program is completely dependent on [aria2](https://aria2.github.io). `aria2` is a utility for downloading files that support segmented downloading. When we start downloading, this program takes the download auth token from cookies (as well as other required parameters), and pass them to `aria2`.
+- **Speed:** the app uses up to 16 connections per file. That helps a lot when a site limits each connection. When it doesn't, your internet connection sets the pace, as in any browser.
+- **Google sign-in** doesn't work inside the app, because Google blocks it in every app that isn't a full browser.
+- **Privacy:** no analytics. The app talks to the sites you use, and to GitHub: once a day to look for a new version, which you can turn off in Settings, and for the checksum of a GitHub file.
 
-An instance of [Process](https://developer.apple.com/documentation/foundation/process) takes the output from `aria2` and shows it on UI. You can achieve the same with `aria2` without this program, but you'd have to manually take out the auth token from cookies and other parameters and feed them into `aria2`.
+## Build it yourself
 
-## Contributions
-Any contribution is more than welcome! You can contribute through pull requests and [issues](https://github.com/vineetchoudhary/Downloader-for-Apple-Developers/issues) on [GitHub](https://github.com/vineetchoudhary/Downloader-for-Apple-Developers/)
+Open `App/Downloader.xcodeproj` in Xcode 27 and press Run. The first build also builds aria2 from source, which takes a few minutes.
 
-## Bugs
-Please post any bugs to the [issue tracker](https://github.com/vineetchoudhary/Downloader-for-Apple-Developers/issues) found on the project's GitHub page. Please include a description of what is not working right with your issue.
+After that, run the tests with `xcrun swift test --package-path Packages/DownloadKit`. How a release is made is explained at the top of [Tools/release.sh](Tools/release.sh).
 
-## Thanks
-A special thanks to [Tatsuhiro Tsujikawa](https://github.com/tatsuhiro-t) and all other contributors of [aria2](https://github.com/aria2/aria2).
+## Help out
 
-## License
-[MIT License](/LICENSE)
+Bug reports and ideas are welcome as [issues](https://github.com/vineetchoudhary/Downloader-for-Apple-Developers/issues), and so are pull requests.
+
+## Thanks and licences
+
+Special thanks to [Tatsuhiro Tsujikawa](https://github.com/tatsuhiro-t) and everyone who contributed to aria2.
+
+Downloader for Mac is available under the [MIT license](LICENSE). The app contains these programs under their own licences, which also ship inside it:
+
+- [aria2](https://github.com/aria2/aria2) 1.37.0, GPL 2.0 or later, unchanged and built by [Tools/build-aria2.sh](Tools/build-aria2.sh) from [this source](https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0.tar.xz)
+- [OpenSSL](https://www.openssl.org) 3.5.10, Apache 2.0
+- [Sparkle](https://sparkle-project.org) 2.11.1, MIT
