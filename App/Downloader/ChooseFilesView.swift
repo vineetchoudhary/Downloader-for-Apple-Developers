@@ -19,7 +19,7 @@ struct ChooseFilesView: View {
                         .font(.headline)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Text([choice.list.version, "\(choice.list.files.count.formatted()) files"].compactMap(\.self).joined(separator: "  ·  "))
+                    Text([choice.list.version, filesText(choice.list.files.count)].compactMap(\.self).joined(separator: "  ·  "))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -96,7 +96,7 @@ struct ChooseFilesView: View {
         if chosen.isEmpty { return "" }
         let files = choice.list.files.filter { chosen.contains($0.link) }
         let sizes = files.compactMap(\.size)
-        let count = files.count == 1 ? "1 file" : "\(files.count.formatted()) files"
+        let count = filesText(files.count)
         // Some sites don't say how big their files are.
         return sizes.count == files.count ? "\(count)  ·  \(sizeText(sizes.reduce(0, +)))" : count
     }

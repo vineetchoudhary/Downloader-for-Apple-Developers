@@ -8,55 +8,14 @@ struct DownloadRow: View {
     /// Then the row above it says where the file is from.
     var isPartOfBatch = false
     @Environment(AppModel.self) private var app
-    @State private var isAskingToCancel = false
-    @State private var isMissing = false
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(nsImage: NSWorkspace.shared.icon(for: fileType))
-                .resizable()
-                .frame(width: 38, height: 38)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 8) {
-                    Text(download.name)
-                        .font(.headline)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    if !isPartOfBatch {
-                        Text(app.source(of: download))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            // As wide as it needs to be, but the file name matters more.
-                            .frame(maxWidth: 150, alignment: .leading)
-                            .fixedSize(horizontal: true, vertical: false)
-                    }
-                }
-                if download.isActive || (download.bytesDone > 0 && !download.isFinished) { bar }
-                detail
-                    .font(.callout)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-            // A spacer would claim half of the width for itself, and cut names short that fit.
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.trailing, 22)
+        RowLayout(icon: NSWorkspace.shared.icon(for: fileType), name: download.name, source: isPartOfBatch ? nil : app.source(of: download)) {
+            if download.isActive || (download.bytesDone > 0 && !download.isFinished) { bar }
+        } detail: {
+            detail
+        } button: {
             button
-        }
-        .padding(.vertical, 10)
-        .contentShape(.rect)
-        .contextMenu { menu }
-        .confirmationDialog("Cancel “\(download.name)”?", isPresented: $isAskingToCancel) {
-            Button("Cancel Download", role: .destructive) { app.downloads.remove(download.id) }
-            Button("Keep Downloading", role: .cancel) {}
-        } message: {
-            Text("The \(sizeText(download.bytesDone)) that arrived so far will be deleted.")
-        }
-        .alert("“\(download.name)” isn't where it was saved.", isPresented: $isMissing) {
-        } message: {
-            Text("It was moved, renamed or deleted.")
         }
     }
 
@@ -103,7 +62,7 @@ struct DownloadRow: View {
                 download.bytesDone > 0 ? "Your sign-in expired. Progress is saved." : "Sign in to download this file.",
                 systemImage: "person.crop.circle.badge.exclamationmark"
             )
-            .foregroundStyle(.orange)
+            .colored(.orange)
         case .needsChoice:
             Label("This link opens a web page. Choose the file there.", systemImage: "safari")
         case .hasFiles:
@@ -114,18 +73,18 @@ struct DownloadRow: View {
                 if isVerified || download.isSignedByApple == true {
                     Text("·")
                     Label(isVerified ? "Checksum verified" : "Signed by Apple, unpacked", systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(.green)
+                        .colored(.green)
                 }
                 if let remark = download.remark {
                     Text("·")
                     Label(remark, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .colored(.orange)
                         .lineLimit(2)
                 }
             }
         case .failed(let reason):
             Label(reason, systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.red)
+                .colored(.red)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -154,89 +113,155 @@ struct DownloadRow: View {
         switch download.state {
         case _ where download.isInBrowser:
             // The browser can't continue a file later.
-            roundButton("Cancel Download", "xmark") { isAskingToCancel = true }
+            RoundButton(title: "Cancel Download", symbol: "xmark", subject: download.name, action: only.remove)
         case .connecting, .queued, .downloading, .checking, .offline:
-            roundButton("Pause", "pause.fill") { app.downloads.pause(download.id) }
+            RoundButton(title: "Pause", symbol: "pause.fill", subject: download.name, action: only.pause)
         case .scheduled:
-            roundButton("Start Now", "play.fill") { app.downloads.startNow(download.id) }
+            RoundButton(title: "Start Now", symbol: "play.fill", subject: download.name, action: only.startNow)
         case .unpacking:
             ProgressView().controlSize(.small).frame(width: 36)
         case .paused:
-            roundButton("Resume", "play.fill") { app.downloads.resume(download.id) }
+            RoundButton(title: "Resume", symbol: "play.fill", subject: download.name, action: only.resume)
         case .failed:
             HStack {
                 if download.canKeepAnyway {
                     Button("Keep Anyway") { app.downloads.keepAnyway(download.id) }
                         .controlSize(.large)
                 }
-                roundButton("Try Again", "arrow.clockwise") { app.downloads.resume(download.id) }
+                RoundButton(title: "Try Again", symbol: "arrow.clockwise", subject: download.name, action: only.tryAgain)
             }
         case .finished:
-            roundButton("Show in Finder", "magnifyingglass", action: showInFinder)
+            RoundButton(title: "Show in Finder", symbol: "magnifyingglass", subject: download.name, action: only.showInFinder)
         case .needsSignIn:
-            Button("Sign In") { app.openPage(for: download) }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+            TextButton(title: "Sign In") { app.openPage(for: download) }
         case .needsChoice:
-            Button("Open Page") { app.openPage(for: download) }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+            TextButton(title: "Open Page") { app.openPage(for: download) }
         case .hasFiles:
-            Button("Choose Files…") { app.chooseFiles(for: download) }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+            TextButton(title: "Choose Files…") { app.chooseFiles(for: download) }
         }
     }
 
-    private func roundButton(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
-        RoundButton(title: title, symbol: symbol, subject: download.name, action: action)
-    }
-
-    @ViewBuilder private var menu: some View {
-        if download.isFinished {
-            Button("Open") { withFile { NSWorkspace.shared.open($0) } }
-            Button("Show in Finder", action: showInFinder)
-        } else if download.state == .unpacking {
-            Button("Stop Unpacking") { app.downloads.pause(download.id) }
-        } else if download.isActive, !download.isInBrowser {
-            if download.state == .scheduled { Button("Start Now") { app.downloads.startNow(download.id) } }
-            Button("Pause") { app.downloads.pause(download.id) }
-        } else if download.state == .paused {
-            Button("Resume") { app.downloads.resume(download.id) }
-        }
-        Button("Copy Link") {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(download.link.absoluteString, forType: .string)
-        }
-        Divider()
-        if download.isFinished || download.bytesDone == 0 {
-            Button("Remove from List") { app.downloads.remove(download.id) }
-        } else if download.state != .unpacking {
-            Button("Cancel Download…", role: .destructive) { isAskingToCancel = true }
-        }
-    }
-
-    private func showInFinder() {
-        withFile { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
-    }
-
-    private func withFile(_ action: (URL) -> Void) {
-        let files = [download.unpackedItem, download.file].compactMap(\.self)
-        if let file = files.first(where: { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }) {
-            action(file)
-        } else {
-            isMissing = true
-        }
-    }
+    /// Whatever else is selected, a button in a row is only for that row.
+    private var only: Chosen { Chosen([download], in: app) }
 
     private var fileType: UTType {
         UTType(filenameExtension: (download.name as NSString).pathExtension) ?? .data
     }
 }
 
+/// How a row looks: an icon, a name, what is happening, and one button.
+struct RowLayout<Bar: View, Detail: View, Action: View>: View {
+    let icon: NSImage
+    let name: String
+    /// Where it is from.
+    let source: String?
+    /// Whether it shows what it consists of. Nil if that isn't anything.
+    var isOpen: Binding<Bool>?
+    @ViewBuilder let bar: Bar
+    @ViewBuilder let detail: Detail
+    @ViewBuilder let button: Action
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(nsImage: icon)
+                .resizable()
+                .frame(width: 38, height: 38)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 8) {
+                    Text(name)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if let source {
+                        Text(source)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            // As wide as it needs to be, but the file name matters more.
+                            .frame(maxWidth: 150, alignment: .leading)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    if let isOpen { arrow(isOpen) }
+                }
+                bar
+                detail
+                    .font(.callout)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    // A table would cut off everything after the first line, and with it what someone has to know.
+                    .lineLimit(nil)
+            }
+            // A spacer would claim half of the width for itself, and cut names short that fit.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.trailing, 22)
+            button
+        }
+        .padding(.vertical, 10)
+        .contentShape(.rect)
+    }
+
+    private func arrow(_ isOpen: Binding<Bool>) -> some View {
+        Button { withAnimation { isOpen.wrappedValue.toggle() } } label: {
+            Label(isOpen.wrappedValue ? "Hide Files" : "Show Files", systemImage: "chevron.right")
+                .labelStyle(.iconOnly)
+                .font(.caption.bold())
+                .rotationEffect(.degrees(isOpen.wrappedValue ? 90 : 0))
+                .frame(width: 16, height: 16)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .help(isOpen.wrappedValue ? "Hide Files" : "Show Files")
+    }
+}
+
+/// The one thing to do about a row.
+struct RoundButton: View {
+    let title: String
+    let symbol: String
+    let subject: String
+    let action: () -> Void
+    @Environment(\.backgroundProminence) private var prominence
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .labelStyle(.iconOnly)
+                .foregroundStyle(prominence == .increased ? .white : .primary)
+                .frame(width: 16, height: 16)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
+        .help(title)
+        .accessibilityLabel("\(title) \(subject)")
+    }
+}
+
+/// The same, where nothing goes on without someone.
+struct TextButton: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+    @Environment(\.backgroundProminence) private var prominence
+
+    var body: some View {
+        Button(action: action) {
+            // The other way round in a selected row, which has the color of the button.
+            Text(title).foregroundStyle(prominence == .increased ? Color.accentColor : .white)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .tint(prominence == .increased ? .white : nil)
+        .controlSize(.large)
+    }
+}
+
 struct ThinBar: ProgressViewStyle {
     static let height = 5.0
     let color: Color
+    @Environment(\.backgroundProminence) private var prominence
 
     func makeBody(configuration: Configuration) -> some View {
         let done = configuration.fractionCompleted ?? 0
@@ -244,11 +269,26 @@ struct ThinBar: ProgressViewStyle {
             ZStack(alignment: .leading) {
                 Capsule().fill(.quaternary)
                 if done > 0 {
-                    Capsule().fill(color).frame(width: max(Self.height, space.size.width * done))
+                    Capsule().fill(prominence == .increased ? .white : color)
+                        .frame(width: max(Self.height, space.size.width * done))
                 }
             }
         }
         .frame(height: Self.height)
         .animation(.linear(duration: 0.5), value: done)
+    }
+}
+
+extension View {
+    /// A color with a meaning, except in a selected row, where nobody could read it.
+    func colored(_ color: Color) -> some View { modifier(Colored(color: color)) }
+}
+
+private struct Colored: ViewModifier {
+    let color: Color
+    @Environment(\.backgroundProminence) private var prominence
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(prominence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(color))
     }
 }

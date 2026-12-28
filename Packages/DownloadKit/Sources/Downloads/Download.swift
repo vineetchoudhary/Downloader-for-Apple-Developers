@@ -96,6 +96,9 @@ public struct Download: Identifiable, Sendable, Codable {
         if case .finished = state { true } else { false }
     }
 
+    /// Whether everything is here already, and the app is only looking after the file.
+    public var isInFinalStep: Bool { state == .unpacking }
+
     /// Whether someone can decide that the file is good in spite of its checksum.
     public var canKeepAnyway: Bool {
         if case .failed = state { differsFromList == true } else { false }

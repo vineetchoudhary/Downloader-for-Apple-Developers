@@ -1,0 +1,220 @@
+import AppKit
+import Downloads
+import SwiftUI
+
+/// One entry of the list: a download, or several that belong together.
+enum ListItem: Identifiable {
+    case single(Download)
+    case batch(Download.Batch, [Download])
+
+    var id: UUID {
+        switch self {
+        case .single(let download): download.id
+        case .batch(let batch, _): batch.id
+        }
+    }
+
+    /// What belongs together is one item, in the place of its first download.
+    static func items(of downloads: [Download]) -> [ListItem] {
+        var batches = Dictionary(grouping: downloads.filter { $0.batch != nil }) { $0.batch!.id }
+        return downloads.compactMap { download in
+            guard let batch = download.batch else { return .single(download) }
+            return batches.removeValue(forKey: batch.id).map { .batch(batch, $0) }
+        }
+    }
+}
+
+/// Some downloads, and what can be done with all of them together.
+struct Chosen {
+    let downloads: [Download]
+    private let app: AppModel
+
+    init(_ downloads: [Download], in app: AppModel) {
+        self.downloads = downloads
+        self.app = app
+    }
+
+    /// - Parameter rows: The IDs of downloads and batches. Of a batch, only what the list shows counts.
+    init(rows: Set<UUID>, in app: AppModel) {
+        self.init(rows.isEmpty ? [] : app.listed.filter { download in
+            rows.contains(download.id) || download.batch.map { rows.contains($0.id) } == true
+        }, in: app)
+    }
+
+    var isEmpty: Bool { downloads.isEmpty }
+
+    // MARK: Files
+
+    private var finished: [Download] { downloads.filter(\.isFinished) }
+    var hasFiles: Bool { downloads.contains(where: \.isFinished) }
+    /// Opening a hundred files by accident would be no fun. A group opens as one folder.
+    var canOpen: Bool {
+        hasFiles && (downloads.count <= 10 || downloads[0].batch?.hasOwnFolder == true && downloads.allSatisfy { $0.batch == downloads[0].batch })
+    }
+
+    func open() {
+        withFiles { for file in $0 { NSWorkspace.shared.open(file) } }
+    }
+
+    func showInFinder() {
+        withFiles { NSWorkspace.shared.activateFileViewerSelecting($0) }
+    }
+
+    func preview() {
+        let files = finished.compactMap(\.item).filter(\.exists)
+        if files.isEmpty { return app.missing = missingName }
+        app.previews = files
+        app.preview = files.first
+    }
+
+    /// What a drag takes along.
+    var dragged: [URL] { items(from: finished).filter(\.exists) }
+
+    /// Takes them off the list, too. An app that came out of an archive stays, because someone may be using it.
+    func moveToTrash() {
+        let finished = finished
+        let files = items(from: finished, as: \.file, sparesOthers: true).filter(\.exists)
+        if files.isEmpty { return app.missing = missingName }
+        NSWorkspace.shared.recycle(files) { [app] _, problem in
+            Task { @MainActor in
+                // Some disks have no Trash, and others need a password.
+                if let problem, files.contains(where: \.exists) { return app.problem = problem.localizedDescription }
+                app.downloads.remove(finished.map(\.id))
+            }
+        }
+    }
+
+    private func withFiles(_ action: ([URL]) -> Void) {
+        let files = items(from: finished).filter(\.exists)
+        if files.isEmpty { app.missing = missingName } else { action(files) }
+    }
+
+    private var missingName: String { finished.count == 1 ? finished[0].name : "\(finished.count) files" }
+
+    /// The files themselves, or the folder of their own that a whole batch has.
+    ///
+    /// - Parameter sparesOthers: Whether a folder counts only if nothing else is in it.
+    private func items(
+        from downloads: [Download], as file: KeyPath<Download, URL?> = \.item, sparesOthers: Bool = false
+    ) -> [URL] {
+        let batches = Dictionary(grouping: downloads, by: \.batch)
+        return batches.flatMap { batch, part in
+            let files = part.compactMap { $0[keyPath: file] }
+            guard let batch, batch.hasOwnFolder, app.downloads.downloads.count(where: { $0.batch == batch }) == part.count,
+                  !sparesOthers || batch.folder.contains(only: files)
+            else { return files }
+            return [batch.folder]
+        }
+    }
+
+    // MARK: Downloading
+
+    var canPause: Bool { downloads.contains(where: \.canPause) }
+    var canResume: Bool { downloads.contains { $0.state == .paused } }
+    var canStartNow: Bool { downloads.contains { $0.state == .scheduled } }
+    var canTryAgain: Bool { downloads.contains(where: \.hasFailed) }
+    var canStopFinalStep: Bool { downloads.contains(where: \.isInFinalStep) }
+
+    func pause() { for download in downloads where download.canPause { app.downloads.pause(download.id) } }
+    func resume() { for download in downloads where download.state == .paused { app.downloads.resume(download.id) } }
+    func startNow() { for download in downloads where download.state == .scheduled { app.downloads.startNow(download.id) } }
+    func tryAgain() { for download in downloads where download.hasFailed { app.downloads.resume(download.id) } }
+    func stopFinalStep() { for download in downloads where download.isInFinalStep { app.downloads.pause(download.id) } }
+
+    var links: [String] { downloads.map(\.link.absoluteString) }
+
+    func copyLinks() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(links.joined(separator: "\n"), forType: .string)
+    }
+
+    // MARK: Removing
+
+    /// Those that would have to start from zero again.
+    private var unfinished: [Download] { downloads.filter { !$0.isFinished && !$0.isInFinalStep && $0.bytesDone > 0 } }
+
+    /// What all of them are called together: the name of the only one, or of what they belong to.
+    private var name: String? {
+        let batches = Set(downloads.map(\.batch))
+        return downloads.count == 1 ? downloads[0].name : batches.count == 1 ? batches.first??.name : nil
+    }
+
+    var removeTitle: String {
+        if unfinished.isEmpty { return "Remove from List" }
+        if hasFiles, name == nil { return "Remove from List…" }
+        return downloads.count == 1 ? "Cancel Download…" : "Cancel Downloads…"
+    }
+
+    /// Asks first if something would get lost.
+    func remove() {
+        let unfinished = unfinished
+        if unfinished.isEmpty { return app.downloads.remove(downloads.map(\.id)) }
+        let name = name
+        let lost = sizeText(unfinished.reduce(0) { $0 + $1.bytesDone })
+        app.question = AppModel.Question(
+            downloads: downloads.map(\.id),
+            title: name.map { "Cancel “\($0)”?" } ?? (hasFiles ? "Remove" : "Cancel") + " \(downloads.count) downloads?",
+            explanation: "The \(lost) that arrived so far will be deleted." + (hasFiles ? " Files that are complete stay." : ""),
+            action: hasFiles && name == nil ? "Remove" : downloads.count == 1 ? "Cancel Download" : "Cancel Downloads"
+        )
+    }
+}
+
+/// What a right-click on the list offers. It has only what applies to one of the downloads at least.
+struct ChosenMenu: View {
+    let chosen: Chosen
+
+    var body: some View {
+        if chosen.hasFiles {
+            Button("Open", action: chosen.open).disabled(!chosen.canOpen)
+            Button("Quick Look", action: chosen.preview)
+            Button("Show in Finder", action: chosen.showInFinder)
+            Divider()
+        }
+        if chosen.canStartNow { Button("Start Now", action: chosen.startNow) }
+        if chosen.canPause { Button("Pause", action: chosen.pause) }
+        if chosen.canResume { Button("Resume", action: chosen.resume) }
+        if chosen.canTryAgain { Button("Try Again", action: chosen.tryAgain) }
+        if chosen.canStopFinalStep { Button("Stop Unpacking", action: chosen.stopFinalStep) }
+        Button(chosen.downloads.count == 1 ? "Copy Link" : "Copy Links", action: chosen.copyLinks)
+        Divider()
+        if chosen.hasFiles { Button("Move to Trash", action: chosen.moveToTrash) }
+        Button(chosen.removeTitle, action: chosen.remove)
+    }
+}
+
+extension Download {
+    /// The file, or what was in it.
+    var item: URL? {
+        if let unpackedItem, unpackedItem.exists { unpackedItem } else { file }
+    }
+
+    /// A browser can't continue a file later, and in the end there is nothing left to pause.
+    var canPause: Bool { isActive && !isInBrowser && !isInFinalStep }
+
+    var hasFailed: Bool {
+        if case .failed = state { true } else { false }
+    }
+}
+
+extension Download.Batch {
+    /// Whether the files got a folder with the name of what they are, such as "whisper-large-v3".
+    fileprivate var hasOwnFolder: Bool { folder.lastPathComponent == name.split(separator: "/").last.map(String.init) }
+}
+
+extension URL {
+    var exists: Bool { FileManager.default.fileExists(atPath: path(percentEncoded: false)) }
+
+    /// Whether a folder has no other files than these.
+    fileprivate func contains(only files: [URL]) -> Bool {
+        let known = Set(files.map { $0.standardizedFileURL.path(percentEncoded: false) })
+        let all = FileManager.default.enumerator(at: self, includingPropertiesForKeys: [.isDirectoryKey])
+        while let file = all?.nextObject() as? URL {
+            let isFolder = (try? file.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+            if !isFolder, file.lastPathComponent != ".DS_Store", !known.contains(file.standardizedFileURL.path(percentEncoded: false)) {
+                return false
+            }
+        }
+        return all != nil
+    }
+}

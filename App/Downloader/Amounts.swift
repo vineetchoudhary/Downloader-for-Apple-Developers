@@ -13,6 +13,11 @@ func progressText(_ done: Int64, of total: Int64) -> String {
     return "\(unit.number(done, decimals: decimals)) of \(unit.text(total, decimals: decimals))"
 }
 
+/// For example "1 file" or "13 files".
+func filesText(_ count: Int) -> String {
+    count == 1 ? "1 file" : "\(count.formatted()) files"
+}
+
 /// For example "84 MB/s".
 func speedText(_ bytesPerSecond: Int64) -> String {
     let unit = Unit(for: bytesPerSecond)

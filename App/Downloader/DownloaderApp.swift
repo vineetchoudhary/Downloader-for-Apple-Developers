@@ -83,17 +83,56 @@ private struct DownloadCommands: Commands {
             Button("Check for Updates…") { updater.check() }
                 .disabled(!updater.canCheck)
         }
+        CommandGroup(after: .textEditing) {
+            Button("Search") {
+                // Whatever the window shows, its search field is in the toolbar, if it has one.
+                NSApp.keyWindow?.toolbar?.items.compactMap { $0 as? NSSearchToolbarItem }.first?.beginSearchInteraction()
+            }
+            .keyboardShortcut("f")
+        }
         SidebarCommands()
         CommandMenu("Downloads") {
+            SelectionCommands(chosen: app.chosen)
+            Divider()
             Button("Pause All") { app.downloads.pauseAll() }
                 .disabled(app.downloads.active.isEmpty)
             Button("Resume All") { app.downloads.resumeAll() }
                 .disabled(!app.canResume)
+            Button("Clear Finished") { app.downloads.removeFinished() }
+                .disabled(!app.downloads.downloads.contains(where: \.isFinished))
             Divider()
             Button("Open Downloads Folder") { app.openFolder() }
                 .keyboardShortcut("l", modifiers: [.option, .command])
-            Button("Clear Finished") { app.downloads.removeFinished() }
-                .disabled(!app.downloads.downloads.contains(where: \.isFinished))
         }
+    }
+}
+
+/// What can be done with the selected downloads. In the menu bar, everything stays in its place.
+private struct SelectionCommands: View {
+    let chosen: Chosen
+
+    var body: some View {
+        Button("Open", action: chosen.open)
+            .keyboardShortcut("o")
+            .disabled(!chosen.canOpen)
+        Button("Quick Look", action: chosen.preview)
+            .keyboardShortcut("y")
+            .disabled(!chosen.hasFiles)
+        Button("Show in Finder", action: chosen.showInFinder)
+            .keyboardShortcut("r", modifiers: [.shift, .command])
+            .disabled(!chosen.hasFiles)
+        Divider()
+        Button("Pause", action: chosen.pause)
+            .disabled(!chosen.canPause)
+        Button("Resume", action: chosen.resume)
+            .disabled(!chosen.canResume)
+        Button("Try Again", action: chosen.tryAgain)
+            .disabled(!chosen.canTryAgain)
+        Divider()
+        Button("Move to Trash", action: chosen.moveToTrash)
+            .keyboardShortcut(.delete)
+            .disabled(!chosen.hasFiles)
+        Button(chosen.removeTitle, action: chosen.remove)
+            .disabled(chosen.isEmpty)
     }
 }

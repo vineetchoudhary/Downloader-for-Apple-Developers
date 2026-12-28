@@ -6,62 +6,20 @@ import UniformTypeIdentifiers
 struct BatchRow: View {
     let batch: Download.Batch
     let downloads: [Download]
-    @Binding var isOpen: Bool
+    let isOpen: Binding<Bool>
     @Environment(AppModel.self) private var app
-    @State private var isAskingToCancel = false
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(nsImage: NSWorkspace.shared.icon(for: .folder))
-                .resizable()
-                .frame(width: 38, height: 38)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 8) {
-                    Text(batch.name)
-                        .font(.headline)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    if let first = downloads.first {
-                        Text(app.source(of: first))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
-                    Button { withAnimation { isOpen.toggle() } } label: {
-                        Label(isOpen ? "Hide Files" : "Show Files", systemImage: "chevron.right")
-                            .labelStyle(.iconOnly)
-                            .font(.caption.bold())
-                            .rotationEffect(.degrees(isOpen ? 90 : 0))
-                            .frame(width: 16, height: 16)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .help(isOpen ? "Hide Files" : "Show Files")
-                }
-                if finished < downloads.count {
-                    ProgressView(value: fraction).progressViewStyle(ThinBar(color: color))
-                }
-                detail
-                    .font(.callout)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+        RowLayout(
+            icon: NSWorkspace.shared.icon(for: .folder), name: batch.name, source: downloads.first.map(app.source), isOpen: isOpen
+        ) {
+            if finished < downloads.count {
+                ProgressView(value: fraction).progressViewStyle(ThinBar(color: color))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.trailing, 22)
+        } detail: {
+            detail.lineLimit(1)
+        } button: {
             button
-        }
-        .padding(.vertical, 10)
-        .contentShape(.rect)
-        .contextMenu { menu }
-        .confirmationDialog("Cancel “\(batch.name)”?", isPresented: $isAskingToCancel) {
-            Button("Cancel Downloads", role: .destructive, action: remove)
-            Button("Keep Downloading", role: .cancel) {}
-        } message: {
-            Text("Files that are complete stay. The others will be deleted.")
         }
     }
 
@@ -84,9 +42,7 @@ struct BatchRow: View {
     /// Whether all that is left waits for the end of the quiet hours.
     private var isScheduled: Bool { !active.isEmpty && active.allSatisfy { $0.state == .scheduled } }
     private var signIn: Download? { downloads.first { $0.state == .needsSignIn } }
-    private var failures: Int {
-        downloads.count { if case .failed = $0.state { true } else { false } }
-    }
+    private var failures: Int { downloads.count(where: \.hasFailed) }
 
     private var color: Color {
         if !active.isEmpty { return isScheduled ? .secondary : .accentColor }
@@ -97,21 +53,25 @@ struct BatchRow: View {
     @ViewBuilder private var detail: some View {
         if finished == downloads.count {
             HStack(spacing: 6) {
-                Text("\(downloads.count.formatted()) files  ·  \(sizeText(done))")
+                Text("\(filesText(downloads.count))  ·  \(sizeText(done))")
                 let verified = downloads.count { $0.state == .finished(isVerified: true) }
                 if verified > 0 {
                     // Small files usually have none.
-                    let text = verified == downloads.count ? "Checksums verified" : "\(verified.formatted()) checksums verified"
+                    let text = switch verified {
+                    case 1: downloads.count == 1 ? "Checksum verified" : "1 checksum verified"
+                    case downloads.count: "Checksums verified"
+                    default: "\(verified.formatted()) checksums verified"
+                    }
                     Text("·")
-                    Label(text, systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+                    Label(text, systemImage: "checkmark.seal.fill").colored(.green)
                 }
             }
         } else if active.isEmpty, signIn != nil {
             Label("Your sign-in expired. Progress is saved.", systemImage: "person.crop.circle.badge.exclamationmark")
-                .foregroundStyle(.orange)
+                .colored(.orange)
         } else if active.isEmpty, failures > 0 {
             Label(failures == 1 ? "One file failed." : "\(failures.formatted()) files failed.", systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.red)
+                .colored(.red)
         } else {
             Text(facts.compactMap(\.self).joined(separator: "  ·  "))
         }
@@ -128,73 +88,28 @@ struct BatchRow: View {
         }
         return [
             total.map { done > 0 ? progressText(done, of: $0) : sizeText($0) } ?? (done > 0 ? sizeText(done) : nil),
-            "\(finished.formatted()) of \(downloads.count.formatted()) files", status,
+            "\(finished.formatted()) of \(filesText(downloads.count))", status,
             total.flatMap { speed > 0 ? timeText(seconds: max(1, ($0 - done) / speed)) + " left" : nil },
         ]
     }
 
     // MARK: Actions
 
+    private var all: Chosen { Chosen(downloads, in: app) }
+
     @ViewBuilder private var button: some View {
         if finished == downloads.count {
-            RoundButton(title: "Show in Finder", symbol: "magnifyingglass", subject: batch.name, action: showInFinder)
+            RoundButton(title: "Show in Finder", symbol: "magnifyingglass", subject: batch.name, action: all.showInFinder)
         } else if isScheduled {
-            RoundButton(title: "Start Now", symbol: "play.fill", subject: batch.name, action: startNow)
+            RoundButton(title: "Start Now", symbol: "play.fill", subject: batch.name, action: all.startNow)
         } else if !active.isEmpty {
-            RoundButton(title: "Pause", symbol: "pause.fill", subject: batch.name, action: pause)
+            RoundButton(title: "Pause", symbol: "pause.fill", subject: batch.name, action: all.pause)
         } else if let signIn {
-            Button("Sign In") { app.openPage(for: signIn) }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+            TextButton(title: "Sign In") { app.openPage(for: signIn) }
         } else if failures > 0 {
-            RoundButton(title: "Try Again", symbol: "arrow.clockwise", subject: batch.name, action: resume)
+            RoundButton(title: "Try Again", symbol: "arrow.clockwise", subject: batch.name, action: all.tryAgain)
         } else {
-            RoundButton(title: "Resume", symbol: "play.fill", subject: batch.name, action: resume)
+            RoundButton(title: "Resume", symbol: "play.fill", subject: batch.name, action: all.resume)
         }
-    }
-
-    @ViewBuilder private var menu: some View {
-        if isScheduled { Button("Start Now", action: startNow) }
-        if !active.isEmpty { Button("Pause", action: pause) }
-        if finished + active.count < downloads.count { Button("Resume", action: resume) }
-        if finished > 0 { Button("Show in Finder", action: showInFinder) }
-        Divider()
-        if finished == downloads.count {
-            Button("Remove from List", action: remove)
-        } else {
-            Button("Cancel Downloads…", role: .destructive) { isAskingToCancel = true }
-        }
-    }
-
-    private func startNow() { for download in active { app.downloads.startNow(download.id) } }
-    private func pause() { for download in downloads { app.downloads.pause(download.id) } }
-    private func resume() { for download in downloads { app.downloads.resume(download.id) } }
-    private func remove() { app.downloads.remove(downloads.map(\.id)) }
-
-    /// Shows the folder that they share, or the files if they are among others.
-    private func showInFinder() {
-        let hasOwnFolder = batch.folder != app.folder(for: app.sites.site(withID: downloads.first?.siteID))
-        NSWorkspace.shared.activateFileViewerSelecting(hasOwnFolder ? [batch.folder] : downloads.compactMap(\.file))
-    }
-}
-
-/// The one thing to do about a row.
-struct RoundButton: View {
-    let title: String
-    let symbol: String
-    let subject: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Label(title, systemImage: symbol)
-                .labelStyle(.iconOnly)
-                .frame(width: 16, height: 16)
-        }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.circle)
-        .controlSize(.large)
-        .help(title)
-        .accessibilityLabel("\(title) \(subject)")
     }
 }

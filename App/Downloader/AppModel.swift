@@ -26,9 +26,17 @@ final class AppModel {
     /// For the action in Shortcuts, which has no window to get it from.
     static weak var current: AppModel?
 
+    /// Something that would get lost.
+    struct Question {
+        let downloads: [Download.ID]
+        let title, explanation, action: String
+    }
+
     var selection: Selection? = .all {
         didSet { if selection != waiting.map({ .site($0.site) }) { waiting = nil } }
     }
+    /// The selected rows of the list, which are downloads and batches.
+    var selected: Set<UUID> = []
     var preferences: Preferences {
         didSet {
             preferences.save(replacing: oldValue)
@@ -39,6 +47,15 @@ final class AppModel {
     let downloads: DownloadList
     /// What the sheet shows, if it is open.
     var choice: Choice?
+    /// What the app wants to know before it removes downloads.
+    var question: Question?
+    /// The name of a file that isn't where it was saved.
+    var missing: String?
+    /// What macOS says about a file that it can't put in the Trash.
+    var problem: String?
+    /// The file that Quick Look shows, and those that someone can go on to.
+    var preview: URL?
+    var previews: [URL] = []
     /// Sites that show their own pages instead of the list of versions.
     var openWebsites: Set<Site.ID> = []
 
@@ -65,6 +82,20 @@ final class AppModel {
     // MARK: Downloads
 
     var canResume: Bool { downloads.downloads.contains { $0.state == .paused } }
+
+    /// Those that the list shows, going by what is selected in the sidebar.
+    var listed: [Download] {
+        switch selection {
+        case .active: downloads.active
+        case .finished: downloads.downloads.filter(\.isFinished)
+        default: downloads.downloads
+        }
+    }
+
+    /// The downloads in the selected rows, as long as the list is what the window shows.
+    var chosen: Chosen {
+        if case .site = selection { Chosen([], in: self) } else { Chosen(rows: selected, in: self) }
+    }
 
     /// Downloads every link in some text. Returns false if there is none.
     func download(_ text: String) -> Bool {
