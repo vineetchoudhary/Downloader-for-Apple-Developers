@@ -13,8 +13,9 @@
 # Before a new version: raise MARKETING_VERSION and CURRENT_PROJECT_VERSION in the project, and write what
 # is new in releases/<version>.md. That text is for the GitHub release and for the update window of the app.
 #
-# The result goes to build/release: the app in a zip, and appcast.xml, the signed list of versions that
-# installed copies look at. They only accept one signed with the key "Downloader for Mac" in your Keychain.
+# The result goes to build/release: the app in a zip, its debug symbols in another one, and appcast.xml, the
+# signed list of versions that installed copies look at. They only accept one signed with the key "Downloader
+# for Mac" in your Keychain.
 # The script also writes the version and its checksum into the Homebrew cask in Casks.
 set -euo pipefail
 
@@ -43,13 +44,20 @@ mkdir -p "$out"
 
 "$root/Tools/build-aria2.sh"
 echo "Building $name"
-xcodebuild -project "$root/App/Downloader.xcodeproj" -scheme Downloader -configuration Release \
-  -destination generic/platform=macOS -derivedDataPath "$root/build/DerivedData" \
+# Built outside the repository, because the debug symbols are published too, and contain the paths of all files.
+# This keeps the name of your home folder out of them.
+work=$(mktemp -d /tmp/release.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/build"
+rsync -a --exclude .build "$root/App" "$root/Packages" "$root/Tools" "$work/"
+rsync -a --exclude downloads "$root/build/aria2" "$work/build/"
+xcodebuild -project "$work/App/Downloader.xcodeproj" -scheme Downloader -configuration Release \
+  -destination generic/platform=macOS -derivedDataPath "$work/DerivedData" \
   ARCHS=arm64 CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO build >"$out/build.log" 2>&1 ||
   { grep error: "$out/build.log" >&2 || true; fail "the build failed; the full log is $out/build.log"; }
-products=$root/build/DerivedData/Build/Products/Release
+products=$work/DerivedData/Build/Products/Release
 ditto "$products/$name.app" "$app"
-# Keep this next to every release: it turns crash reports into readable ones.
+# Every release needs its own: they turn crash reports into readable ones.
 ditto "$products/$name.app.dSYM" "$out/$name.app.dSYM"
 # Takes out debugging data, including the paths of files on this Mac.
 strip -S -T -x "$app/Contents/MacOS/$name" 2>/dev/null || fail "could not strip the program"
@@ -93,7 +101,7 @@ for code in "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "
   [[ $issuer == *"Developer ID Certification Authority"* && $issuer == *G2* ]] || fail "$code isn't signed with a G2 certificate: $issuer"
   [[ $(codesign -dvv "$code" 2>&1) == *"Timestamp="* ]] || fail "$code has no secure timestamp"
 done
-for program in "$app/Contents/Helpers/aria2c" "$app/Contents/MacOS/$name"; do
+for program in "$app/Contents/Helpers/aria2c" "$app/Contents/MacOS/$name" "$out/$name.app.dSYM/Contents/Resources/DWARF/$name"; do
   [ "$(lipo -archs "$program")" = arm64 ] || fail "$program isn't built for Apple silicon alone"
   if [ "$(strings -a "$program" | grep -c "$HOME")" != 0 ]; then fail "$program contains paths from this Mac"; fi
 done
@@ -129,18 +137,20 @@ unzip -q "$out/feed/$archive" -d "$out/unpacked"
 codesign --verify --deep --strict "$out/unpacked/$name.app" || fail "the app is damaged after unpacking $archive"
 rm -r "$out/unpacked"
 cp "$notes" "$out/feed/${archive%.zip}.md"
-"$root/build/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast" --account "$name" \
+"$work/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast" --account "$name" \
   --embed-release-notes --maximum-deltas 0 --link "$repository" \
   --download-url-prefix "$repository/releases/download/$version/" -o "$out/appcast.xml" "$out/feed"
 grep -q "sparkle:edSignature" "$out/appcast.xml" || fail "the list of versions isn't signed"
 mv "$out/feed/$archive" "$out/$archive"
 rm -r "$out/feed"
+symbols=${archive%.zip}.dSYM.zip
+ditto -c -k --norsrc --noextattr --keepParent "$out/$name.app.dSYM" "$out/$symbols"
 checksum=$(shasum -a 256 "$out/$archive" | cut -d' ' -f1)
 cask=$root/Casks/downloader-for-mac.rb
 sed -i '' -e "s/^  version .*/  version \"$version\"/" -e "s/^  sha256 .*/  sha256 \"$checksum\"/" "$cask"
 grep -q "$checksum" "$cask" || fail "the checksum isn't in $cask"
-echo "Ready to publish: $out/$archive and appcast.xml"
+echo "Ready to publish: $out/$archive, $symbols and appcast.xml"
 echo "$checksum  $archive"
 echo "To publish it, once version $version is on the main branch:"
-echo "  gh release create $version --title '$name $version' --notes-file 'releases/$version.md' 'build/release/$archive' build/release/appcast.xml"
+echo "  gh release create $version --title '$name $version' --notes-file 'releases/$version.md' 'build/release/$archive' build/release/appcast.xml 'build/release/$symbols#Debug symbols (only for reading crash reports)'"
 echo "Then push Casks/downloader-for-mac.rb, so that Homebrew installs this version."
