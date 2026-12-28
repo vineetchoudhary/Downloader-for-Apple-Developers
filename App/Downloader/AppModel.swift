@@ -45,6 +45,7 @@ final class AppModel {
     }
     let sites: SiteList
     let downloads: DownloadList
+    let progress: OverallProgress
     /// What the sheet shows, if it is open.
     var choice: Choice?
     /// What the app wants to know before it removes downloads.
@@ -74,6 +75,7 @@ final class AppModel {
             engine: DownloadEngine(program: Bundle.main.bundleURL.appending(path: "Contents/Helpers/aria2c")),
             sites: sites, settings: preferences.downloadSettings, savedAt: folder.appending(path: "Downloads.json")
         )
+        progress = OverallProgress(of: downloads)
         if let site = Site.forTesting.first { selection = .site(site.id) }
         downloads.didStop = { [weak self] in self?.didStop($0) }
         notifier.didClick = { [weak self] in self?.open(fromNotification: $0) }
@@ -82,6 +84,14 @@ final class AppModel {
     // MARK: Downloads
 
     var canResume: Bool { downloads.downloads.contains { $0.state == .paused } }
+
+    var showsMenuBarIcon: Bool {
+        switch preferences.menuBarIcon {
+        case .always: true
+        case .whileDownloading: progress.isActive
+        case .never: false
+        }
+    }
 
     /// Those that the list shows, going by what is selected in the sidebar.
     var listed: [Download] {

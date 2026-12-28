@@ -32,6 +32,7 @@ private struct Page: ViewModifier {
 private struct GeneralSettings: View {
     @Environment(AppModel.self) private var app
     @Environment(Updater.self) private var updater
+    @Environment(LoginItem.self) private var loginItem
 
     var body: some View {
         @Bindable var app = app
@@ -58,8 +59,6 @@ private struct GeneralSettings: View {
                     .help("After 1, 5 and 15 minutes, and then every half hour, for about four hours")
                 Toggle("Unpack Xcode", isOn: $app.preferences.unpacksXcode)
                     .help("Only after a check of Apple's signature")
-                Toggle("Look for new versions of this app", isOn: $updater.checksAutomatically)
-                    .help("Once a day, on the project's GitHub page")
             }
             Section {
                 NumberRow(title: "Downloads at once", value: $app.preferences.downloadsAtOnce, range: 1...20)
@@ -79,8 +78,29 @@ private struct GeneralSettings: View {
                 Text("More connections help when a site limits each one. A download that is already running keeps its connections until you pause and resume it.")
                     .foregroundStyle(.secondary)
             }
+            Section("This App") {
+                Toggle("Open at login", isOn: Binding { loginItem.isOn } set: { loginItem.set($0) })
+                    .help("In the background, without its window")
+                if loginItem.needsApproval {
+                    LabeledContent("macOS has to allow this first.") {
+                        Button("Open System Settings", action: LoginItem.openSystemSettings)
+                    }
+                } else if let problem = loginItem.problem {
+                    Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                }
+                Picker("Icon in the menu bar", selection: $app.preferences.menuBarIcon) {
+                    Text("Always").tag(Preferences.MenuBarIcon.always)
+                    Text("While Downloading").tag(Preferences.MenuBarIcon.whileDownloading)
+                    Text("Never").tag(Preferences.MenuBarIcon.never)
+                }
+                Toggle("Look for new versions", isOn: $updater.checksAutomatically)
+                    .help("Once a day, on the project's GitHub page")
+            }
         }
         .modifier(Page())
+        // Someone may have changed it in System Settings.
+        .onAppear(perform: loginItem.update)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in loginItem.update() }
     }
 
     private var folder: String { app.preferences.downloadFolder.path(percentEncoded: false) }

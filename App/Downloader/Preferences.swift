@@ -6,6 +6,8 @@ import Foundation
 /// Each is kept under its own name in the app's preferences. That also allows trying one out on the
 /// command line, for example: -downloadFolder /some/folder
 struct Preferences: Equatable {
+    enum MenuBarIcon: String { case always, whileDownloading, never }
+
     var downloadFolder = URL.downloadsDirectory
     var downloadsAtOnce = 5
     var connectionsPerFile = 16
@@ -16,6 +18,7 @@ struct Preferences: Equatable {
     var unpacksXcode = true
     var triesAgain = true
     var notifies = true
+    var menuBarIcon = MenuBarIcon.whileDownloading
     /// More options for aria2, one per line, as name=value.
     var aria2Options = ""
     /// For sites whose files go somewhere else, by the site's ID.
@@ -47,6 +50,7 @@ struct Preferences: Equatable {
         if isSet("unpacksXcode") { unpacksXcode = defaults.bool(forKey: "unpacksXcode") }
         if isSet("triesAgain") { triesAgain = defaults.bool(forKey: "triesAgain") }
         if isSet("notifies") { notifies = defaults.bool(forKey: "notifies") }
+        menuBarIcon = defaults.string(forKey: "menuBarIcon").flatMap(MenuBarIcon.init) ?? menuBarIcon
         aria2Options = defaults.string(forKey: "aria2Options") ?? ""
         siteFolders = defaults.dictionary(forKey: "siteFolders") as? [String: String] ?? [:]
         sortsByKind = defaults.bool(forKey: "sortsByKind")
@@ -72,6 +76,7 @@ struct Preferences: Equatable {
         if unpacksXcode != old.unpacksXcode { defaults.set(unpacksXcode, forKey: "unpacksXcode") }
         if triesAgain != old.triesAgain { defaults.set(triesAgain, forKey: "triesAgain") }
         if notifies != old.notifies { defaults.set(notifies, forKey: "notifies") }
+        if menuBarIcon != old.menuBarIcon { defaults.set(menuBarIcon.rawValue, forKey: "menuBarIcon") }
         if aria2Options != old.aria2Options { defaults.set(aria2Options, forKey: "aria2Options") }
         if siteFolders != old.siteFolders { defaults.set(siteFolders, forKey: "siteFolders") }
         if sortsByKind != old.sortsByKind { defaults.set(sortsByKind, forKey: "sortsByKind") }

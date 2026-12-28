@@ -8,6 +8,8 @@ struct DownloadRow: View {
     /// Then the row above it says where the file is from.
     var isPartOfBatch = false
     @Environment(AppModel.self) private var app
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.controlSize) private var size
 
     var body: some View {
         RowLayout(icon: NSWorkspace.shared.icon(for: fileType), name: download.name, source: isPartOfBatch ? nil : app.source(of: download)) {
@@ -84,7 +86,7 @@ struct DownloadRow: View {
                     Label(remark, systemImage: "exclamationmark.triangle.fill")
                         .colored(.orange)
                         .lineLimit(2)
-                } else if app.sites.site(withID: download.siteID)?.versions == .macOS {
+                } else if app.sites.site(withID: download.siteID)?.versions == .macOS, size != .small {
                     // What Apple offers is a package, and all it does is to bring this app.
                     Text("·")
                     Text("Open it for the installer app").lineLimit(1)
@@ -121,7 +123,7 @@ struct DownloadRow: View {
         switch download.state {
         case _ where download.isInBrowser:
             // The browser can't continue a file later.
-            RoundButton(title: "Cancel Download", symbol: "xmark", subject: download.name, action: only.remove)
+            RoundButton(title: "Cancel Download", symbol: "xmark", subject: download.name) { inList(only.remove) }
         case .connecting, .queued, .downloading, .checking, .offline:
             RoundButton(title: "Pause", symbol: "pause.fill", subject: download.name, action: only.pause)
         case .scheduled:
@@ -141,25 +143,40 @@ struct DownloadRow: View {
                 RoundButton(title: "Try Again", symbol: "arrow.clockwise", subject: download.name, action: only.tryAgain)
             }
         case .finished:
-            RoundButton(title: "Show in Finder", symbol: "magnifyingglass", subject: download.name, action: only.showInFinder)
+            RoundButton(title: "Show in Finder", symbol: "magnifyingglass", subject: download.name) {
+                // Without the file, there is something to say.
+                if download.item?.exists == true { only.showInFinder() } else { inList(only.showInFinder) }
+            }
         case .needsSignIn:
-            TextButton(title: "Sign In") { app.openPage(for: download) }
+            TextButton(title: "Sign In") { inWindow { app.openPage(for: download) } }
         case .needsChoice:
-            TextButton(title: "Open Page") { app.openPage(for: download) }
+            TextButton(title: "Open Page") { inWindow { app.openPage(for: download) } }
         case .hasFiles:
-            TextButton(title: "Choose Files…") { app.chooseFiles(for: download) }
+            TextButton(title: "Choose Files…") { inWindow { app.chooseFiles(for: download) } }
         }
     }
 
     /// Whatever else is selected, a button in a row is only for that row.
     private var only: Chosen { Chosen([download], in: app) }
 
+    /// For what the list has to ask or say.
+    private func inList(_ action: () -> Void) {
+        if case .site = app.selection { app.selection = .all }
+        inWindow(action)
+    }
+
+    /// For what needs the window, because the row may be in the menu bar.
+    private func inWindow(_ action: () -> Void) {
+        action()
+        openWindow.main()
+    }
+
     private var fileType: UTType {
         UTType(filenameExtension: (download.name as NSString).pathExtension) ?? .data
     }
 }
 
-/// How a row looks: an icon, a name, what is happening, and one button.
+/// How a row looks: an icon, a name, what is happening, and one button. Small in the menu bar.
 struct RowLayout<Bar: View, Detail: View, Action: View>: View {
     let icon: NSImage
     let name: String
@@ -170,20 +187,22 @@ struct RowLayout<Bar: View, Detail: View, Action: View>: View {
     @ViewBuilder let bar: Bar
     @ViewBuilder let detail: Detail
     @ViewBuilder let button: Action
+    @Environment(\.controlSize) private var size
 
     var body: some View {
-        HStack(spacing: 14) {
+        let isSmall = size == .small
+        HStack(spacing: isSmall ? 10 : 14) {
             Image(nsImage: icon)
                 .resizable()
-                .frame(width: 38, height: 38)
+                .frame(width: isSmall ? 28 : 38, height: isSmall ? 28 : 38)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: isSmall ? 4 : 5) {
                 HStack(spacing: 8) {
                     Text(name)
-                        .font(.headline)
+                        .font(isSmall ? .callout.weight(.semibold) : .headline)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    if let source {
+                    if let source, !isSmall {
                         Text(source)
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -197,7 +216,7 @@ struct RowLayout<Bar: View, Detail: View, Action: View>: View {
                 }
                 bar
                 detail
-                    .font(.callout)
+                    .font(isSmall ? .caption : .callout)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     // A table would cut off everything after the first line, and with it what someone has to know.
@@ -205,10 +224,10 @@ struct RowLayout<Bar: View, Detail: View, Action: View>: View {
             }
             // A spacer would claim half of the width for itself, and cut names short that fit.
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.trailing, 22)
+            .padding(.trailing, isSmall ? 4 : 22)
             button
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, isSmall ? 7 : 10)
         .contentShape(.rect)
     }
 
@@ -233,6 +252,7 @@ struct RoundButton: View {
     let symbol: String
     let subject: String
     let action: () -> Void
+    @Environment(\.controlSize) private var size
     @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
@@ -240,11 +260,11 @@ struct RoundButton: View {
             Label(title, systemImage: symbol)
                 .labelStyle(.iconOnly)
                 .foregroundStyle(prominence == .increased ? .white : .primary)
-                .frame(width: 16, height: 16)
+                .frame(width: size == .small ? 12 : 16, height: size == .small ? 12 : 16)
         }
         .buttonStyle(.bordered)
         .buttonBorderShape(.circle)
-        .controlSize(.large)
+        .controlSize(size == .small ? .regular : .large)
         .help(title)
         .accessibilityLabel("\(title) \(subject)")
     }
@@ -254,6 +274,7 @@ struct RoundButton: View {
 struct TextButton: View {
     let title: LocalizedStringKey
     let action: () -> Void
+    @Environment(\.controlSize) private var size
     @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
@@ -264,7 +285,7 @@ struct TextButton: View {
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.capsule)
         .tint(prominence == .increased ? .white : nil)
-        .controlSize(.large)
+        .controlSize(size == .small ? .regular : .large)
     }
 }
 
@@ -286,6 +307,15 @@ struct ThinBar: ProgressViewStyle {
         }
         .frame(height: Self.height)
         .animation(.linear(duration: 0.5), value: done)
+    }
+}
+
+extension OpenWindowAction {
+    /// Brings the window to the front, even if it was closed or the app is hidden.
+    func main() {
+        self(id: "main")
+        NSApp.unhide(nil)
+        NSApp.activate()
     }
 }
 

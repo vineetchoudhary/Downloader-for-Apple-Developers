@@ -12,10 +12,27 @@ struct DownloaderApp: App {
         .defaultSize(width: 980, height: 640)
         .commands { DownloadCommands(app: delegate.model, updater: delegate.updater) }
 
+        MenuBarExtra(isInserted: showsMenuBarIcon) {
+            MenuBarPanel()
+                .environment(delegate.model)
+        } label: {
+            MenuBarIcon(progress: delegate.model.progress)
+        }
+        .menuBarExtraStyle(.window)
+
         Settings {
             SettingsView()
                 .environment(delegate.model)
                 .environment(delegate.updater)
+                .environment(delegate.loginItem)
+        }
+    }
+
+    /// Someone can also drag the icon out of the menu bar.
+    private var showsMenuBarIcon: Binding<Bool> {
+        let model = delegate.model
+        return Binding { model.showsMenuBarIcon } set: { isWanted in
+            if !isWanted, model.showsMenuBarIcon { model.preferences.menuBarIcon = .never }
         }
     }
 }
@@ -23,6 +40,7 @@ struct DownloaderApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
     let updater = Updater()
+    let loginItem = LoginItem()
     private var dockProgress: DockProgress?
     private var isAskingToQuit = false
 
@@ -32,7 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        dockProgress = DockProgress(of: model.downloads)
+        dockProgress = DockProgress(model.progress)
+        if LoginItem.hasOpenedApp { NSApp.hide(nil) }
         Task {
             await model.downloads.startEngine()
             #if DEBUG

@@ -6,8 +6,11 @@ import UniformTypeIdentifiers
 struct BatchRow: View {
     let batch: Download.Batch
     let downloads: [Download]
-    let isOpen: Binding<Bool>
+    /// Nil in the menu bar, which has no room for the files.
+    var isOpen: Binding<Bool>?
     @Environment(AppModel.self) private var app
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.controlSize) private var size
 
     var body: some View {
         RowLayout(
@@ -93,7 +96,8 @@ struct BatchRow: View {
         }
         return [
             total.map { done > 0 ? progressText(done, of: $0) : sizeText($0) } ?? (done > 0 ? sizeText(done) : nil),
-            "\(finished.formatted()) of \(filesText(downloads.count))", status,
+            // Small rows have no room for everything.
+            size == .small && speed > 0 ? nil : "\(finished.formatted()) of \(filesText(downloads.count))", status,
             total.flatMap { speed > 0 ? timeText(seconds: max(1, ($0 - done) / speed)) + " left" : nil },
         ]
     }
@@ -112,7 +116,10 @@ struct BatchRow: View {
         } else if !active.isEmpty {
             RoundButton(title: "Pause", symbol: "pause.fill", subject: batch.name, action: all.pause)
         } else if let signIn {
-            TextButton(title: "Sign In") { app.openPage(for: signIn) }
+            TextButton(title: "Sign In") {
+                app.openPage(for: signIn)
+                openWindow.main()
+            }
         } else if failures > 0 {
             RoundButton(title: "Try Again", symbol: "arrow.clockwise", subject: batch.name, action: all.tryAgain)
         } else {
