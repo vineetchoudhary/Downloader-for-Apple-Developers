@@ -3,7 +3,7 @@ const buttons = document.querySelectorAll("a.download");
 if (buttons.length) {
   fetch("https://api.github.com/repos/vineetchoudhary/Downloader-for-Mac/releases/latest")
     .then(answer => answer.json())
-    .then(release => release.assets.find(file => file.name.endsWith(".zip")))
+    .then(release => release.assets.find(file => /^Downloader-for-Mac-[\d.]+\.zip$/.test(file.name)))     // not the debug symbols
     .then(zip => buttons.forEach(button => { button.href = zip.browser_download_url; }))
     .catch(() => {});     // then they still lead to the release
 }
