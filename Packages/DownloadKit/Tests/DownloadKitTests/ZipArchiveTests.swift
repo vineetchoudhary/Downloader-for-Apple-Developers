@@ -98,7 +98,7 @@ private func shell(_ script: String, in folder: URL) throws { try #require(try s
             return result
         } catch {
             #expect(try contents(of: place) == [name], "Nothing half-finished should stay")
-            #expect(try succeeds("! /bin/ls -lde . | grep -q 0: && ! /usr/bin/xattr . | grep -q note", in: place))
+            #expect(try succeeds("! /bin/ls -lde . | grep -qE '^ +[0-9]+: ' && ! /usr/bin/xattr . | grep -q note", in: place))
             throw error
         }
     }
