@@ -29,13 +29,38 @@ On any other site, open the page inside the app and click **Files on This Page**
 
 ## Pause, resume and cancel
 
-Use the round button at the end of the row, or the one in the toolbar for all downloads. Right-click a download to open the file, show it in the Finder, copy its link or cancel it.
+Use the round button at the end of the row, or the one in the toolbar for all downloads. Right-click a download for everything else, for example to show it in the Finder, copy its link or cancel it.
 
 A few downloads have an **×** in that place. [Only the browser can fetch them](sites.md#downloads-that-only-work-in-a-browser), and they can't be continued later.
 
 While a file is on its way, its name ends in `.part`. The small `.part.aria2` file beside it remembers what has arrived, so leave both where they are. When you remove a finished download from the list, its file stays.
 
+## Work with several downloads
+
+![Three videos are selected in the list](images/select-light.webp#gh-light-mode-only)
+![Three videos are selected in the list](images/select-dark.webp#gh-dark-mode-only)
+
+The list works like a folder in the Finder. Click a download to select it. Hold ⌘ to add others, or ⇧ to select everything in between. Then right-click them, choose something from the **Downloads** menu, or press one of these keys:
+
+| Key | What it does |
+|---|---|
+| Space | Shows a finished file without opening it |
+| Return, or a double-click | Opens it |
+| ⌘C | Copies the links |
+| ⌘⌫ | Moves finished files to the Trash, and takes them off the list |
+| ⌫ | Takes downloads off the list. Finished files stay. If something would get lost, the app asks first. |
+| ⌘F | Searches the list for a name or a site |
+
+You can also drag finished files into a folder or another app. The app gives away a copy, so its own file stays where it is.
+
+## In the menu bar
+
+While something is downloading, there is an arrow in the menu bar. The line below it fills up as the files arrive. Click it to see each download, to pause, or to paste another link. In the [settings](settings.md#general), you can keep the arrow there all the time, or never show it.
+
 ## When a download stops
+
+![Six downloads: one running, one that tries again at 9:29 PM, one waiting for a sign-in, one paused, and two finished and checked](images/recover-light.webp#gh-light-mode-only)
+![Six downloads: one running, one that tries again at 9:29 PM, one waiting for a sign-in, one paused, and two finished and checked](images/recover-dark.webp#gh-dark-mode-only)
 
 | The app says | What to do |
 |---|---|
@@ -46,15 +71,23 @@ While a file is on its way, its name ends in `.part`. The small `.part.aria2` fi
 | Checking Apple's signature and unpacking… | Nothing. For Xcode, this takes a few minutes. |
 | Your sign-in expired. Progress is saved. | Click **Sign In**. It continues where it stopped, together with others from the same site. |
 | This link opens a web page. Choose the file there. | Click **Open Page**, and click the download on that page. |
+| Tries again at 8:15 PM. | Nothing. The site has a problem, and the app [tries again](#when-a-site-has-a-problem) by itself. The round arrow does it right away. |
 | Something in red | It says what went wrong. The round arrow tries again, and keeps what has arrived. More under [Troubleshooting](troubleshooting.md). |
 
 If you quit the app or restart your Mac, unfinished downloads continue the next time you open the app. When you quit while downloads are active, the app asks first. A few sites can't continue a file. The app then starts that file over.
+
+### When a site has a problem
+
+Sites have outages, and some turn visitors away when they are busy. The app then tries again after 1, 5 and 15 minutes, and after that every half hour, for about four hours. Whenever more of the file arrives, it starts counting anew. It keeps your Mac awake during that time, unless you turned that off.
+
+If waiting can't help, for example because the file isn't there any more, the app says so right away. You can turn this off in the [settings](settings.md#general).
 
 ## Checksums
 
 A checksum is a short code that changes if anything in a file changes. If there is one for a file, the app compares it with what arrived, and shows **Checksum verified**. It finds them in these places:
 
 - **GitHub, Hugging Face and ipsw.me** publish them for most of their files. GitHub has done so since 2025, so older files there have none.
+- **Installers for macOS** come with a list from Apple that has a checksum for every 10 MB.
 - **Next to the file:** many servers have a small file with the same name and `.sha256` at the end, or a list called `SHA256SUMS`. Ubuntu, Raspberry Pi and JetBrains are examples.
 
 If the two differ, the file is damaged. A list next to a file can also be out of date. In that case, you can try again or click **Keep Anyway**.

@@ -18,7 +18,7 @@ The buttons at the top help you with the page. Point at one to see what it does:
 - **Files on This Page** lists all files that the page links to, so you can take several at once.
 - **Start Page** goes back to the page where the site begins.
 - **Reload** loads the page again.
-- **Switch to List** goes back to the app's own list. Only Apple Developer and ipsw.me have one.
+- **Switch to List** goes back to the app's own list. Only Apple Developer, ipsw.me and macOS Installers have one.
 
 ## Built-in sites
 
@@ -28,11 +28,12 @@ The buttons at the top help you with the page. Point at one to see what it does:
 | GitHub | The files of any release, at the end of its page. Private repositories need a sign-in. |
 | Hugging Face | Models and data sets. Some of them need a sign-in, and that you accept their terms. |
 | ipsw.me | System files (IPSW) for iPhone, iPad, Mac, Apple TV, HomePod and Vision Pro. No sign-in. More under [Restore a device](#restore-a-device). |
+| macOS Installers | All installers that Apple offers for macOS. No sign-in. More under [Install macOS](#install-macos). |
 
 ![The list of Xcode versions, each with its date, size and the macOS it needs](images/xcode-light.webp#gh-light-mode-only)
 ![The list of Xcode versions, each with its date, size and the macOS it needs](images/xcode-dark.webp#gh-dark-mode-only)
 
-The files for Xcode and for all devices come straight from Apple. The lists themselves are kept by [xcodereleases.com](https://xcodereleases.com) and [ipsw.me](https://ipsw.me), which learns the models you look at.
+The files for Xcode and for all devices come straight from Apple. The lists themselves are kept by [xcodereleases.com](https://xcodereleases.com) and [ipsw.me](https://ipsw.me), which learns the models you look at. The list of macOS installers is Apple's own.
 
 ## Restore a device
 
@@ -49,6 +50,10 @@ Before a device installs a version, it asks Apple for a signature. For an iPhone
 To restore an iPhone or iPad with the file, connect it to your Mac and select it in the Finder. Hold the **Option** key, click **Restore iPhone…** or **Restore iPad…**, and choose the file. This erases everything on the device, so make a backup first. For a Mac, you need a second Mac with Apple Configurator.
 
 There are no files for Apple Watch, for the first HomePod, and for Apple TV 4K, because Apple updates those only over the air.
+
+## Install macOS
+
+To install macOS on several Macs, or from a USB stick, you need the full installer. Choose **macOS Installers** in the sidebar, and click **Download** next to a version.
 
 ## Add a site
 

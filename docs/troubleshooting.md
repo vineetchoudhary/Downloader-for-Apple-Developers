@@ -11,8 +11,7 @@ If macOS says that `Downloader.app` will damage your computer, that's version 2.
 - **The site refused access. The file may be gone, or the link may have expired.** Many download links only work for a short time. Get a new one from the site, or open the site from the sidebar and click the download there.
 - **The site doesn't have this file, or shows it only to people who are signed in.** Open the site from the sidebar, sign in, and click the download there.
 - **The site sent something else instead of this file.** That is usually a sign-in or error page. Open the site from the sidebar, and start the download there.
-
-- **The site has too much to do right now.** It turned the app away even with a single connection. Try again later.
+- **The site has too much to do right now.** It turned the app away even with a single connection. The app [tries again](usage.md#when-a-site-has-a-problem) by itself for about four hours. If it still says this in red after that, try again later.
 
 ## Signing in doesn't work
 
@@ -39,6 +38,14 @@ The archive isn't the way Apple signed it. It was damaged on the way, or someone
 ## Notifications don't appear
 
 Open **System Settings > Notifications**, choose Downloader for Mac, and allow them. They only come while the app is in the background.
+
+## The Mac doesn't shut down when everything is done
+
+Open **System Settings > Privacy & Security > Automation**, and turn on **loginwindow** for Downloader for Mac. If it's on, another app stopped the shutdown, for example because of a document that isn't saved.
+
+## The app doesn't open at login
+
+Open **System Settings > General > Login Items & Extensions**, and allow Downloader for Mac. It opens in the background, so look for it in the Dock.
 
 ## An update can't be installed
 

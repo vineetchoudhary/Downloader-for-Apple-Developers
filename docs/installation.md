@@ -32,7 +32,7 @@ Once a day, the app looks for a new version on GitHub. It shows what's new, and 
 ![The window that offers a new version and shows what is new in it](images/update-dark.webp#gh-dark-mode-only)
 
 - To look right away, choose **Downloader for Mac > Check for Updates…** in the menu bar.
-- To turn the daily check off, open the [settings](settings.md#general) and switch off **Look for new versions of this app**.
+- To turn the daily check off, open the [settings](settings.md#general) and switch off **Look for new versions**.
 
 The app refuses an update that doesn't have this project's signature.
 
