@@ -65,7 +65,9 @@ Both still show whether a file was damaged on the way. They don't protect you fr
 
 It says **Checksum verified**, or that the file arrived damaged. If the file doesn't match a list next to it, the list may be out of date, and you can click **Keep Anyway**.
 
-It can't check files that you already have. [The app](installation.md) needs macOS 26 or later and a Mac with Apple silicon.
+To check a file that you already have, drop it on the app's window, and paste the checksum from the web page. The app says whether they match. That works with MD5 and SHA-1, too.
+
+[The app](installation.md) needs macOS 26 or later and a Mac with Apple silicon.
 
 ## Where to find the checksum
 

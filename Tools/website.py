@@ -25,7 +25,7 @@ PAGES = {
         "Paste a link, choose files from a model or release, work with several downloads at once, what each message means, and when many connections help."),
     "sites.md": (
         "Downloads that need a sign-in",
-        "Sign in to Apple Developer, GitHub, Hugging Face or a site you add, and pick a version of Xcode, iOS or the macOS installer from a list."),
+        "Sign in to Apple Developer, GitHub, Hugging Face or a site you add, pick a version of Xcode, iOS or macOS, and use links from Google Drive and Dropbox."),
     "settings.md": (
         "Settings and aria2 options",
         "Folders for each site and type of file, a schedule, sleep when everything is done, connections per file, a speed limit, and any other option of aria2."),

@@ -292,7 +292,11 @@ Xcode can go to another disk, and AI models somewhere else.
 The line below the arrow fills up as your files arrive. Click the arrow to see them, to pause, or to paste the next link.
 { .lead }
 
-Try it here: click the arrow, or pause something.
+### Limit the speed with one click { #limit-switch .feature }
+
+The turtle leaves room for a video call. Click it again, and your files get full speed. {new 3.3.0}
+
+Try it here: click the arrow, the turtle, or pause something.
 
 [In the menu bar](usage.md#in-the-menu-bar){ .go }
 
@@ -332,11 +336,39 @@ Pause, remove or trash them together, or drag them into another app. {new 3.2.0}
 Look into a file without opening it. The list has [more keys](usage.md#work-with-several-downloads) like the Finder. {new 3.2.0}
 
 </div>
+<div markdown>
+
+### Choose which download is next { #next .feature }
+
+The oldest one goes first, unless you [let another one pass](usage.md#choose-what-comes-next). {new 3.3.0}
+
+</div>
+<div markdown>
+
+### Get a deleted file back { #again .feature }
+
+The list knows where each file came from, and [downloads it again](usage.md#download-a-file-again) with one click. {new 3.3.0}
+
+</div>
 </div>
 <div class="group" markdown>
 
 On your Mac
 
+<div markdown>
+
+### Drop links on the Dock { #dock .feature }
+
+Drag a link from any app onto the icon. The window can stay closed. {new 3.3.0}
+
+</div>
+<div markdown>
+
+### Unpack ZIP files { #zip .feature }
+
+They are unpacked when they arrive, if you [turn that on](settings.md#general). {new 3.3.0}
+
+</div>
 <div markdown>
 
 ### Keep your Mac awake while downloading { #awake .feature }
@@ -372,6 +404,27 @@ When it's tricky
 
 <div markdown>
 
+### A new link for an old download { #new-link .feature }
+
+When a link has expired, paste a new one. The download [carries on](usage.md#use-a-new-link) where it stopped. {new 3.3.0}
+
+</div>
+<div markdown>
+
+### Check any file { #any-checksum .feature }
+
+Drop a file on the window, and [compare it](usage.md#use-a-checksum-from-a-web-page) with the checksum from a web page. {new 3.3.0}
+
+</div>
+<div markdown>
+
+### Google Drive and Dropbox { #drive .feature }
+
+A shared link leads to a page. The app gets [the file itself](sites.md#google-drive-and-dropbox). {new 3.3.0}
+
+</div>
+<div markdown>
+
 ### Links that work only once { #browser-downloads .feature }
 
 Some files come after a form, or are put together by the page. The app's [own browser](sites.md#downloads-that-only-work-in-a-browser) saves those.
@@ -382,6 +435,13 @@ Some files come after a form, or are put together by the page. The app's [own br
 ### Every option of aria2 { #aria2-options .feature }
 
 A proxy, for example. The app checks [your options](settings.md#aria2-options) with aria2 right away.
+
+</div>
+<div markdown>
+
+### Copy as a curl command { #curl .feature }
+
+To get the same file [in the Terminal](usage.md#continue-in-the-terminal), or on another computer. {new 3.3.0}
 
 </div>
 <div markdown>

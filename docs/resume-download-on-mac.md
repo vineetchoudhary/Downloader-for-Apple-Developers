@@ -40,5 +40,5 @@ Not every command can do that. For example, `hf` from Hugging Face [starts an un
 ## When it starts from zero anyway
 
 - **The site can't continue files.** You can ask it with `curl -I "LINK"`. If the answer has the line `accept-ranges: bytes`, it can.
-- **The link has expired.** Many download links work only for a short time. Get a new one from the site.
+- **The link has expired.** Many download links work only for a short time. Get a new one from the site, and use it for the old file. Type `curl -C - -o file.zip "NEW LINK"` with the name of the unfinished file. In Downloader for Mac, [paste the new link](usage.md#use-a-new-link).
 - **The file is a new version.** An old part and a new rest don't fit together, and the result would be damaged. curl doesn't notice that, but [a checksum](check-sha256-on-mac.md) shows it. Downloader for Mac compares both before it continues.

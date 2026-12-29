@@ -8,15 +8,17 @@ If macOS says that `Downloader.app` will damage your computer, that's version 2.
 
 ## A site refuses the download
 
-- **The site refused access. The file may be gone, or the link may have expired.** Many download links only work for a short time. Get a new one from the site, or open the site from the sidebar and click the download there.
+- **The site refused access. The file may be gone, or the link may have expired.** Many download links only work for a short time. Get a new one from the site, and [continue with that](usage.md#use-a-new-link). What has arrived isn't lost.
 - **The site doesn't have this file, or shows it only to people who are signed in.** Open the site from the sidebar, sign in, and click the download there.
 - **The site sent something else instead of this file.** That is usually a sign-in or error page. Open the site from the sidebar, and start the download there.
+- **Only some people can get this file, and Google doesn't let them sign in here.** Click **Open in Browser**, and download it there. Or ask the owner to share the file with anyone who has the link.
+- **Google Drive doesn't give out this file right now.** When many people download a file, Google stops that for up to 24 hours. The owner can also turn off downloads. The link opened in your browser tells you which one it is.
 - **Hugging Face gives out files over 50 GB only through its own command, hf.** The guide to Hugging Face models shows [how to use it](download-hugging-face-models.md#with-the-hf-command).
 - **The site has too much to do right now.** It turned the app away even with a single connection. The app [tries again](usage.md#when-a-site-has-a-problem) by itself for about four hours. If it still says this in red after that, try again later.
 
 ## The list isn't available
 
-Usually, the app opens the site's own page when its list can't be loaded. If it says **The List Isn't Available**, that page couldn't be reached either. Check your internet connection, and click **Try Again**.
+When a list can't be loaded, the app usually shows the one from the last time, or opens the site's own page. If it says **The List Isn't Available**, there is no older list, and that page couldn't be reached either. Check your internet connection, and click **Try Again**.
 
 ## Signing in doesn't work
 
@@ -35,6 +37,12 @@ Open **System Settings > Privacy & Security > Files & Folders**, and allow the f
 The file doesn't match the checksum that the site publishes. Try again. If it happens again, tell the people who published the file. There is more to check under [If it doesn't match](check-sha256-on-mac.md#if-it-doesnt-match).
 
 If the app says that the file **doesn't match the checksum next to it on the site**, the list there may simply be out of date. Try again first. If you trust the site, you can click **Keep Anyway**.
+
+If the file doesn't match **the checksum you have for it**, look at the web page again. The checksum may be for another version, or for another file. The app doesn't delete the file, but don't open it before you know.
+
+## A ZIP file isn't unpacked
+
+The app only does that if you turn on [Unpack ZIP files](settings.md#general), and not for files that you chose together. If it can't unpack one, the row says why, for example because the archive needs a password. The file stays where it is, so you can open it in the Finder.
 
 ## Xcode was moved to the Trash
 

@@ -5,11 +5,12 @@
 
 ## Download a link
 
-Paste a link with ⌘V anywhere in the window, or drag it there. The download starts right away. If you paste a text with several links, the app downloads all of them.
+Paste a link with ⌘V anywhere in the window, or drag it there. You can also drop it on the app's icon in the Dock. The download starts right away. If you paste a text with several links, the app downloads all of them.
 
 The app first asks the site what is behind the link:
 
 - **A file** is downloaded to your Downloads folder, or to the folder you chose in the [settings](settings.md).
+- **A shared file on Google Drive or Dropbox** has a page around it. The app gets [the file itself](sites.md#google-drive-and-dropbox).
 - **A sign-in page** can't be the file, so the download waits. Click **Sign In**, and the site opens inside the app. The download starts once you're signed in.
 - **A whole model or release** has several files. You [choose which ones](#several-files-at-once).
 - **Any other page** may have the file on it. Click **Open Page**, and choose it there.
@@ -35,6 +36,24 @@ A few downloads have an **×** in that place. [Only the browser can fetch them](
 
 While a file is on its way, its name ends in `.part`. The small `.part.aria2` file beside it remembers what has arrived, so leave both where they are. When you remove a finished download from the list, its file stays.
 
+### Choose what comes next
+
+Only a few downloads run [at once](settings.md#general). The others wait, and the oldest one goes first. To change that, right-click one that waits, and choose **Download Next**. That also works with several at once.
+
+### Use a new link
+
+Many links only work for a short time. If one runs out while the file is on its way, get a new one from the site, and paste it like any other. The app recognizes the file, and continues the old download.
+
+If the file has another name there, click **New Link…** in the row of the old download, or right-click it and choose **Use New Link…**. The app first compares some parts of the file. If the link leads to something else, the app tells you, and what has arrived stays.
+
+### Download a file again
+
+If you have moved or deleted a file, its row says so. The arrow there downloads it again.
+
+### Continue in the Terminal
+
+Right-click a download, and choose **Copy as curl Command**. The command gets the same file in the Terminal, for example on another computer. If the file needs a sign-in, yours is in the command. The app asks before it copies that, because whoever has the command can use your account until the sign-in runs out.
+
 ## Work with several downloads
 
 ![Three videos are selected in the list](images/select-light.webp#gh-light-mode-only)
@@ -55,7 +74,11 @@ You can also drag finished files into a folder or another app. The app gives awa
 
 ## In the menu bar
 
-While something is downloading, there is an arrow in the menu bar. The line below it fills up as the files arrive. Click it to see each download, to pause, or to paste another link. As long as something is paused, the arrow stays, so that you can resume there. In the [settings](settings.md#general), you can keep the arrow there all the time, or never show it.
+While something is downloading, there is an arrow in the menu bar. The line below it fills up as the files arrive. Click it to see each download, to pause, or to paste another link. As long as something is paused, the arrow stays, so that you can resume there.
+
+The turtle turns your speed limit on and off. To choose another limit, click the three dots.
+
+In the [settings](settings.md#general), you can keep the arrow there all the time, or never show it.
 
 ## When a download stops
 
@@ -65,14 +88,16 @@ While something is downloading, there is an arrow in the menu bar. The line belo
 | The app says | What to do |
 |---|---|
 | Waiting for the connection… | Nothing. It continues when the connection is back and your Mac is awake. |
-| Waiting for other downloads | Nothing. Only a few run [at once](settings.md#general), and the others follow. |
+| Waiting for other downloads | Nothing. Only a few run at once, and the others follow. You can [choose which one is next](#choose-what-comes-next). |
 | Starts at 6:00 PM | Nothing. It waits because of your [schedule](settings.md#schedule). Click the arrow to start it now. |
 | This link stands for several files. | Click **Choose Files…**. |
 | Checking Apple's signature and unpacking… | Nothing. For Xcode, this takes a few minutes. |
 | Your sign-in expired. Progress is saved. | Click **Sign In**. It continues where it stopped, together with others from the same site. |
 | This link opens a web page. Choose the file there. | Click **Open Page**, and click the download on that page. |
 | Tries again at 8:15 PM. | Nothing. The site has a problem, and the app [tries again](#when-a-site-has-a-problem) by itself. The round arrow does it right away. |
-| Something in red | It says what went wrong. The round arrow tries again, and keeps what has arrived. More under [Troubleshooting](troubleshooting.md). |
+| The site refused access. The file may be gone, or the link may have expired. | Get a new link from the site, and [continue with that](#use-a-new-link). |
+| Something else in red | It says what went wrong. The round arrow tries again, and keeps what has arrived. More under [Troubleshooting](troubleshooting.md). |
+| Moved or deleted | The file isn't where it was saved. The arrow [downloads it again](#download-a-file-again). |
 
 If you quit the app or restart your Mac, unfinished downloads continue the next time you open the app. When you quit while downloads are active, the app asks first. A few sites can't continue a file. The app then starts that file over.
 
@@ -92,7 +117,13 @@ A checksum is a short code that changes if anything in a file changes. If there 
 
 If the two differ, the file is damaged. A list next to a file can also be out of date. In that case, you can try again or click **Keep Anyway**.
 
-Xcode has no checksum. Apple signs it instead, and the app [checks that](download-xcode.md#open-the-file). For any other file, you can [check a checksum yourself](check-sha256-on-mac.md).
+Xcode has no checksum. Apple signs it instead, and the app [checks that](download-xcode.md#open-the-file).
+
+### Use a checksum from a web page
+
+Right-click the download, choose **Compare with Checksum…**, and paste what the page shows. You don't have to wait for the file: the app then compares it as soon as everything is here.
+
+For a file that isn't in the list, drop it on the window, or choose **Downloads > Check a File…**. The app knows SHA-256, SHA-384, SHA-512, SHA-1 and MD5, and sees by itself which one you have pasted. It also works [in the Terminal](check-sha256-on-mac.md).
 
 ## Speed
 

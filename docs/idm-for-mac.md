@@ -17,13 +17,14 @@ This guide shows how to do the same things with a free Mac app, what that app ca
 |---|---|---|
 | Connections for each file | Up to 32 | Up to 16 |
 | Continues after an interruption | Yes | [Yes](usage.md#when-a-download-stops) |
+| Continues with a new link when the old one has expired | Yes | [Yes](usage.md#use-a-new-link) |
 | Takes over downloads from your browser | Yes, with an extension | No, you [paste the link](usage.md#download-a-link) |
 | Shows a button on videos in web pages | Yes, with an extension | No |
 | Gets the files of a whole website | Yes, with its site grabber | No, only [those that one page links to](sites.md#sign-in-and-download) |
 | Schedule | Starts and stops downloads at set times | [Pauses or slows downloads](settings.md#schedule) at hours you choose |
 | When everything is done | Can shut down the computer | Can [shut down the Mac](settings.md#when-all-downloads-are-done), or let it sleep |
 | Folders | By type of file, or by site | [By type of file, or by site](settings.md#folders) |
-| Speed limit | For each download | For [all downloads together](settings.md#general) |
+| Speed limit | For each download | For [all downloads together](settings.md#general), with one click in the menu bar |
 | Price | Free for 30 days, then paid | Free |
 
 The facts about IDM come from its own website, as of December 2026.

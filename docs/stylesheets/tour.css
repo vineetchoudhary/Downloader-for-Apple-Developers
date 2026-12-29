@@ -315,7 +315,7 @@
 .desk button { position: relative; padding: .25em .5em; border-radius: .5em; color: inherit; font: inherit; cursor: pointer; transition: background .2s; }
 .desk button:hover, .desk [aria-expanded=true] { background: #ffffff3d; }
 .md-typeset .desk button svg { display: block; }
-.mac.panel { position: absolute; top: 3.9em; right: 6.2em; width: 28em; max-width: calc(100% - 2em); font-size: .72rem; border-radius: 1.2em; background: color-mix(in srgb, var(--back) 95%, transparent); box-shadow: 0 0 0 1px var(--rim), 0 1.4em 4em #05060a66; transform-origin: 75% 0; transition: opacity .2s, scale .2s, visibility .2s; }
+.mac.panel { position: absolute; top: 3.9em; right: 5.4em; width: 30em; max-width: calc(100% - 2em); font-size: .72rem; border-radius: 1.2em; background: color-mix(in srgb, var(--back) 95%, transparent); box-shadow: 0 0 0 1px var(--rim), 0 1.4em 4em #05060a66; transform-origin: 75% 0; transition: opacity .2s, scale .2s, visibility .2s; }
 .mac.panel.closed { visibility: hidden; opacity: 0; scale: .96; }
 .panel .field { margin: 1em; font-size: 1em; }
 .panel .rows { padding: .2em 1.05em; border-block: 1px solid var(--rim); }
@@ -324,9 +324,12 @@
 .panel .row .paper { font-size: .72em; }
 .panel .round { height: 2em; width: 2em; }
 .panel .ends { padding: .8em 1em; }
+.panel .ends > * { flex: none; }
 .panel .ends i { flex: 1; }
 .panel .ends small { flex: none; }
 .panel .all { min-width: 7.4em; }
+.panel .limit svg { width: 1.35em; }
+.panel .limit[aria-pressed=true] { background: var(--blue); color: #fff; }
 
 /* only words */
 .md-typeset .talks > p:first-child { margin-bottom: .8rem; font-size: .72rem; }
@@ -404,6 +407,7 @@
   .tour .lines > div:not(.group), .tour .group > div { grid-template-columns: minmax(0, 1fr); }
   .sorter .folders { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mac.panel { right: 1em; font-size: .63rem; }
+  .panel .ends > :last-child { display: none; }     /* no room, and it does nothing here */
   .mac.last { font-size: .7rem; padding: 1.1em; }
   .mac.dock { display: none; }     /* nobody can use the app there */
 }

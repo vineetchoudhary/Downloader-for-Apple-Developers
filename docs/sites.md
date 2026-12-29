@@ -35,7 +35,7 @@ The buttons at the top help you with the page. Point at one to see what it does:
 
 The files for Xcode and for all devices come straight from Apple. The lists themselves are kept by [xcodereleases.com](https://xcodereleases.com) and [ipsw.me](https://ipsw.me), which learns the models you look at. The list of macOS installers is Apple's own.
 
-If a list can't be loaded, for example because xcodereleases.com is down, the app opens the site's own page instead. A bar above the page says so, and **Try Again** there leads back to the list.
+The app keeps each list that it has loaded. So the list opens at once, and you still have it when a site is down. A bar above it then says from when it is. If there is no list to fall back on, the app opens the site's own page instead. Either way, **Try Again** in the bar asks for the newest list.
 
 ## Restore a device
 
@@ -50,6 +50,17 @@ There are no files for Apple Watch, for the first HomePod, and for Apple TV 4K, 
 To install macOS on several Macs, or from a USB stick, you need the full installer. Choose **macOS Installers** in the sidebar, and click **Download** next to a version.
 
 [Download a macOS installer](download-macos-installer.md) helps you to choose the right one, and shows what to do with it.
+
+## Google Drive and Dropbox
+
+Paste the link that someone shared with you, and the app gets the file instead of the page around it. From Dropbox, you also get a whole folder, as a ZIP file.
+
+That works for everything that is open to anyone with the link. If a file is only for certain people:
+
+- **Dropbox:** click **Open Page**. Sign in there with your email address and password, and click the download on the page.
+- **Google Drive:** click **Open in Browser**, and download the file there. Google [doesn't let you sign in](#what-doesnt-work) inside other apps.
+
+Google Docs, Sheets and Slides aren't files. For those, click **Open Page**, and choose **File > Download** there. A folder on Google Drive opens as a page, too.
 
 ## Add a site
 
@@ -80,4 +91,4 @@ These downloads use one connection. They can't be paused, and don't continue aft
 
 ## What doesn't work
 
-- **Sign in with Google:** Google blocks it in every app that isn't a full browser. Use the site's own password, or another way to sign in.
+- **Sign in with Google:** Google blocks it in every app that isn't a full browser. Use the site's own password, or another way to sign in. For [Google Drive](#google-drive-and-dropbox), there is no other way, so files there have to be open to anyone with the link.
