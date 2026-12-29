@@ -45,7 +45,7 @@ When that makes a download faster, and when it doesn't, is explained in [Faster 
 | Save to another folder | `aria2c -d ~/Downloads "LINK"` |
 | Download a list of links | `aria2c -i links.txt`, with one link per line |
 | Limit the speed to 5 MB/s | `aria2c --max-overall-download-limit=5M "LINK"` |
-| Compare the file with its checksum | `aria2c --checksum=sha-256=CHECKSUM "LINK"` |
+| Compare the file with its [checksum](check-sha256-on-mac.md) | `aria2c --checksum=sha-256=CHECKSUM "LINK"` |
 | Download as a signed-in user | `aria2c --load-cookies=cookies.txt "LINK"` |
 
 aria2 reads options that you always want from the file `~/.aria2/aria2.conf`. Write them there in full, one per line:

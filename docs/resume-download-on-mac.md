@@ -26,6 +26,8 @@ With `-C -`, curl looks how much is already there, and asks only for the rest.
 aria2c -c "https://example.com/file.zip"
 ```
 
+Not every command can do that. For example, `hf` from Hugging Face [starts an unfinished file over](download-hugging-face-models.md#with-the-hf-command).
+
 ## In Downloader for Mac
 
 [Downloader for Mac](index.md) continues by itself when the connection is back, and after a restart as soon as you open it. If a site has signed you out in the meantime, the app tells you, and continues after you've signed in again.
@@ -39,4 +41,4 @@ aria2c -c "https://example.com/file.zip"
 
 - **The site can't continue files.** You can ask it with `curl -I "LINK"`. If the answer has the line `accept-ranges: bytes`, it can.
 - **The link has expired.** Many download links work only for a short time. Get a new one from the site.
-- **The file is a new version.** An old part and a new rest don't fit together, and the result would be damaged. curl doesn't notice that. Downloader for Mac compares both before it continues.
+- **The file is a new version.** An old part and a new rest don't fit together, and the result would be damaged. curl doesn't notice that, but [a checksum](check-sha256-on-mac.md) shows it. Downloader for Mac compares both before it continues.

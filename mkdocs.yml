@@ -21,7 +21,12 @@ nav:
       - Troubleshooting: troubleshooting.md
   - Guides:
       - aria2 for Mac: aria2-for-mac.md
+      - IDM for Mac: idm-for-mac.md
       - Download Xcode: download-xcode.md
+      - Download macOS: download-macos-installer.md
+      - Restore a device: restore-with-ipsw.md
+      - Hugging Face models: download-hugging-face-models.md
+      - Check a checksum: check-sha256-on-mac.md
       - Faster downloads: faster-downloads-on-mac.md
       - Resume a download: resume-download-on-mac.md
   - What's new: whats-new.md            # made from releases/

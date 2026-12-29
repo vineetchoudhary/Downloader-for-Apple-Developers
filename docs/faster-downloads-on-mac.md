@@ -28,7 +28,7 @@ We tried it with a file of 24 MB on our own test server:
 
 So more connections make a big difference when the site limits each one, and none when it doesn't.
 
-[Downloader for Mac](index.md) uses up to 16 connections by itself. In the Terminal, [aria2 needs three options](aria2-for-mac.md#use-16-connections) for it.
+[Downloader for Mac](index.md) uses up to 16 connections by itself. In the Terminal, [aria2 needs three options](aria2-for-mac.md#use-16-connections) for it. If you know this from IDM on Windows, [IDM for Mac](idm-for-mac.md) shows what is the same here, and what isn't.
 
 [Download the app](https://github.com/vineetchoudhary/Downloader-for-Mac/releases/latest){ .md-button .md-button--primary .download }
 
@@ -44,3 +44,4 @@ So more connections make a big difference when the site limits each one, and non
 - Pause backups, cloud storage and videos for a while.
 - If the site offers several servers, choose one near you.
 - Try it without your VPN, if you're allowed to turn it off.
+- For AI models, [take only the files you need](download-hugging-face-models.md#which-files-you-need).

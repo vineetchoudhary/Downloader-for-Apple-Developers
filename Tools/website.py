@@ -30,9 +30,24 @@ PAGES = {
     "aria2-for-mac.md": (
         "aria2 for Mac, with Homebrew or as an app",
         "aria2 has no official Mac version any more. Install it with Homebrew, use 16 connections the right way, or get it as a free Mac app with a window."),
+    "idm-for-mac.md": (
+        "IDM for Mac: a free alternative",
+        "Internet Download Manager only runs on Windows. See what a free Mac app can do instead, what it can't, and when another app fits better."),
     "download-xcode.md": (
         "Download Xcode without the App Store",
         "Get any version of Xcode from Apple's download page with a free Apple Account, continue after an interruption, and open the .xip or .aea file."),
+    "download-macos-installer.md": (
+        "Download the full macOS installer",
+        "Get the full installer (.pkg) for any macOS from Big Sur to the newest beta, straight from Apple, and make a bootable USB stick with it."),
+    "restore-with-ipsw.md": (
+        "Restore an iPhone, iPad or Mac with IPSW",
+        "Download the IPSW file for your device from Apple, see which versions can still be installed, and restore it with the Finder, step by step."),
+    "download-hugging-face-models.md": (
+        "Download Hugging Face models on a Mac",
+        "Download only the files you need, with an app, the hf command or your browser, and get the model into Ollama, LM Studio, llama.cpp or MLX."),
+    "check-sha256-on-mac.md": (
+        "Check a SHA-256 or MD5 checksum on a Mac",
+        "Show the SHA-256 or MD5 checksum of a file in the Terminal, let your Mac compare SHA-256 with the site, and what to do if it differs."),
     "faster-downloads-on-mac.md": (
         "Faster downloads on a Mac",
         "Find out if your connection or the site is slow, and when 16 connections make a download faster. With measured times and free tools."),

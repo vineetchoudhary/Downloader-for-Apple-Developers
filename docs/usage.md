@@ -21,7 +21,7 @@ Paste the link of a model or data set on Hugging Face, or of a project or releas
 ![The files of a model, with three of them ticked](images/choose-light.webp#gh-light-mode-only)
 ![The files of a model, with three of them ticked](images/choose-dark.webp#gh-dark-mode-only)
 
-The files of a model go into a folder of their own, because they belong together. Those that are already there from an earlier download are marked, so you can add the rest later.
+The files of a [model](download-hugging-face-models.md) go into a folder of their own, because they belong together. Those that are already there from an earlier download are marked, so you can add the rest later.
 
 In the list, files that you chose together are one entry. Click the small arrow beside its name to see each file.
 
@@ -92,7 +92,7 @@ A checksum is a short code that changes if anything in a file changes. If there 
 
 If the two differ, the file is damaged. A list next to a file can also be out of date. In that case, you can try again or click **Keep Anyway**.
 
-Xcode has no checksum. Apple signs it instead, and the app [checks that](download-xcode.md#open-the-file).
+Xcode has no checksum. Apple signs it instead, and the app [checks that](download-xcode.md#open-the-file). For any other file, you can [check a checksum yourself](check-sha256-on-mac.md).
 
 ## Speed
 

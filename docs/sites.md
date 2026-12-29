@@ -26,7 +26,7 @@ The buttons at the top help you with the page. Point at one to see what it does:
 |---|---|
 | Apple Developer | A list of all Xcode versions. **Switch to Web Page** opens Apple's own page with everything else. It needs an Apple Account. More in [Download Xcode](download-xcode.md). |
 | GitHub | The files of any release, at the end of its page. Private repositories need a sign-in. |
-| Hugging Face | Models and data sets. Some of them need a sign-in, and that you accept their terms. |
+| Hugging Face | Models and data sets. Some of them need a sign-in, and that you accept their terms. More in [Download Hugging Face models](download-hugging-face-models.md). |
 | ipsw.me | System files (IPSW) for iPhone, iPad, Mac, Apple TV, HomePod and Vision Pro. No sign-in. More under [Restore a device](#restore-a-device). |
 | macOS Installers | All installers that Apple offers for macOS. No sign-in. More under [Install macOS](#install-macos). |
 
@@ -37,23 +37,17 @@ The files for Xcode and for all devices come straight from Apple. The lists them
 
 ## Restore a device
 
-To set up an iPhone, iPad or another device again, you need a file with its system. The app has a list of them:
-
-1. Choose **ipsw.me** in the sidebar, and pick the device. The search takes a name, such as *iPhone 15*, or a model, such as *iPhone15,4*.
-2. Click **Download** next to a version under **Can be installed**.
-
-![The versions for an iPhone: two can be installed, and four can't any more](images/ipsw-light.webp#gh-light-mode-only)
-![The versions for an iPhone: two can be installed, and four can't any more](images/ipsw-dark.webp#gh-dark-mode-only)
-
-Before a device installs a version, it asks Apple for a signature. For an iPhone or iPad, Apple usually gives it only to the newest one or two versions. Macs still get it for nearly all of them, but virtual machines don't.
-
-To restore an iPhone or iPad with the file, connect it to your Mac and select it in the Finder. Hold the **Option** key, click **Restore iPhone…** or **Restore iPad…**, and choose the file. This erases everything on the device, so make a backup first. For a Mac, you need a second Mac with Apple Configurator.
+To set up an iPhone, iPad or another device again, you need a file with its system. Choose **ipsw.me** in the sidebar, and pick the device. The list shows which versions Apple still lets you install.
 
 There are no files for Apple Watch, for the first HomePod, and for Apple TV 4K, because Apple updates those only over the air.
+
+[Restore an iPhone, iPad or Mac with an IPSW file](restore-with-ipsw.md) has all the steps.
 
 ## Install macOS
 
 To install macOS on several Macs, or from a USB stick, you need the full installer. Choose **macOS Installers** in the sidebar, and click **Download** next to a version.
+
+[Download a macOS installer](download-macos-installer.md) helps you to choose the right one, and shows what to do with it.
 
 ## Add a site
 

@@ -11,6 +11,7 @@ If macOS says that `Downloader.app` will damage your computer, that's version 2.
 - **The site refused access. The file may be gone, or the link may have expired.** Many download links only work for a short time. Get a new one from the site, or open the site from the sidebar and click the download there.
 - **The site doesn't have this file, or shows it only to people who are signed in.** Open the site from the sidebar, sign in, and click the download there.
 - **The site sent something else instead of this file.** That is usually a sign-in or error page. Open the site from the sidebar, and start the download there.
+- **Hugging Face gives out files over 50 GB only through its own command, hf.** The guide to Hugging Face models shows [how to use it](download-hugging-face-models.md#with-the-hf-command).
 - **The site has too much to do right now.** It turned the app away even with a single connection. The app [tries again](usage.md#when-a-site-has-a-problem) by itself for about four hours. If it still says this in red after that, try again later.
 
 ## Signing in doesn't work
@@ -27,7 +28,7 @@ Open **System Settings > Privacy & Security > Files & Folders**, and allow the f
 
 ## The file arrived damaged
 
-The file doesn't match the checksum that the site publishes. Try again. If it happens again, tell the people who published the file.
+The file doesn't match the checksum that the site publishes. Try again. If it happens again, tell the people who published the file. There is more to check under [If it doesn't match](check-sha256-on-mac.md#if-it-doesnt-match).
 
 If the app says that the file **doesn't match the checksum next to it on the site**, the list there may simply be out of date. Try again first. If you trust the site, you can click **Keep Anyway**.
 

@@ -28,7 +28,7 @@ A download that is already running keeps its connections until you pause and res
 ![The folders: one for each site, and one for each type of file](images/folders-light.webp#gh-light-mode-only)
 ![The folders: one for each site, and one for each type of file](images/folders-dark.webp#gh-dark-mode-only)
 
-- **Files from a site:** each site in the sidebar can have a folder of its own, for example on another disk for Xcode or AI models. You can also [right-click a site](sites.md#change-or-remove-a-site) in the sidebar.
+- **Files from a site:** each site in the sidebar can have a folder of its own, for example on another disk for Xcode or [AI models](download-hugging-face-models.md). You can also [right-click a site](sites.md#change-or-remove-a-site) in the sidebar.
 - **All other files:** with **Sort them by type**, archives go to a folder called *Archives*, videos to *Videos*, and so on. These folders are in your download folder, unless you choose others. Files of any other type stay where they were.
 
 Both apply to new downloads. If a site has a folder of its own, its files aren't sorted. [Files that you choose together](usage.md#several-files-at-once) stay together.
