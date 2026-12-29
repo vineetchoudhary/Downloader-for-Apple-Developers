@@ -194,6 +194,43 @@ import TestServer
     }
 }
 
+@MainActor @Suite struct DownloadAgainTests {
+    @Test func bringsBackAFileThatIsGone() async throws {
+        try await withSetup { it in
+            it.list.add(it.link("public"), to: it.folder)
+            try await it.expectFile()
+            try FileManager.default.removeItem(at: #require(it.download.file))
+            it.list.downloadAgain([try it.download.id])
+            #expect(try it.download.isActive)
+            try await it.expectFile()
+            #expect(it.list.downloads.count == 1)
+        }
+    }
+
+    /// Lists of files come with checksums, and those are for the version of that day.
+    @Test func takesTheNewVersionWithItsChecksum() async throws {
+        try await withSetup { it in
+            let file = FileList.File(path: "nightly.zip", link: it.link("public"), sha256: sha256Text(of: it.server.file))
+            it.list.add([file], from: FileList(title: "Nightly", files: [file]), to: it.folder)
+            try await it.expectFile(named: "nightly.zip", isVerified: true)
+            try FileManager.default.removeItem(at: #require(it.download.file))
+            it.server.replaceFile()
+            it.list.downloadAgain([try it.download.id])
+            try await it.expectFile(named: "nightly.zip")
+        }
+    }
+
+    @Test func keepsWhatIsStillThere() async throws {
+        try await withSetup { it in
+            it.list.add(it.link("public"), to: it.folder)
+            try await it.expectFile()
+            it.list.downloadAgain([try it.download.id])
+            _ = try await it.waitForEnd()
+            #expect(it.files.count == 2)
+        }
+    }
+}
+
 @MainActor @Suite struct OrderTests {
     @Test func theChosenOnesGoFirst() async throws {
         try await withSetup { it in

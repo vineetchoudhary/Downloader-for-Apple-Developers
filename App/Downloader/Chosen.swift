@@ -45,7 +45,7 @@ struct Chosen {
 
     // MARK: Files
 
-    private var finished: [Download] { downloads.filter(\.isFinished) }
+    fileprivate var finished: [Download] { downloads.filter(\.isFinished) }
     var hasFiles: Bool { downloads.contains(where: \.isFinished) }
     /// Opening a hundred files by accident would be no fun. A group opens as one folder.
     var canOpen: Bool {
@@ -62,7 +62,7 @@ struct Chosen {
 
     func preview() {
         let files = finished.compactMap(\.item).filter(\.exists)
-        if files.isEmpty { return app.missing = missingName }
+        if files.isEmpty { return sayThatTheyAreGone() }
         app.previews = files
         app.preview = files.first
     }
@@ -74,7 +74,7 @@ struct Chosen {
     func moveToTrash() {
         let finished = finished
         let files = items(from: finished, as: \.file, sparesOthers: true).filter(\.exists)
-        if files.isEmpty { return app.missing = missingName }
+        if files.isEmpty { return sayThatTheyAreGone() }
         NSWorkspace.shared.recycle(files) { [app] _, problem in
             Task { @MainActor in
                 // Some disks have no Trash, and others need a password.
@@ -86,10 +86,20 @@ struct Chosen {
 
     private func withFiles(_ action: ([URL]) -> Void) {
         let files = items(from: finished).filter(\.exists)
-        if files.isEmpty { app.missing = missingName } else { action(files) }
+        if files.isEmpty { sayThatTheyAreGone() } else { action(files) }
     }
 
-    private var missingName: String { finished.count == 1 ? finished[0].name : name ?? "\(finished.count) files" }
+    private func sayThatTheyAreGone() {
+        app.missing = .init(
+            name: finished.count == 1 ? finished[0].name : name ?? "\(finished.count) files", downloads: finished.map(\.id),
+            disk: finished.lazy.compactMap(\.missingDisk).first
+        )
+    }
+
+    /// Finished files that aren't there any more.
+    var gone: [Download] { finished.filter { app.gone.contains($0.id) } }
+
+    func downloadAgain(_ gone: [Download]) { app.downloads.downloadAgain(gone.map(\.id)) }
 
     /// The files themselves, or the folder of their own that a whole batch has.
     ///
@@ -169,12 +179,14 @@ struct ChosenMenu: View {
     let chosen: Chosen
 
     var body: some View {
-        if chosen.hasFiles {
+        let gone = chosen.gone, hasFiles = chosen.finished.count > gone.count
+        if hasFiles {
             Button("Open", action: chosen.open).disabled(!chosen.canOpen)
             Button("Quick Look", action: chosen.preview)
             Button("Show in Finder", action: chosen.showInFinder)
-            Divider()
         }
+        if !gone.isEmpty { Button(hasFiles ? "Download Missing Files" : "Download Again") { chosen.downloadAgain(gone) } }
+        if chosen.hasFiles { Divider() }
         if chosen.canStartNow { Button("Start Now", action: chosen.startNow) }
         if chosen.canPause { Button("Pause", action: chosen.pause) }
         if chosen.canResume { Button("Resume", action: chosen.resume) }
@@ -187,15 +199,30 @@ struct ChosenMenu: View {
         }
         Button(chosen.downloads.count == 1 ? "Copy Link" : "Copy Links", action: chosen.copyLinks)
         Divider()
-        if chosen.hasFiles { Button("Move to Trash", action: chosen.moveToTrash) }
+        if hasFiles { Button("Move to Trash", action: chosen.moveToTrash) }
         Button(chosen.removeTitle, action: chosen.remove)
     }
 }
 
 extension Download {
     /// The file, or what was in it.
-    var item: URL? {
+    nonisolated var item: URL? {
         if let unpackedItem, unpackedItem.exists { unpackedItem } else { file }
+    }
+
+    /// The disk that the file was saved on, if it isn't connected. Nobody knows then whether the file is still there.
+    nonisolated var missingDisk: String? {
+        var place = folder.standardizedFileURL
+        // Links can lead around in circles.
+        for _ in 0..<40 {
+            if place.exists { return nil }
+            let parent = place.deletingLastPathComponent()
+            if parent.path(percentEncoded: false) == "/Volumes/" { return place.lastPathComponent }
+            // The folder for downloads can be a link to another disk.
+            let target = try? FileManager.default.destinationOfSymbolicLink(atPath: place.path)
+            place = target.map { URL(filePath: $0, relativeTo: parent).standardizedFileURL } ?? parent
+        }
+        return nil
     }
 
     /// A browser can't continue a file later, and in the end there is nothing left to pause.
@@ -206,13 +233,21 @@ extension Download {
     }
 }
 
+extension [Download] {
+    /// Those that are finished, but not where they were saved. A disk on the network can take its time, so this must not
+    /// hold up the window.
+    @concurrent nonisolated func gone() async -> [Download.ID] {
+        filter { !Task.isCancelled && $0.isFinished && $0.item?.exists != true && $0.missingDisk == nil }.map(\.id)
+    }
+}
+
 extension Download.Batch {
     /// Whether the files got a folder with the name of what they are, such as "whisper-large-v3".
     fileprivate var hasOwnFolder: Bool { folder.lastPathComponent == name.split(separator: "/").last.map(String.init) }
 }
 
 extension URL {
-    var exists: Bool { FileManager.default.fileExists(atPath: path(percentEncoded: false)) }
+    nonisolated var exists: Bool { FileManager.default.fileExists(atPath: path(percentEncoded: false)) }
 
     /// Whether a folder has no other files than these.
     fileprivate func contains(only files: [URL]) -> Bool {

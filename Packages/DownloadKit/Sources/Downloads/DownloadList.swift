@@ -308,6 +308,24 @@ public final class DownloadList {
         for download in inLine where ids.contains(download.id) { resume(download.id) }
     }
 
+    /// Gets finished files once more, for example because someone has deleted them.
+    public func downloadAgain(_ ids: some Sequence<Download.ID>) {
+        let ids = Set(ids)
+        for download in inLine where ids.contains(download.id) && download.isFinished {
+            update(download.id) {
+                $0.state = .queued
+                $0.bytesDone = 0
+                // It may have become another file since, with another checksum.
+                $0.bytesTotal = nil
+                $0.sha256 = nil
+                $0.fileName = nil
+                $0.unpackedName = nil
+                $0.isSignedByApple = nil
+            }
+            run(download.id)
+        }
+    }
+
     /// Lets downloads start before all others that wait.
     public func startNext(_ ids: some Sequence<Download.ID>) {
         let ids = Set(ids).filter { self[$0]?.state == .queued }

@@ -32,6 +32,14 @@ final class AppModel {
         let title, explanation, action: String
     }
 
+    /// Files that aren't where they were saved.
+    struct Missing {
+        let name: String
+        let downloads: [Download.ID]
+        /// The disk they were saved on, if only that isn't connected.
+        let disk: String?
+    }
+
     var selection: Selection? = .all {
         didSet {
             if selection != waiting.map({ .site($0.site) }) { waiting = nil }
@@ -58,8 +66,9 @@ final class AppModel {
     var choice: Choice?
     /// What the app wants to know before it removes downloads.
     var question: Question?
-    /// The name of a file that isn't where it was saved.
-    var missing: String?
+    var missing: Missing?
+    /// Finished files that someone has moved or deleted. The rows look for them, in the background.
+    private(set) var gone: Set<Download.ID> = []
     /// What macOS says about a file that it can't put in the Trash.
     var problem: String?
     /// The stopped download that is about to get another link.
@@ -153,6 +162,14 @@ final class AppModel {
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled { self.hint = nil }
         }
+    }
+
+    /// Looks which of these files are still there.
+    func lookFor(_ downloads: [Download]) async {
+        let missing = await downloads.gone()
+        guard !Task.isCancelled else { return }
+        let gone = gone.subtracting(downloads.map(\.id)).union(missing)
+        if gone != self.gone { self.gone = gone }
     }
 
     /// Where files from a site go.

@@ -10,6 +10,7 @@ struct DownloadRow: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openWindow) private var openWindow
     @Environment(\.controlSize) private var size
+    @Environment(\.appearsActive) private var isWindowActive
 
     var body: some View {
         RowLayout(icon: NSWorkspace.shared.icon(for: fileType), name: download.name, source: isPartOfBatch ? nil : app.source(of: download)) {
@@ -19,7 +20,12 @@ struct DownloadRow: View {
         } button: {
             button
         }
+        // Someone may have been in the Finder since the window was last in front.
+        .task(id: [download.isFinished, isWindowActive]) { await app.lookFor([download]) }
     }
+
+    /// Whether someone has moved or deleted the file since.
+    private var isGone: Bool { app.gone.contains(download.id) }
 
     // MARK: Progress
 
@@ -76,12 +82,15 @@ struct DownloadRow: View {
         case .finished(let isVerified):
             HStack(spacing: 6) {
                 Text(sizeText(download.bytesDone))
-                if isVerified || download.isSignedByApple == true {
+                if isVerified || download.isSignedByApple == true, !isGone {
                     Text("·")
                     Label(isVerified ? "Checksum verified" : "Signed by Apple, unpacked", systemImage: "checkmark.seal.fill")
                         .colored(.green)
                 }
-                if let remark = download.remark {
+                if isGone {
+                    Text("·")
+                    Text("Moved or deleted")
+                } else if let remark = download.remark {
                     Text("·")
                     Label(remark, systemImage: "exclamationmark.triangle.fill")
                         .colored(.orange)
@@ -145,6 +154,8 @@ struct DownloadRow: View {
                 }
                 RoundButton(title: "Try Again", symbol: "arrow.clockwise", subject: download.name, action: only.tryAgain)
             }
+        case .finished where isGone:
+            RoundButton(title: "Download Again", symbol: "arrow.down", subject: download.name) { only.downloadAgain([download]) }
         case .finished:
             RoundButton(title: "Show in Finder", symbol: "magnifyingglass", subject: download.name) {
                 // Without the file, there is something to say.
@@ -230,6 +241,8 @@ struct RowLayout<Bar: View, Detail: View, Action: View>: View {
             .padding(.trailing, isSmall ? 4 : 22)
             button
         }
+        // As high as with a bar. A table doesn't notice when a row needs less room than before.
+        .frame(minHeight: isSmall ? nil : 51)
         .padding(.vertical, isSmall ? 7 : 10)
         .contentShape(.rect)
     }

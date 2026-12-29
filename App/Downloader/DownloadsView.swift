@@ -209,9 +209,13 @@ private struct Questions: ViewModifier {
             } message: { question in
                 Text(question.explanation)
             }
-            .alert("“\(app.missing ?? "")” isn't where it was saved.", isPresented: isSet(\.missing)) {
-            } message: {
-                Text("It was moved, renamed or deleted.")
+            .alert("“\(app.missing?.name ?? "")” isn't where it was saved.", isPresented: isSet(\.missing), presenting: app.missing) { missing in
+                Button("OK") {}
+                if missing.disk == nil {
+                    Button("Download Again") { app.downloads.downloadAgain(missing.downloads) }
+                }
+            } message: { missing in
+                Text(missing.disk.map { "The disk “\($0)” isn't connected." } ?? "It was moved, renamed or deleted.")
             }
             .alert("This can't be moved to the Trash.", isPresented: isSet(\.problem)) {
             } message: {

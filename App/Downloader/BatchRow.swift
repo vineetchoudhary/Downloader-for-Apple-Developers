@@ -11,6 +11,7 @@ struct BatchRow: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openWindow) private var openWindow
     @Environment(\.controlSize) private var size
+    @Environment(\.appearsActive) private var isWindowActive
 
     var body: some View {
         RowLayout(
@@ -24,6 +25,8 @@ struct BatchRow: View {
         } button: {
             button
         }
+        // Its files may not have rows of their own right now.
+        .task(id: [String(finished), String(isWindowActive)]) { await app.lookFor(downloads) }
     }
 
     // MARK: Progress
