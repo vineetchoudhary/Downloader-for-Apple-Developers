@@ -56,8 +56,9 @@ extension SiteList {
         return await withTaskGroup { group in
             for place in checksumPlaces(for: [file.source, file.link]) {
                 group.addTask { () -> String? in
+                    // Some servers have an answer to everything, such as the big file itself.
                     guard let (bytes, response) = try? await session.bytes(from: place.address), response.isGood,
-                          response.mimeType != "text/html"
+                          response.mimeType != "text/html", response.expectedContentLength <= 1 << 20
                     else { return nil }
                     var data = Data()
                     do {

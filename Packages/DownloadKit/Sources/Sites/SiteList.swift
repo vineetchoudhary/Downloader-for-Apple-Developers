@@ -12,6 +12,8 @@ public final class SiteList {
 
     @ObservationIgnored private let file: URL?
     @ObservationIgnored private var stores: [Site.ID: WKWebsiteDataStore] = [:]
+    /// Where the file behind a shared link is. Tests have a server of their own.
+    @ObservationIgnored var sharedFile: (URL) -> URL? = \.sharedFile
 
     /// - Parameter file: Where to save the sites that were added. Without it, nothing is kept, not even cookies.
     public init(builtIn: [Site] = Site.builtIn, savedAt file: URL?) {

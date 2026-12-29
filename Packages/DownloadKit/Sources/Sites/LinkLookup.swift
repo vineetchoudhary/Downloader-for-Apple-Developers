@@ -15,6 +15,10 @@ public enum LinkProblem: LocalizedError, Equatable {
     case notFound
     /// Hugging Face has files that it doesn't send to anyone else's programs.
     case tooBig
+    /// Google's sign-in refuses to work inside other apps.
+    case onlyInBrowser
+    /// Google Drive says no to everyone, and gives the reason only in someone's own language.
+    case heldBackByDrive
     case siteError(Int)
 
     public var errorDescription: String? {
@@ -22,6 +26,9 @@ public enum LinkProblem: LocalizedError, Equatable {
         case .refused: "The site refused access. The file may be gone, or the link may have expired."
         case .notFound: "The site doesn't have this file, or shows it only to people who are signed in."
         case .tooBig: "Hugging Face gives out files over 50 GB only through its own command, hf."
+        case .onlyInBrowser: "Only some people can get this file, and Google doesn't let them sign in here. Use your browser for it."
+        case .heldBackByDrive:
+            "Google Drive doesn't give out this file right now. Too many people may have downloaded it, or its owner doesn't allow it."
         case .siteError(let status): "The site isn't working right now (error \(status)). Try again later."
         }
     }
@@ -36,11 +43,24 @@ extension SiteList {
     /// - Parameter size: How big the file should be, if that is known from a list.
     public func lookUp(_ link: URL, referer: String? = nil, as site: Site? = nil, size: Int64? = nil) async throws -> LinkTarget {
         if let site, let list = await fileList(behind: link, on: site) { return .files(list) }
+        // Google Drive and Dropbox put a page around each file. If the file isn't there, it may be locked or gone, or
+        // the link is for a folder. That page says more about it.
+        if let file = sharedFile(link), file != link {
+            do {
+                let target = try await follow(file, from: link, referer: referer, as: site, size: size)
+                if case .file = target { return target }
+            } catch LinkProblem.refused, LinkProblem.notFound {}
+        }
+        return try await follow(site.map { fileLink(for: link, on: $0) } ?? link, from: link, referer: referer, as: site, size: size)
+    }
+
+    /// - Parameter link: What was pasted or clicked. The address can be another one that leads to the same file.
+    private func follow(_ address: URL, from link: URL, referer: String?, as site: Site?, size: Int64?) async throws -> LinkTarget {
         let jar = await CookieJar(site: site, store: site.map(store(for:)))
         let session = URLSession(cookies: jar.storage, timeout: 20)
         defer { session.invalidateAndCancel() }
 
-        var request = URLRequest(url: site.map { fileLink(for: link, on: $0) } ?? link)
+        var request = URLRequest(url: address)
         request.setValue(SiteBrowser.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue(referer, forHTTPHeaderField: "Referer")
         // Otherwise the size could be that of a compressed copy.
@@ -48,11 +68,12 @@ extension SiteList {
         // Signed links often refuse HEAD, so this asks for the file and hangs up after the headers.
         let (_, response) = try await session.bytes(for: request)
 
-        let page = response.url ?? link
-        let isWebPage = ["text/html", "application/xhtml+xml"].contains(response.mimeType) && !response.isAttachment
+        let page = response.url ?? address
+        if page.isGoogleSignIn { throw LinkProblem.onlyInBrowser }
+        let isWebPage = response.isWebPage
         switch (response as? HTTPURLResponse)?.statusCode ?? 200 {
         case 200..<300: break
-        case 401: return .signIn
+        case 401: if page.isOnGoogleDrive { throw LinkProblem.onlyInBrowser } else { return .signIn }
         // File servers answer in XML or nothing at all, and there is no signing in to those.
         case 403: if site?.hasAccounts ?? isWebPage { return .signIn } else { throw LinkProblem.refused }
         case 404, 410: throw LinkProblem.notFound
@@ -60,7 +81,8 @@ extension SiteList {
         case 400 where site?.collections == .models && (size ?? .max) > 50_000_000_000: throw LinkProblem.tooBig
         case let status: throw LinkProblem.siteError(status)
         }
-        if isWebPage { return page != link && page.looksLikeSignIn ? .signIn : .webPage }
+        if isWebPage, page.isDriveFile { throw LinkProblem.heldBackByDrive }
+        if isWebPage { return page != address && page.looksLikeSignIn ? .signIn : .webPage }
         return .file(RemoteFile(response, at: page, from: link, headers: jar.headers(for: page, referer: referer)))
     }
 

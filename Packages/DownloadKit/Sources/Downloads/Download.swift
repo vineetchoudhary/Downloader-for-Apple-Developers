@@ -89,7 +89,7 @@ public struct Download: Identifiable, Sendable, Codable {
 
     /// The file's name, or a guess for as long as only the link is known.
     public var name: String {
-        fileName ?? originalName ?? (link.pathComponents.last { $0 != "/" } ?? link.shortHost)
+        fileName ?? originalName ?? link.likelyName
     }
 
     /// Whether it is under way, without needing anyone.
@@ -110,6 +110,14 @@ public struct Download: Identifiable, Sendable, Codable {
     /// Whether it waits before it tries again.
     public var isRetrying: Bool {
         if case .retrying = state { true } else { false }
+    }
+
+    /// Whether only the browser that someone usually uses can get it.
+    public var needsOwnBrowser: Bool { hasFailed(for: [.onlyInBrowser]) }
+
+    private func hasFailed(for problems: [LinkProblem]) -> Bool {
+        guard case .failed(let reason) = state else { return false }
+        return problems.contains { $0.localizedDescription == reason }
     }
 
     /// Whether someone can decide that the file is good in spite of its checksum.

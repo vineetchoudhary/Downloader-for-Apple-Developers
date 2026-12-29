@@ -137,8 +137,9 @@ struct DownloadRow: View {
         case .failed:
             HStack {
                 if download.canKeepAnyway {
-                    Button("Keep Anyway") { app.downloads.keepAnyway(download.id) }
-                        .controlSize(.large)
+                    OtherButton(title: "Keep Anyway") { app.downloads.keepAnyway(download.id) }
+                } else if download.needsOwnBrowser {
+                    OtherButton(title: "Open in Browser") { NSWorkspace.shared.open(download.link) }
                 }
                 RoundButton(title: "Try Again", symbol: "arrow.clockwise", subject: download.name, action: only.tryAgain)
             }
@@ -285,6 +286,23 @@ struct TextButton: View {
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.capsule)
         .tint(prominence == .increased ? .white : nil)
+        .controlSize(size == .small ? .regular : .large)
+    }
+}
+
+/// Another way out, next to the round button.
+struct OtherButton: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+    @Environment(\.controlSize) private var size
+    @Environment(\.backgroundProminence) private var prominence
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).foregroundStyle(prominence == .increased ? .white : .primary)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
         .controlSize(size == .small ? .regular : .large)
     }
 }

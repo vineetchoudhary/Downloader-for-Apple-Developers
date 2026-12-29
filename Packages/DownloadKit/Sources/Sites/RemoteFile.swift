@@ -39,7 +39,7 @@ public struct RemoteFile: Sendable, Equatable {
         self.init(
             source: source,
             link: link,
-            name: name ?? response.suggestedFilename ?? link.lastPathComponent,
+            name: name ?? response.suggestedFilename.map(repaired) ?? link.lastPathComponent,
             size: size > 0 && !isCompressed ? size : nil,
             isResumable: http?.value(forHTTPHeaderField: "Accept-Ranges")?.lowercased() == "bytes",
             marks: Set(["ETag", "Last-Modified"].compactMap { http?.value(forHTTPHeaderField: $0) }),
@@ -54,7 +54,14 @@ public struct RemoteFile: Sendable, Equatable {
     }
 }
 
+/// Some servers, such as Google Drive, send names in UTF-8 without saying so. The system then reads each byte as a letter.
+private func repaired(_ name: String) -> String {
+    name.data(using: .isoLatin1).flatMap { String(data: $0, encoding: .utf8) } ?? name
+}
+
 extension URLResponse {
+    var isWebPage: Bool { ["text/html", "application/xhtml+xml"].contains(mimeType) && !isAttachment }
+
     /// Whether the server asks for this to be saved, whatever it is.
     var isAttachment: Bool {
         let disposition = (self as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
