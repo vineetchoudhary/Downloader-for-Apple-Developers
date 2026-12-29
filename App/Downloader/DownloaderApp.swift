@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         dockProgress = DockProgress(model.progress)
         if LoginItem.hasOpenedApp { NSApp.hide(nil) }
+        NSApp.servicesProvider = self
         Task {
             await model.downloads.startEngine()
             #if DEBUG
@@ -62,6 +63,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 _ = try? await action.perform()
             }
             #endif
+        }
+    }
+
+    /// For files with a link in them, from the Finder or dropped on the icon in the Dock.
+    func application(_ app: NSApplication, open files: [URL]) { model.download(files) }
+
+    /// The service for links in other apps. The Dock uses it, too, when someone drops one on the icon.
+    @objc func downloadLinks(
+        _ pasteboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>
+    ) {
+        let links = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL] ?? []
+        if !model.download(links), !model.download(pasteboard.string(forType: .string) ?? "") {
+            error.pointee = "There is no web link in this."
         }
     }
 

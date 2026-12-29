@@ -159,6 +159,12 @@ final class AppModel {
         return true
     }
 
+    /// Downloads links, and what files with a link in them lead to. Returns false if there are none.
+    @discardableResult
+    func download(_ things: [URL]) -> Bool {
+        download(things.compactMap { $0.isFileURL ? $0.linkInside : $0 }.map(\.absoluteString).joined(separator: "\n"))
+    }
+
     /// Copies a command that gets a file in the Terminal, or on another computer.
     func copyCommand(for download: Download) {
         Task {
@@ -436,5 +442,19 @@ extension Site {
         case Site.macOS.id: "desktopcomputer.and.arrow.down"
         default: "globe"
         }
+    }
+}
+
+extension URL {
+    /// The web link in a file that macOS or Windows makes when someone drags one into a folder.
+    fileprivate var linkInside: URL? {
+        let isMacs = pathExtension.lowercased() == "webloc"
+        guard isMacs || pathExtension.lowercased() == "url", let data = try? Data(contentsOf: self) else { return nil }
+        if isMacs {
+            let list = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+            return (list?["URL"] as? String).flatMap { URL(string: $0) }
+        }
+        let line = String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline).first { $0.hasPrefix("URL=") }
+        return line.flatMap { URL(string: String($0.dropFirst(4)).trimmingCharacters(in: .whitespaces)) }
     }
 }
