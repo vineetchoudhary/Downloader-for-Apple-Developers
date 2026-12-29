@@ -23,7 +23,12 @@ private struct Forge {
             """.utf8).write(to: folder.appending(path: "ca.cnf"))
         try shell("""
             O=/usr/bin/openssl
-            for name in root middle signer stranger; do $O ecparam -name prime256v1 -genkey -noout -out $name.key; done
+            for name in root middle signer stranger; do
+              # openssl leaves out a zero at the start of a key. That is 1 in 256, and Apple's tool can't read those.
+              until [ "$($O ec -in $name.key -outform der | wc -c)" -eq 121 ]; do
+                $O ecparam -name prime256v1 -genkey -noout -out $name.key
+              done
+            done
             $O req -x509 -new -key root.key -sha256 -days 30 -subj "/O=Test/CN=Root" -config ca.cnf -extensions ca -out root.pem
             $O req -new -key middle.key -subj "/O=Test/CN=Signing CA" -config ca.cnf |
               $O x509 -req -CA root.pem -CAkey root.key -CAcreateserial -sha256 -days 30 -extfile ca.cnf -extensions ca -out middle.pem
