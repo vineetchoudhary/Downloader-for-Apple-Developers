@@ -112,6 +112,14 @@ public struct Download: Identifiable, Sendable, Codable {
         if case .retrying = state { true } else { false }
     }
 
+    /// Whether it has stopped, and could go on with another link to the same file.
+    public var canRenew: Bool {
+        // A browser can't continue a file. And one that only has the wrong checksum is complete.
+        (!isActive || isRetrying) && !isFinished && bytesDone > 0 && fileName != nil && needsPage != true && differsFromList != true
+    }
+
+    /// Whether it has failed because of its link, for example because that has expired.
+    public var hasBadLink: Bool { canRenew && hasFailed(for: [.refused, .notFound]) }
     /// Whether only the browser that someone usually uses can get it.
     public var needsOwnBrowser: Bool { hasFailed(for: [.onlyInBrowser]) }
 

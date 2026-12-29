@@ -152,6 +152,8 @@ private struct SelectionCommands: View {
             .disabled(!chosen.canTryAgain)
         Button("Download Next", action: chosen.startNext)
             .disabled(!chosen.canStartNext)
+        Button("Use New Link…", action: chosen.renew)
+            .disabled(!chosen.canRenew)
         Divider()
         Button("Move to Trash", action: chosen.moveToTrash)
             .keyboardShortcut(.delete)

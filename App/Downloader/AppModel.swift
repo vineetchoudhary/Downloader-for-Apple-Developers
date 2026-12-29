@@ -62,6 +62,10 @@ final class AppModel {
     var missing: String?
     /// What macOS says about a file that it can't put in the Trash.
     var problem: String?
+    /// The stopped download that is about to get another link.
+    var renewing: Download?
+    /// Something that has just been done and can't be seen anywhere else. It goes away by itself.
+    private(set) var hint: String?
     /// The file that Quick Look shows, and those that someone can go on to.
     var preview: URL?
     var previews: [URL] = []
@@ -74,6 +78,7 @@ final class AppModel {
     @ObservationIgnored private var browsers: [Site.ID: SiteBrowser] = [:]
     /// The download that a site's page was opened for. What is chosen there takes its place.
     @ObservationIgnored private var waiting: (download: Download.ID, site: Site.ID)?
+    @ObservationIgnored private var hiding: Task<Void, Never>?
 
     init() {
         let folder = UserDefaults.standard.dataFolder
@@ -89,6 +94,7 @@ final class AppModel {
         progress = OverallProgress(of: downloads)
         if let site = Site.forTesting.first { selection = .site(site.id) }
         downloads.didStop = { [weak self] in self?.didStop($0) }
+        downloads.didContinue = { [weak self] in self?.say("“\($0.name)” continues with this link.") }
         downloads.didFinishAll = { [weak self] in self?.didFinishAll() }
         notifier.didClick = { [weak self] in self?.open(fromNotification: $0) }
     }
@@ -136,6 +142,17 @@ final class AppModel {
         if selection != .active { selection = .all }
         if preferences.notifies { notifier.askForPermission() }
         return true
+    }
+
+    /// Shows something for a moment.
+    func say(_ hint: String) {
+        self.hint = hint
+        AccessibilityNotification.Announcement(hint).post()
+        hiding?.cancel()
+        hiding = Task {
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { self.hint = nil }
+        }
     }
 
     /// Where files from a site go.

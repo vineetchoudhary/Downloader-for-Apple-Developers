@@ -32,11 +32,15 @@ public final class TestServer: Sendable {
         public var supportsRanges = true
         /// Offers to send a part of the file, but then sends all of it.
         public var forgetsRanges = false
+        /// How long it thinks about every request.
+        public var delay: Duration?
         public var sendsLength = true
         /// Hangs up on everyone.
         public var isDown = false
         /// Answers every request with this, such as "503 Service Unavailable".
         public var outage: String?
+        /// Marks the file with this instead of the number of its version.
+        public var mark: String?
         /// What the site says about the file, whether it is true or not.
         public var checksum = ""
         /// How many connections of aria2 it puts up with at the same time.
@@ -229,7 +233,7 @@ public final class TestServer: Sendable {
     private func fileResponse(to request: Request, pass: String? = nil) -> Response {
         let (file, version, behavior) = state.withLock { ($0.file, $0.version, $0.behavior) }
         var response = Response(headers: [
-            ("Content-Type", "application/octet-stream"), ("ETag", "\"\(version)\""),
+            ("Content-Type", "application/octet-stream"), ("ETag", "\"\(behavior.mark ?? String(version))\""),
             ("Content-Disposition", "attachment; filename=\"\(Self.fileName)\""),
         ], pass: pass, isFile: true)
         var range = 0..<file.count
@@ -286,6 +290,7 @@ public final class TestServer: Sendable {
                 if isAtEnd || error != nil { leave() }
             }
         }
+        if let delay = state.withLock({ $0.behavior.delay }) { try? await Task.sleep(for: delay) }
         var head = "HTTP/1.1 \(response.status)\r\nConnection: close\r\n"
         if !response.isFile { head += "Content-Length: \(response.body.count)\r\n" }
         for (name, value) in response.headers { head += "\(name): \(value)\r\n" }

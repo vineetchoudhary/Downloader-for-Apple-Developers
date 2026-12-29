@@ -36,6 +36,8 @@ public final class DownloadList {
 
     /// Called when a download comes to an end, or needs someone. Not after a pause.
     @ObservationIgnored public var didStop: ((Download) -> Void)?
+    /// Called when a new link has turned out to be for a download that had stopped, and that one goes on with it.
+    @ObservationIgnored public var didContinue: ((Download) -> Void)?
     /// Called when nothing goes on by itself any more, and there are new files. Not if someone has just paused or
     /// cancelled the last download, because then someone is there.
     @ObservationIgnored public var didFinishAll: (() -> Void)?
@@ -314,6 +316,71 @@ public final class DownloadList {
         save()
     }
 
+    /// Goes on with another link to the same file, for example because the old one has expired.
+    ///
+    /// Throws if the link leads to something else. Then everything stays as it is.
+    public func renew(_ id: Download.ID, with link: URL) async throws {
+        guard let download = self[id] else { return }
+        guard download.canRenew else { throw NewLinkProblem.isUnderWay }
+        // Without its disk, there is nothing to compare. That must not look as if nothing had arrived.
+        guard download.folder.exists else { throw DownloadProblem.noFolder(download.folder) }
+        let file: RemoteFile
+        do {
+            file = try await lookUp(link, on: sites.site(for: link))
+        } catch DownloadProblem.needsSignIn {
+            throw NewLinkProblem.needsSignIn
+        } catch DownloadProblem.webPage, DownloadProblem.severalFiles {
+            throw NewLinkProblem.notAFile
+        }
+        let result = await look(at: download, comparedWith: file)
+        // Someone may have removed or resumed it in the meantime.
+        guard !Task.isCancelled, let now = self[id] else { return }
+        guard now.canRenew else { throw NewLinkProblem.isUnderWay }
+        switch result {
+        case .same: break
+        // Next to nothing is here yet, so starting over costs nothing.
+        case .nothingToCompare: startOver(id)
+        case .different: throw NewLinkProblem.anotherFile(size: file.size == download.bytesTotal ? nil : file.size)
+        case .cannotContinue: throw NewLinkProblem.cannotContinue
+        }
+        goOn(id, with: link, to: file)
+    }
+
+    private func goOn(_ id: Download.ID, with link: URL, to file: RemoteFile) {
+        update(id) {
+            $0.link = link
+            $0.siteID = sites.site(for: link)?.id
+            // It has been compared, so it doesn't matter if the new place marks its files in another way.
+            $0.marks = file.marks
+        }
+        run(id, with: file)
+    }
+
+    /// If a new link leads to a file that is already partly here, the old download goes on with it.
+    private func handOver(_ id: Download.ID, to file: RemoteFile) async -> Bool {
+        let stopped = downloads.filter { $0.id != id && $0.canRenew && $0.originalName == safeFileName(file.name) }
+        for old in stopped {
+            // Nobody has said that it is the same file. If its own site marks it in another way now, it is a new version.
+            guard old.link.shortHost != self[id]?.link.shortHost || old.isSame(as: file),
+                  await look(at: old, comparedWith: file) == .same, !Task.isCancelled,
+                  let new = self[id], self[old.id]?.canRenew == true
+            else { continue }
+            remove(id)
+            goOn(old.id, with: new.link, to: file)
+            didContinue?(old)
+            return true
+        }
+        return false
+    }
+
+    /// Finds out whether a stopped download can go on with a file from somewhere else. The marks don't say enough: parts
+    /// of a big archive can all have the same size and date, and every server marks the same file in its own way.
+    private func look(at download: Download, comparedWith file: RemoteFile) async -> SameFile.Result {
+        guard let size = file.size else { return .cannotContinue }
+        guard size == download.bytesTotal else { return .different }
+        return await SameFile(unfinished: download.unfinishedFile, progress: download.progressFile).compare(with: file)
+    }
+
     /// Doesn't wait for the end of the quiet hours.
     public func startNow(_ id: Download.ID) {
         update(id) { $0.ignoresQuietHours = true }
@@ -387,6 +454,7 @@ public final class DownloadList {
                 // the file itself waits for its turn.
                 if file == nil, download.fileName == nil, download.originalName == nil {
                     let found = try await lookUp(download, on: sites.site(withID: download.siteID))
+                    if await handOver(id, to: found) || Task.isCancelled { return }
                     update(id) {
                         $0.originalName = safeFileName(found.name)
                         $0.bytesTotal = found.size
@@ -528,7 +596,11 @@ public final class DownloadList {
     }
 
     private func lookUp(_ download: Download, on site: Site?) async throws -> RemoteFile {
-        switch try await sites.lookUp(download.link, referer: download.referer, as: site, size: download.bytesTotal) {
+        try await lookUp(download.link, referer: download.referer, size: download.bytesTotal, on: site)
+    }
+
+    private func lookUp(_ link: URL, referer: String? = nil, size: Int64? = nil, on site: Site?) async throws -> RemoteFile {
+        switch try await sites.lookUp(link, referer: referer, as: site, size: size) {
         case .file(let file): return file
         case .files(let list): throw DownloadProblem.severalFiles(list)
         case .signIn: throw DownloadProblem.needsSignIn
@@ -929,6 +1001,24 @@ extension URLError {
     fileprivate var isAboutConnection: Bool {
         [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost, .dnsLookupFailed,
          .cannotConnectToHost, .dataNotAllowed, .internationalRoamingOff].contains(code)
+    }
+}
+
+/// Why a download can't go on with a new link.
+private enum NewLinkProblem: LocalizedError {
+    case needsSignIn, notAFile, cannotContinue, isUnderWay
+    /// - Parameter size: Nil if only what is in it differs.
+    case anotherFile(size: Int64?)
+
+    var errorDescription: String? {
+        switch self {
+        case .needsSignIn: "This link needs a sign-in. Open the site from the sidebar, sign in, and click the download there."
+        case .notAFile: "This link doesn't lead straight to a file."
+        case .isUnderWay: "This download has gone on in the meantime. Pause it first if you want to use another link."
+        case .cannotContinue: "The site behind this link can't continue a file. Paste it as a new download, which starts over."
+        case .anotherFile(let size?): "This link leads to another file, with \(size.formatted(.byteCount(style: .file)))."
+        case .anotherFile(nil): "This link leads to another version of the file."
+        }
     }
 }
 

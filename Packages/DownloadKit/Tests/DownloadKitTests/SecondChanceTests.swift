@@ -6,6 +6,194 @@ import TestServer
 @testable import Engine
 @testable import Sites
 
+@MainActor @Suite struct NewLinkTests {
+    /// Downloads half of a file, and stops.
+    private func stopHalfway(_ it: Setup) async throws -> (id: Download.ID, kept: Int64) {
+        it.server.change { $0.bytesPerSecond = 256 << 10 }
+        it.list.add(it.link("public"), to: it.folder)
+        try await it.waitForProgress(4 << 20)
+        let id = try it.download.id
+        it.list.pause(id)
+        try await Task.sleep(for: .milliseconds(600))
+        it.server.change { $0.bytesPerSecond = nil }
+        return (id, try it.download.bytesDone)
+    }
+
+    /// Waits for the end, and says how much was here at the worst moment.
+    private func finish(_ it: Setup) async throws -> Int64 {
+        var least = Int64.max
+        try await wait(for: "it to finish") {
+            least = min(least, try it.download.bytesDone)
+            return try it.download.isFinished
+        }
+        return least
+    }
+
+    @Test func goesOnWithAnotherLink() async throws {
+        try await withSetup { it in
+            let (id, kept) = try await stopHalfway(it)
+            try await it.list.renew(id, with: it.link("pub/elsewhere"))
+            #expect(try await finish(it) >= kept, "It should not start over")
+            #expect(try it.download.link == it.link("pub/elsewhere"))
+            try await it.expectFile()
+        }
+    }
+
+    /// Another server marks the same file in its own way, so the pieces have to tell.
+    @Test func comparesThePiecesIfTheMarksDiffer() async throws {
+        try await withSetup { it in
+            let (id, kept) = try await stopHalfway(it)
+            it.server.change { $0.mark = "of another server" }
+            try await it.list.renew(id, with: it.link("pub/elsewhere"))
+            #expect(try await finish(it) >= kept, "It should not start over")
+            try await it.expectFile()
+        }
+    }
+
+    @Test func refusesAnotherFile() async throws {
+        try await withSetup { it in
+            let (id, kept) = try await stopHalfway(it)
+            it.server.change { $0.pages["/small.zip"] = .init(Data(count: 2_000_000)) }
+            for (path, reason) in [
+                ("small.zip", "another file, with 2 MB"), ("page", "doesn't lead straight to a file"),
+                ("get", "needs a sign-in"), ("nothing", "doesn't have this file"),
+            ] {
+                let problem = await #expect(throws: (any Error).self) { try await it.list.renew(id, with: it.link(path)) }
+                #expect(problem?.localizedDescription.contains(reason) == true, "\(path): \(problem?.localizedDescription ?? "")")
+            }
+            // The same name and size, but something else is in it.
+            it.server.replaceFile()
+            let problem = await #expect(throws: (any Error).self) { try await it.list.renew(id, with: it.link("pub/other")) }
+            #expect(problem?.localizedDescription == "This link leads to another version of the file.")
+
+            #expect(try it.download.state == .paused)
+            #expect(try it.download.link == it.link("public"))
+            #expect(try it.download.bytesDone == kept)
+        }
+    }
+
+    /// The parts of a big archive can all have the same size and date.
+    @Test func doesNotTrustTheMarks() async throws {
+        try await withSetup { it in
+            it.server.change { $0.mark = "the same for all" }
+            let (id, kept) = try await stopHalfway(it)
+            it.server.replaceFile()
+            let problem = await #expect(throws: (any Error).self) { try await it.list.renew(id, with: it.link("pub/part-2")) }
+            #expect(problem?.localizedDescription == "This link leads to another version of the file.")
+            #expect(try it.download.bytesDone == kept)
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func refusesASiteThatCannotContinue(sendsLength: Bool) async throws {
+        try await withSetup { it in
+            let (id, kept) = try await stopHalfway(it)
+            it.server.change {
+                $0.sendsLength = sendsLength
+                $0.supportsRanges = false
+            }
+            let problem = await #expect(throws: (any Error).self) { try await it.list.renew(id, with: it.link("pub/other")) }
+            #expect(problem?.localizedDescription.contains("can't continue a file") == true)
+            #expect(try it.download.bytesDone == kept)
+        }
+    }
+
+    @Test func leavesEverythingIfTheDiskIsNotThere() async throws {
+        try await withSetup { it in
+            let (id, kept) = try await stopHalfway(it)
+            let elsewhere = it.folder.deletingLastPathComponent().appending(path: "\(UUID().uuidString)")
+            try FileManager.default.moveItem(at: it.folder, to: elsewhere)
+            let problem = await #expect(throws: (any Error).self) { try await it.list.renew(id, with: it.link("pub/other")) }
+            try FileManager.default.moveItem(at: elsewhere, to: it.folder)
+            #expect(problem?.localizedDescription.contains("isn't there. If it's on another disk") == true)
+            #expect(try it.download.link == it.link("public"))
+            #expect(try it.download.bytesDone == kept)
+        }
+    }
+
+    @Test func saysSoIfItHasGoneOn() async throws {
+        try await withSetup { it in
+            let (id, _) = try await stopHalfway(it)
+            it.server.change { $0.bytesPerSecond = 64 << 10 }
+            it.list.resume(id)
+            let problem = await #expect(throws: (any Error).self) { try await it.list.renew(id, with: it.link("pub/other")) }
+            #expect(problem?.localizedDescription.contains("has gone on in the meantime") == true)
+            #expect(try it.download.link == it.link("public"))
+        }
+    }
+
+    /// Pictures of whole disks can be the same in all the places that are compared.
+    @Test func aNewVersionOnTheSameSiteIsANewDownload() async throws {
+        try await withSetup { it in
+            let (id, kept) = try await stopHalfway(it)
+            it.server.change { $0.mark = "of the next night" }
+            it.list.add(it.link("pub/newer"), to: it.folder)
+            try await wait(for: "the new one to finish") { it.list.downloads[0].isFinished }
+            #expect(it.list.downloads.count == 2)
+            #expect(it.list[id]?.bytesDone == kept)
+        }
+    }
+
+    @Test func aPauseWhileItComparesIsAPause() async throws {
+        try await withSetup { it in
+            _ = try await stopHalfway(it)
+            // Comparing up to six parts takes a while then, and nothing else may start.
+            it.server.change { $0.delay = .milliseconds(500) }
+            it.list.settings.downloadsAtOnce = 0
+            it.list.add(it.link("pub/fresh"), to: it.folder)
+            try await Task.sleep(for: .milliseconds(900))
+            #expect(it.list.downloads.count == 2)
+            it.list.pause(it.list.downloads[0].id)
+            try await Task.sleep(for: .seconds(1))
+            #expect(it.list.downloads.map(\.state) == [.paused, .paused])
+        }
+    }
+
+    @Test func aPastedLinkToTheSameFileContinuesIt() async throws {
+        try await withSetup { it in
+            let (id, kept) = try await stopHalfway(it)
+            var continued: [Download.ID] = []
+            it.list.didContinue = { continued.append($0.id) }
+            it.server.change { $0.bytesPerSecond = 1 << 20 }
+            it.list.add(it.link("pub/fresh"), to: it.folder)
+            try await wait(for: "the old one to go on") { it.list.downloads.count == 1 && it.list.downloads[0].isActive }
+            #expect(continued == [id])
+            #expect(try it.download.id == id)
+            #expect(try await finish(it) >= kept, "It should not start over")
+            try await it.expectFile()
+        }
+    }
+
+    @Test func aPastedLinkToAnotherVersionIsANewDownload() async throws {
+        try await withSetup { it in
+            let (id, kept) = try await stopHalfway(it)
+            it.server.replaceFile()
+            it.list.add(it.link("pub/newer"), to: it.folder)
+            try await wait(for: "the new one to finish") { it.list.downloads[0].isFinished }
+            #expect(it.list.downloads.count == 2)
+            #expect(it.list[id]?.bytesDone == kept)
+            #expect(it.list[id]?.state == .paused)
+        }
+    }
+
+    @Test func readsWhatAria2HasWritten() async throws {
+        try await withSetup { it in
+            _ = try await stopHalfway(it)
+            let data = try Data(contentsOf: it.download.progressFile)
+            let progress = try #require(SameFile.Progress(data))
+            #expect(progress.fileSize == Int64(it.server.file.count))
+            // What it says is here has to be right.
+            #expect(progress.parts.count > 1)
+            let here = try Data(contentsOf: it.download.unfinishedFile)
+            for part in progress.parts {
+                let range = Int(part.lowerBound)..<Int(part.upperBound)
+                #expect(here[range] == it.server.file[range])
+            }
+            for length in 0..<data.count { #expect(SameFile.Progress(data.prefix(length)) == nil) }
+        }
+    }
+}
+
 @MainActor @Suite struct OrderTests {
     @Test func theChosenOnesGoFirst() async throws {
         try await withSetup { it in

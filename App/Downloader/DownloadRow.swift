@@ -138,6 +138,8 @@ struct DownloadRow: View {
             HStack {
                 if download.canKeepAnyway {
                     OtherButton(title: "Keep Anyway") { app.downloads.keepAnyway(download.id) }
+                } else if download.hasBadLink {
+                    OtherButton(title: "New Link…") { inWindow(only.renew) }
                 } else if download.needsOwnBrowser {
                     OtherButton(title: "Open in Browser") { NSWorkspace.shared.open(download.link) }
                 }

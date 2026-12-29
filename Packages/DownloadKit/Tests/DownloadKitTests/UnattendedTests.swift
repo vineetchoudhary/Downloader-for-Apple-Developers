@@ -260,6 +260,8 @@ import TestServer
             it.list.add(it.link("signed"), to: it.folder)
             try await wait(for: "it to start") { it.list.downloads[0].bytesDone > 0 }
             it.list.pause(it.list.downloads[0].id)
+            // A link to the same file would continue the one that is paused.
+            it.server.replaceFile()
             it.list.add(it.link("elsewhere"), to: it.folder)
             try await wait(for: "it to start") { it.list.downloads[0].bytesDone > 0 }
             it.list.remove(it.list.downloads[0].id)

@@ -54,6 +54,29 @@ public struct RemoteFile: Sendable, Equatable {
     }
 }
 
+extension RemoteFile {
+    /// Gets some small parts of the file. Nil if the site only sends whole files, and so can't continue one.
+    public func parts(_ ranges: [Range<Int64>]) async -> [Data]? {
+        let session = URLSession(cookies: nil, timeout: 20)
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: link)
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+        var parts: [Data] = []
+        // One after another, because some sites don't put up with many connections.
+        for range in ranges {
+            request.setValue("bytes=\(range.lowerBound)-\(range.upperBound - 1)", forHTTPHeaderField: "Range")
+            guard let (bytes, response) = try? await session.bytes(for: request),
+                  (response as? HTTPURLResponse)?.statusCode == 206
+            else { return nil }
+            var part = Data(capacity: range.count)
+            do { for try await byte in bytes.prefix(range.count) { part.append(byte) } } catch { return nil }
+            parts.append(part)
+        }
+        return parts
+    }
+}
+
 /// Some servers, such as Google Drive, send names in UTF-8 without saying so. The system then reads each byte as a letter.
 private func repaired(_ name: String) -> String {
     name.data(using: .isoLatin1).flatMap { String(data: $0, encoding: .utf8) } ?? name

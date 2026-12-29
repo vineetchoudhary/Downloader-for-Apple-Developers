@@ -15,15 +15,31 @@ struct MainView: View {
                     .id(id)
             } else {
                 DownloadsView()
+                    .overlay(alignment: .bottom) { if let hint = app.hint { hintLabel(hint) } }
+                    .animation(.default, value: app.hint)
             }
         }
         .frame(minWidth: 720, minHeight: 420)
         .sheet(item: $app.choice) { ChooseFilesView(choice: $0) }
+        .sheet(item: $app.renewing) { NewLinkView(download: $0) }
         .dropDestination(for: URL.self) { links, _ in
             _ = app.download(links.map(\.absoluteString).joined(separator: "\n"))
         }
         // For ⌘V anywhere outside the link field.
         .pasteDestination(for: String.self) { _ = app.download($0.joined(separator: "\n")) }
+    }
+
+    /// Something that has just been done, such as copying. It goes away by itself.
+    private func hintLabel(_ hint: String) -> some View {
+        Label(hint, systemImage: "checkmark.circle.fill")
+            .padding(.horizontal, 18)
+            .padding(.vertical, 11)
+            .background(.regularMaterial, in: .capsule)
+            .overlay { Capsule().strokeBorder(.separator) }
+            .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
+            .padding(.bottom, 24)
+            .transition(.opacity)
+            .allowsHitTesting(false)
     }
 }
 
