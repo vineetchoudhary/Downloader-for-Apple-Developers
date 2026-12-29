@@ -737,6 +737,7 @@ function tryOut(app) {
       app.dataset.view = "list";
       search.placeholder = "Search downloads";
     }
+    [list, versions, page].forEach(part => { part.scrollTop = 0; });
     say(site?.hint ?? {All: "Everything you download is in one list.", Active: "What is on its way right now.", Finished: "What has arrived. The app checks files that have a checksum."}[name]);
     update();
   }

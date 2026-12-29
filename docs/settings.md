@@ -10,7 +10,7 @@ Choose **Downloader for Mac > Settings…** in the menu bar, or press ⌘,.
 | Setting | What it does | At first |
 |---|---|---|
 | Save files in | The folder for new downloads. Sites and types of files can have [their own](#folders). | Downloads |
-| Keep the Mac awake while downloading | Your Mac doesn't go to sleep by itself until the downloads are done. The display still can. | On |
+| Keep the Mac awake while downloading | Your Mac doesn't go to sleep by itself until the downloads are done. The display still can, and so can your Mac while the connection is lost. | On |
 | Tell me when a download is done or needs me | As a notification, while the app is in the background. macOS asks for your permission first. | On |
 | Try failed downloads again | By itself, [when a site has a problem](usage.md#when-a-site-has-a-problem) | On |
 | Unpack Xcode | After the download, and only if [Apple's signature](download-xcode.md#open-the-file) is right | On |
@@ -72,7 +72,7 @@ lowest-speed-limit=10K
 
 | Option | What it does |
 |---|---|
-| `all-proxy=http://proxy.example.com:8080` | Downloads through a proxy |
+| `all-proxy=http://proxy.example.com:8080` | Downloads through a proxy. Set it in System Settings as well, under Network: the app looks at each link before aria2 does, and only uses the proxy from there. |
 | `timeout=120` | Waits 120 seconds for an answer from the site, instead of 60 |
 | `max-tries=10` | Tries 10 times, instead of 5 |
 | `lowest-speed-limit=10K` | Closes a connection that is slower than 10 KB per second |

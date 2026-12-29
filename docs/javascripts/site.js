@@ -14,7 +14,7 @@ if (buttons.length) {
 
 // A click on a picture that's shown smaller than it is shows it large. Another click, or Esc, closes it.
 document.addEventListener("click", event => {
-  const picture = event.target.closest?.("figure img");
+  const picture = event.target.closest?.("figure img, .md-content__inner > p > img");
   if (!picture || picture.closest("a") || picture.naturalWidth <= picture.clientWidth) return;
   const box = document.createElement("dialog"), large = document.createElement("img");
   // Where fitting it into the window wouldn't make it larger, it's shown in full size, to scroll in: wide ones on a phone, and long ones.

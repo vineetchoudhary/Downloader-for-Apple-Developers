@@ -64,7 +64,7 @@ While something is downloading, there is an arrow in the menu bar. The line belo
 
 | The app says | What to do |
 |---|---|
-| Waiting for the connection… | Nothing. It continues when the connection is back. |
+| Waiting for the connection… | Nothing. It continues when the connection is back and your Mac is awake. |
 | Waiting for other downloads | Nothing. Only a few run [at once](settings.md#general), and the others follow. |
 | Starts at 6:00 PM | Nothing. It waits because of your [schedule](settings.md#schedule). Click the arrow to start it now. |
 | This link stands for several files. | Click **Choose Files…**. |

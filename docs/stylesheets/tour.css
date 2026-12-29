@@ -160,7 +160,10 @@
 @keyframes drop { from { opacity: 0; translate: 0 -1.6em; } }
 
 /* the app to try out */
-.mac.try { grid-template-columns: 15.4em minmax(0, 1fr); width: min(100%, 76em); height: 38em; margin-inline: auto; }
+.mac.try { grid-template: minmax(0, 1fr) / 15.4em minmax(0, 1fr); width: min(100%, 76em); height: 38em; margin-inline: auto; }
+.try .main, .try .main > .for-list { display: flex; flex-direction: column; min-height: 0; }
+.try .main > .for-list, .try :is(.rows, .versions, .paged) { flex: 1; }
+.try :is(.rows, .versions, .paged) { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; }
 .md-typeset .tour .skip { display: block; width: max-content; margin: 0 auto .8rem; font-size: .75rem; font-weight: 600; }
 .tour .skip:not(:focus) { position: absolute; clip-path: inset(50%); }
 .try:not([data-view=list]) .for-list, .try:not([data-view=page]) .for-page, .try:not([data-view=versions]) .for-versions { display: none; }
@@ -382,7 +385,7 @@
   .tour :is(.race, .thirds, .facts) { grid-template-columns: 1fr; }
   .tour .thirds { gap: 1rem; }
   .md-typeset .tour .wants p a { font-size: 1.1rem; }
-  .mac.try { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); height: 40em; }
+  .mac.try { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); height: 40.3em; }
   .try .side { display: flex; gap: .2em; padding: .7em .8em; overflow-x: auto; scrollbar-width: none; border: 0; border-bottom: 1px solid var(--rim); }
   .try .side > :is(small, .lights) { display: none; }
   .try .tools { flex: none; }
