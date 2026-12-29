@@ -1,7 +1,7 @@
 import Foundation
 
 /// A version of something that the app has a list for: Xcode, Android Studio, the system for a device, or an installer for
-/// macOS.
+/// macOS or Linux.
 public struct SoftwareVersion: Sendable, Equatable, Identifiable, Codable {
     /// Such as "Xcode 27.3 beta 2".
     public let name: String
@@ -17,6 +17,10 @@ public struct SoftwareVersion: Sendable, Equatable, Identifiable, Codable {
     public var macs: Macs?
     /// Such as "1.5 GB", if the list doesn't say exactly how big the file is.
     public var roughSize: String?
+    /// What it belongs to in a list with several systems, such as "Ubuntu".
+    public var family: String?
+    /// What sets it apart from the others.
+    public var remark: String?
     public let file: FileList.File
 
     public var id: URL { file.link }

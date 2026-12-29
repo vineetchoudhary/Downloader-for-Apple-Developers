@@ -1,7 +1,8 @@
 import Sites
 import SwiftUI
 
-/// All versions of Xcode, Android Studio, the installer for macOS, or the system for a device, to download with one click.
+/// All versions of Xcode, Android Studio, the installer for macOS, or the system for a device, to download with one click. For
+/// Linux, those that are up to date.
 struct VersionsView: View {
     let site: Site
     /// Nil if the versions aren't for a device.
@@ -10,6 +11,8 @@ struct VersionsView: View {
     @State private var versions: [SoftwareVersion] = []
     /// From when the list is, if a newer one isn't available.
     @State private var oldDate: Date?
+    /// The Linux systems whose makers didn't answer.
+    @State private var missing: [String] = []
     @State private var problem: String?
     @State private var isLoading = true
     @State private var query = ""
@@ -18,9 +21,13 @@ struct VersionsView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if site.versions == .androidStudio, !versions.isEmpty { terms }
+                if !versions.isEmpty { introduction }
+                ForEach(families, id: \.self) { family in
+                    header(family, facts(about: family))
+                    rows(for: shown.filter { $0.family == family })
+                }
                 let old = shown.filter { $0.isSigned == false }
-                let new = shown.filter { $0.isSigned != false }
+                let new = shown.filter { $0.isSigned != false && $0.family == nil }
                 // Without a choice between the two, there is nothing to explain.
                 if versions.contains(where: { $0.isSigned == false }), !new.isEmpty {
                     header("Can be installed", "Apple still signs these versions.")
@@ -43,7 +50,14 @@ struct VersionsView: View {
         }
         .scrollPosition($position)
         .onChange(of: query) { position.scrollTo(edge: .top) }
-        .safeAreaInset(edge: .top, spacing: 0) { if let oldDate { OldListBar(date: oldDate, tryAgain: load) } }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let oldDate {
+                OldListBar(date: oldDate, tryAgain: load)
+            } else if !missing.isEmpty {
+                NoticeBar(text: "No answer from \(missing.formatted()) right now, so the newest version may be missing.", tryAgain: load)
+                    .background(.background)
+            }
+        }
         .overlay {
             ListStatus(isLoading: isLoading, problem: problem, query: shown.isEmpty ? query : nil) { await load() }
             if !isLoading, problem == nil, versions.isEmpty {
@@ -64,17 +78,43 @@ struct VersionsView: View {
         switch site.versions {
         case .xcode: "Xcode"
         case .androidStudio: "From Google"
+        case .linux: "For virtual machines"
         default: "From Apple"
         }
     }
 
-    /// Google's page shows them before it gives out the links.
-    private var terms: some View {
-        Text("By downloading Android Studio, you agree to [Google's terms](https://developer.android.com/studio/terms).")
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .padding(.top, 14)
-            .padding(.bottom, 2)
+    /// What someone should know before the first click.
+    @ViewBuilder private var introduction: some View {
+        let text: LocalizedStringKey? = switch site.versions {
+        // Google's page shows them before it gives out the links.
+        case .androidStudio: "By downloading Android Studio, you agree to [Google's terms](https://developer.android.com/studio/terms)."
+        case .linux:
+            "For virtual machines on Macs with Apple silicon, such as in [UTM](https://mac.getutm.app), Parallels or VMware Fusion."
+        default: nil
+        }
+        if let text {
+            Text(text)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 14)
+                .padding(.bottom, 2)
+        }
+    }
+
+    /// The Linux systems, in the order of the list.
+    private var families: [String] {
+        shown.compactMap(\.family).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
+
+    private func facts(about family: String) -> String {
+        switch family {
+        case "Ubuntu": "The most popular Linux among developers. LTS versions get updates for five years, all others for nine months."
+        case "Debian": "Stable rather than new. Ubuntu and many others are made from it."
+        case "Fedora": "Gets new things early, with a new version every six months."
+        case "Kali": "With tools for testing how secure computers and networks are."
+        default: ""
+        }
     }
 
     private func header(_ title: String, _ explanation: String) -> some View {
@@ -152,6 +192,7 @@ struct VersionsView: View {
             version.neededMacOS.map { "Needs macOS \($0) or later" },
             version.macs == .alsoIntel ? "Also for Intel Macs" : nil,
             version.macs == .fewNew ? "Only for a few new Macs" : nil,
+            version.remark,
         ].compactMap(\.self).filter { !$0.isEmpty }
     }
 
@@ -165,17 +206,22 @@ struct VersionsView: View {
     private var savedName: String {
         switch site.versions {
         case .macOS: "macOS"
+        case .linux: "Linux"
         case .androidStudio: "Android Studio"
         default: "Xcode"
         }
     }
 
-    private func newest() async throws -> [SoftwareVersion] {
+    private func newest(after saved: [SoftwareVersion]) async throws -> [SoftwareVersion] {
         if let device { return try await systemVersions(for: device) }
-        return switch site.versions {
-        case .macOS: try await macInstallers()
-        case .androidStudio: try await androidStudioVersions()
-        default: try await xcodeVersions()
+        switch site.versions {
+        case .macOS: return try await macInstallers()
+        case .androidStudio: return try await androidStudioVersions()
+        case .linux:
+            let list = try await linuxVersions(known: saved)
+            missing = list.missing
+            return list.versions
+        default: return try await xcodeVersions()
         }
     }
 
@@ -187,13 +233,14 @@ struct VersionsView: View {
         if versions.isEmpty { versions = saved?.entries ?? [] }
         isLoading = versions.isEmpty
         do {
-            versions = try await newest()
+            versions = try await newest(after: saved?.entries ?? [])
             oldDate = nil
             app.lists.save(versions, as: name)
         } catch {
             if Task.isCancelled { return }
             if !versions.isEmpty { return oldDate = saved?.date }
-            if await app.replaceList(of: site, for: device) || Task.isCancelled { return }
+            // The page about Linux only explains how to use the files.
+            if site.versions != .linux, await app.replaceList(of: site, for: device) || Task.isCancelled { return }
             versions = []
             problem = error.localizedDescription
         }

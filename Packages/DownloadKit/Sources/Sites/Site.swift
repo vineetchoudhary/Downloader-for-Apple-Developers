@@ -45,6 +45,8 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         case devices
         /// The installers for macOS.
         case macOS
+        /// The installers for several Linux systems.
+        case linux
         case androidStudio
     }
 
@@ -86,7 +88,7 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         return homePage.shortHost == other.homePage.shortHost && path(of: self) == path(of: other)
     }
 
-    public static let builtIn = [appleDeveloper, gitHub, huggingFace, ipsw, macOS, androidStudio]
+    public static let builtIn = [appleDeveloper, gitHub, huggingFace, ipsw, macOS, linux, androidStudio]
 
     public static let appleDeveloper = Site(
         id: UUID(uuidString: "6B1C0A52-6D0C-4B0E-9B8D-0D6B3C7F2A11")!,
@@ -141,6 +143,16 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         signInCookies: [],
         checksums: .inPieces,
         versions: .macOS
+    )
+
+    /// The installers come from those who make each system. This page explains how to use them on a Mac.
+    public static let linux = Site(
+        id: UUID(uuidString: "6294E618-827B-453D-BD07-EDB477C81817")!,
+        name: "Linux",
+        homePage: URL(string: "https://docs.getutm.app/guides/guides/")!,
+        hosts: ["docs.getutm.app"],
+        signInCookies: [],
+        versions: .linux
     )
 
     /// Its page has the same versions, behind Google's terms.

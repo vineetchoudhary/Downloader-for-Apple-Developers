@@ -468,6 +468,7 @@ extension Site {
         case Site.huggingFace.id: "shippingbox"
         case Site.ipsw.id: "ipad.and.iphone"
         case Site.macOS.id: "desktopcomputer.and.arrow.down"
+        case Site.linux.id: "terminal"
         case Site.androidStudio.id: "wrench.and.screwdriver"
         default: "globe"
         }
