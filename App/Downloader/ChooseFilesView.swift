@@ -10,31 +10,52 @@ struct ChooseFilesView: View {
     @State private var usesFolder = true
     /// Files that an earlier download brought already.
     @State private var present: Set<URL> = []
+    /// The open folder, after those that it is in. Only big lists have folders to open.
+    @State private var path: [FileList.Folder] = []
+    /// What is in the folders that were open so far.
+    @State private var opened: [(folder: FileList.Folder.ID, list: FileList)] = []
+    @State private var problem: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(choice.list.title)
-                        .font(.headline)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Text([choice.list.version, filesText(choice.list.files.count)].compactMap(\.self).joined(separator: "  ·  "))
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                HStack(spacing: 12) {
+                    if hasFolders {
+                        Button("Back", systemImage: "chevron.backward") { path.removeLast() }
+                            .labelStyle(.iconOnly)
+                            .controlSize(.large)
+                            .keyboardShortcut("[")
+                            .disabled(path.isEmpty)
+                            .help("Go back to the folder above")
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title)
+                            .font(.headline)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .help(hasFolders ? title : "")
+                        Text(contents)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                if choice.list.files.count > 8 {
+                if hasFolders || choice.list.files.count > 8 {
                     TextField("Search", text: $query, prompt: Text("Search"))
                         .textFieldStyle(.roundedBorder)
                         .labelsHidden()
+                        // It would take some of the room while another folder opens.
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(20)
             Divider()
-            List(shown) { file in
-                row(for: file)
+            List {
+                ForEach(shownFolders) { row(for: $0) }
+                ForEach(shown) { row(for: $0) }
             }
-            .overlay { if shown.isEmpty { ContentUnavailableView.search(text: query) } }
+            // Without a new identity, a folder would open as far down as the last one was scrolled.
+            .id(path.last?.id)
+            .overlay { status }
             Divider()
             VStack(alignment: .leading, spacing: 14) {
                 if let folder = choice.list.folder {
@@ -45,23 +66,112 @@ struct ChooseFilesView: View {
                         let links = shown.map(\.link).filter { !present.contains($0) }
                         if isEverythingChosen { chosen.subtract(links) } else { chosen.formUnion(links) }
                     }
+                    .disabled(hasFolders && shown.isEmpty)
                     Text(summary)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                     Spacer()
                     Button("Cancel", role: .cancel) { app.cancel(choice) }
                         .keyboardShortcut(.cancelAction)
-                    Button("Download") { app.add(choice.list.files.filter { chosen.contains($0.link) }, from: choice, in: folder) }
+                    Button("Download") { app.add(files.filter { chosen.contains($0.link) }, from: choice, in: folder) }
                         .keyboardShortcut(.defaultAction)
                         .disabled(chosen.isEmpty)
                 }
             }
             .padding(20)
         }
-        .frame(width: 580, height: min(560, 250 + Double(choice.list.files.count) * 30))
+        .frame(width: 580, height: hasFolders ? 560 : min(560, 250 + Double(choice.list.files.count) * 30))
         .onExitCommand { app.cancel(choice) }
-        .onChange(of: folder, initial: true) { present = Set(choice.list.files.filter(isHere).map(\.link)) }
+        .onChange(of: folder, initial: true) { present = Set(files.filter(isHere).map(\.link)) }
+        // Going back or on ends this by itself.
+        .task(id: path.last?.id) {
+            query = ""
+            await open()
+        }
     }
+
+    // MARK: Folders
+
+    private var hasFolders: Bool { !choice.list.folders.isEmpty }
+
+    /// The open folder. Nil until its files are here.
+    private var list: FileList? {
+        guard let folder = path.last else { return choice.list }
+        return opened.first { $0.folder == folder.id }?.list
+    }
+
+    /// All that someone can have ticked so far, in any folder.
+    private var files: [FileList.File] { choice.list.files + opened.flatMap(\.list.files) }
+
+    private var title: String { ([choice.list.title] + (path.last.map { [$0.path] } ?? [])).joined(separator: "/") }
+
+    /// How much is in the open folder.
+    private var contents: String {
+        guard let list else { return problem == nil ? "Opening…" : "Not available" }
+        let folders = list.folders.count
+        return [
+            choice.list.version,
+            folders == 0 ? nil : folders == 1 ? "1 folder" : "\(folders.formatted()) folders",
+            folders > 0 && list.files.isEmpty ? nil : filesText(list.files.count),
+            list.hasMore ? "The rest doesn't fit here" : nil,
+        ].compactMap(\.self).joined(separator: "  ·  ")
+    }
+
+    private func open() async {
+        problem = nil
+        guard let folder = path.last, list == nil else { return }
+        do {
+            let list = try await app.sites.open(folder)
+            opened.append((folder.id, list))
+            present.formUnion(list.files.filter(isHere).map(\.link))
+            AccessibilityNotification.Announcement(contents).post()
+        } catch {
+            if !Task.isCancelled { problem = error.localizedDescription }
+        }
+    }
+
+    @ViewBuilder private var status: some View {
+        if let list {
+            if !query.isEmpty || !hasFolders {
+                if shown.isEmpty, shownFolders.isEmpty { ContentUnavailableView.search(text: query) }
+            } else if list.files.isEmpty, list.folders.isEmpty {
+                ContentUnavailableView("This Folder Is Empty", systemImage: "folder")
+            }
+        } else {
+            ListStatus(isLoading: problem == nil, problem: problem, query: nil) { await open() }
+        }
+    }
+
+    private func row(for folder: FileList.Folder) -> some View {
+        Button { path.append(folder) } label: {
+            HStack {
+                Image(systemName: "folder.fill")
+                    .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
+                Text(name(of: folder.path))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer()
+                Image(systemName: "chevron.forward")
+                    .font(.callout.bold())
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help(folder.path)
+        .accessibilityHint("Opens this folder")
+    }
+
+    /// Without the open folder, which is in the title. In cloud storage, a folder can also have no name at all.
+    private func name(of path: String) -> String {
+        let open = self.path.last?.path ?? ""
+        let name = open.isEmpty ? path : String(path.dropFirst(open.count + 1))
+        return name.isEmpty ? "/" : name
+    }
+
+    // MARK: Files
 
     @ViewBuilder private func row(for file: FileList.File) -> some View {
         let isHere = present.contains(file.link)
@@ -69,7 +179,7 @@ struct ChooseFilesView: View {
             Toggle(isOn: Binding { isHere || chosen.contains(file.link) } set: {
                 if $0 { chosen.insert(file.link) } else { chosen.remove(file.link) }
             }) {
-                Text(file.path)
+                Text(name(of: file.path))
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -84,7 +194,13 @@ struct ChooseFilesView: View {
     }
 
     private var shown: [FileList.File] {
-        query.isEmpty ? choice.list.files : choice.list.files.filter { $0.path.localizedStandardContains(query) }
+        let files = list?.files ?? []
+        return query.isEmpty ? files : files.filter { name(of: $0.path).localizedStandardContains(query) }
+    }
+
+    private var shownFolders: [FileList.Folder] {
+        let folders = list?.folders ?? []
+        return query.isEmpty ? folders : folders.filter { name(of: $0.path).localizedStandardContains(query) }
     }
 
     private var isEverythingChosen: Bool {
@@ -94,7 +210,7 @@ struct ChooseFilesView: View {
 
     private var summary: String {
         if chosen.isEmpty { return "" }
-        let files = choice.list.files.filter { chosen.contains($0.link) }
+        let files = files.filter { chosen.contains($0.link) }
         let sizes = files.compactMap(\.size)
         let count = filesText(files.count)
         // Some sites don't say how big their files are.

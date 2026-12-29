@@ -20,6 +20,14 @@ public struct FileList: Sendable, Equatable {
         }
     }
 
+    /// A folder that has too many files to list them all right away. Only cloud storage has such folders.
+    public struct Folder: Sendable, Equatable, Identifiable {
+        /// Its name, after any folders that it is in, such as "2026/001".
+        public let path: String
+        let link: URL
+        public var id: URL { link }
+    }
+
     /// What they are, such as "aria2/aria2".
     public let title: String
     /// Which version of it, if there are several.
@@ -27,12 +35,20 @@ public struct FileList: Sendable, Equatable {
     /// The name of a folder for them. Files that need each other should stay together.
     public let folder: String?
     public let files: [File]
+    /// Folders to look into. Their files aren't among the others.
+    public let folders: [Folder]
+    /// Whether there are so many that some were left out.
+    public let hasMore: Bool
 
-    public init(title: String, version: String? = nil, folder: String? = nil, files: [File]) {
+    public init(
+        title: String, version: String? = nil, folder: String? = nil, files: [File], folders: [Folder] = [], hasMore: Bool = false
+    ) {
         self.title = title
         self.version = version
         self.folder = folder
         self.files = files
+        self.folders = folders
+        self.hasMore = hasMore
     }
 }
 

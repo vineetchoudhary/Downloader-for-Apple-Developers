@@ -3,7 +3,7 @@ import Foundation
 /// What a link leads to.
 public enum LinkTarget: Sendable, Equatable {
     case file(RemoteFile)
-    /// A whole model or release. Someone has to say which of its files.
+    /// A whole model or release, or a folder in cloud storage. Someone has to say which of its files.
     case files(FileList)
     case webPage
     /// The site first wants to know who is asking.
@@ -21,6 +21,8 @@ public enum LinkProblem: LocalizedError, Equatable {
     case onlyInBrowser
     /// Google Drive says no to everyone, and gives the reason only in someone's own language.
     case heldBackByDrive
+    /// Cloud storage can give out its files, but keep to itself which ones there are.
+    case notListed
     case siteError(Int)
 
     public var errorDescription: String? {
@@ -33,6 +35,7 @@ public enum LinkProblem: LocalizedError, Equatable {
         case .onlyInBrowser: "Only some people can get this file, and Google doesn't let them sign in here. Use your browser for it."
         case .heldBackByDrive:
             "Google Drive doesn't give out this file right now. Too many people may have downloaded it, or its owner doesn't allow it."
+        case .notListed: "This cloud storage doesn't show everyone what is in it. The link to a single file may still work."
         case .siteError(let status): "The site isn't working right now (error \(status)). Try again later."
         }
     }
@@ -47,6 +50,7 @@ extension SiteList {
     /// - Parameter size: How big the file should be, if that is known from a list.
     public func lookUp(_ link: URL, referer: String? = nil, as site: Site? = nil, size: Int64? = nil) async throws -> LinkTarget {
         if let site, let list = await fileList(behind: link, on: site) { return .files(list) }
+        if let place = bucketLink(link) { return try await lookUp(place, behind: link, referer: referer, as: site, size: size) }
         // Google Drive and Dropbox put a page around each file. If the file isn't there, it may be locked or gone, or
         // the link is for a folder. That page says more about it.
         if let file = sharedFile(link), file != link {
@@ -56,6 +60,36 @@ extension SiteList {
             } catch LinkProblem.refused, LinkProblem.notFound {}
         }
         return try await follow(site.map { fileLink(for: link, on: $0) } ?? link, from: link, referer: referer, as: site, size: size)
+    }
+
+    /// Links to a file and to a folder in cloud storage often look the same. So this first asks for a file.
+    private func lookUp(
+        _ place: BucketLink, behind link: URL, referer: String?, as site: Site?, size: Int64?
+    ) async throws -> LinkTarget {
+        var place = place, address = place.address(for: link), problem: LinkProblem?
+        while !place.isFolder, problem == nil {
+            do {
+                return try await follow(address, from: link, referer: referer, as: site, size: size)
+            } catch let error as LinkProblem {
+                // Some regions have to be asked at an address of their own.
+                if case .siteError(300..<500) = error, await place.findRegion() {
+                    address = place.link(to: place.key)
+                } else if [.refused, .notFound].contains(error) {
+                    problem = error
+                } else {
+                    throw error
+                }
+            }
+        }
+        do {
+            let list = try await place.fileList()
+            if !list.files.isEmpty || !list.folders.isEmpty { return .files(list) }
+        } catch LinkProblem.notListed where problem == nil && link.lastPathComponent == "index.html" {
+            // Then it is a web page like any other.
+            return try await follow(link, from: link, referer: referer, as: site, size: size)
+        } catch where problem != nil {}
+        if problem == .refused, link.isGoogleCloudPage { throw LinkProblem.onlyInBrowser }
+        throw problem ?? .notFound
     }
 
     /// - Parameter link: What was pasted or clicked. The address can be another one that leads to the same file.
@@ -120,15 +154,19 @@ extension URL {
     }
 }
 
-/// The web links in some text, such as what was pasted.
+/// The web links in some text, such as what was pasted. Links to cloud storage are among them, as web addresses.
 public func webLinks(in text: String) -> [URL] {
     let detector = try! NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
-    let links = detector.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match -> URL? in
-        guard let link = match.url, ["http", "https"].contains(link.scheme), let range = Range(match.range, in: text)
+    let bucketLinks = bucketLinks(in: text), found = detector.matches(in: text, range: NSRange(text.startIndex..., in: text))
+    let links = found.compactMap { match -> (range: Range<String.Index>, link: URL)? in
+        guard let link = match.url, ["http", "https"].contains(link.scheme), let range = Range(match.range, in: text),
+              // A bucket can have a name like a website.
+              !bucketLinks.contains(where: { $0.range.overlaps(range) })
         else { return nil }
         // Without a scheme in the text, the detector picks http.
-        if text[range].lowercased().hasPrefix("http") { return link }
-        return URL(string: "https://" + text[range]) ?? link
+        if text[range].lowercased().hasPrefix("http") { return (range, link) }
+        return (range, URL(string: "https://" + text[range]) ?? link)
     }
-    return links.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    return (links + bucketLinks).sorted { $0.range.lowerBound < $1.range.lowerBound }.map(\.link)
+        .reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
 }

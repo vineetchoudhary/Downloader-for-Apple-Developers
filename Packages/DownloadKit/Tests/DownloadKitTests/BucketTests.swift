@@ -1,0 +1,306 @@
+import Foundation
+import Testing
+import TestServer
+@testable import Downloads
+@testable import Sites
+
+@Suite struct BucketLinkTests {
+    @Test(arguments: [
+        // Amazon, in all the ways it has had over the years.
+        ("https://noaa-goes16.s3.amazonaws.com/", .amazon(region: nil), "noaa-goes16", "", true),
+        ("https://noaa-goes16.s3.amazonaws.com", .amazon(region: nil), "noaa-goes16", "", true),
+        ("https://1000genomes.s3.amazonaws.com/release/20130502/", .amazon(region: nil), "1000genomes", "release/20130502/", true),
+        ("https://1000genomes.s3.amazonaws.com/release/20130502", .amazon(region: nil), "1000genomes", "release/20130502", false),
+        ("https://sentinel-cogs.s3.us-west-2.amazonaws.com/a/b.tif", .amazon(region: "us-west-2"), "sentinel-cogs", "a/b.tif", false),
+        ("https://sentinel-cogs.s3-us-west-2.amazonaws.com/a/b.tif", .amazon(region: "us-west-2"), "sentinel-cogs", "a/b.tif", false),
+        ("https://a-bucket.s3.dualstack.eu-west-1.amazonaws.com/a.zip", .amazon(region: "eu-west-1"), "a-bucket", "a.zip", false),
+        ("https://s3.amazonaws.com/openneuro.org/ds000001/", .amazon(region: nil), "openneuro.org", "ds000001/", true),
+        ("https://s3.af-south-1.amazonaws.com/deafrica-landsat", .amazon(region: "af-south-1"), "deafrica-landsat", "", true),
+        ("https://openneuro.org.s3.amazonaws.com/ds000001/a%20b.txt", .amazon(region: nil), "openneuro.org", "ds000001/a b.txt", false),
+        // Pages to look around in a bucket.
+        ("https://noaa-goes16.s3.amazonaws.com/index.html", .amazon(region: nil), "noaa-goes16", "", true),
+        ("https://noaa-goes16.s3.amazonaws.com/index.html#ABI-L1b-RadC/2023/", .amazon(region: nil), "noaa-goes16", "ABI-L1b-RadC/2023/", true),
+        ("https://noaa-goes16.s3.amazonaws.com/index.html#/ABI-L1b-RadC%2F2023", .amazon(region: nil), "noaa-goes16", "ABI-L1b-RadC/2023", true),
+        ("https://commondatastorage.googleapis.com/chromium-browser-snapshots/index.html?prefix=Mac_Arm/", .google, "chromium-browser-snapshots", "Mac_Arm/", true),
+        ("https://a-bucket.s3.amazonaws.com/?prefix=a/b/&delimiter=/", .amazon(region: nil), "a-bucket", "a/b/", true),
+        // Google.
+        ("https://storage.googleapis.com/gcp-public-data-landsat/LC08/01/", .google, "gcp-public-data-landsat", "LC08/01/", true),
+        ("https://flutter_infra_release.storage.googleapis.com/a.zip", .google, "flutter_infra_release", "a.zip", false),
+        ("https://storage.cloud.google.com/a-bucket/a.zip", .google, "a-bucket", "a.zip", false),
+        ("https://console.cloud.google.com/storage/browser/gcp-public-data-landsat", .google, "gcp-public-data-landsat", "", true),
+        ("https://console.cloud.google.com/storage/browser/gcp-public-data-landsat/LC08/01;tab=objects?prefix=&forceOnObjectsSortingFiltering=false", .google, "gcp-public-data-landsat", "LC08/01", true),
+        ("https://console.cloud.google.com/storage/browser/_details/a-bucket/a/b.zip;tab=live_object", .google, "a-bucket", "a/b.zip", false),
+    ] as [(String, BucketLink.Service, String, String, Bool)])
+    func understands(link: String, service: BucketLink.Service, bucket: String, key: String, isFolder: Bool) throws {
+        let address = try #require(URL(string: link))
+        let place = try #require(BucketLink(address))
+        #expect(place.service == service)
+        #expect(place.bucket == bucket)
+        #expect(place.key == key)
+        #expect(place.isFolder == isFolder)
+    }
+
+    @Test(arguments: [
+        // These are good for one file only, and only the way they are.
+        "https://a-bucket.s3.amazonaws.com/a.zip?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=1234",
+        "https://a-bucket.s3.amazonaws.com/a.zip?AWSAccessKeyId=A&Expires=1&Signature=x%2By",
+        "https://storage.googleapis.com/a-bucket/a.zip?X-Goog-Algorithm=GOOG4&X-Goog-Signature=1234",
+        "https://a-bucket.s3.amazonaws.com/a.zip?versionId=1234",
+        "https://storage.googleapis.com/storage/v1/b/a-bucket/o/a.zip?alt=media",
+        "https://storage.googleapis.com/download/storage/v1/b/a-bucket/o/a.zip?alt=media",
+        // Something else.
+        "https://a-bucket.s3-website-us-east-1.amazonaws.com/", "https://s3.amazonaws.com/", "https://storage.googleapis.com/",
+        "https://aws.amazon.com/s3/", "https://console.cloud.google.com/storage/overview", "https://cloud.google.com/storage",
+        "https://s3.amazonaws.com.example.com/a-bucket/", "https://example.com/s3.amazonaws.com/a.zip", "ftp://a-bucket.s3.amazonaws.com/a.zip",
+        "https://firebasestorage.googleapis.com/v0/b/a-bucket/o/a.zip?alt=media",
+    ])
+    func leavesOtherLinksAlone(link: String) throws {
+        let address = try #require(URL(string: link))
+        #expect(BucketLink(address) == nil)
+    }
+
+    /// Whatever works stays as it was pasted.
+    @Test(arguments: [
+        ("https://a-bucket.s3.amazonaws.com/a+b%20c.zip", nil, false),
+        ("https://s3.amazonaws.com/a-bucket/a+b.zip", nil, false),
+        ("https://s3.amazonaws.com/with.dots/a.zip", nil, false),
+        ("https://a-bucket.s3-us-west-2.amazonaws.com/a.zip", nil, false),
+        ("https://a_bucket.storage.googleapis.com/a.zip", nil, false),
+        ("https://storage.googleapis.com/a-bucket/a+b.zip", nil, false),
+        // No certificate fits this one.
+        ("https://with.dots.s3.us-west-2.amazonaws.com/a.zip", "https://s3.us-west-2.amazonaws.com/with.dots/a.zip", false),
+        // These want everyone to sign in, even for public files.
+        ("https://storage.cloud.google.com/a-bucket/a%2Bb.zip", "https://storage.googleapis.com/a-bucket/a%2Bb.zip", true),
+        ("https://console.cloud.google.com/storage/browser/_details/a-bucket/a/b.zip;tab=live_object", "https://storage.googleapis.com/a-bucket/a/b.zip", true),
+    ] as [(String, String?, Bool)])
+    func asksForAFileAtTheRightAddress(link: String, address: String?, isGooglesPage: Bool) throws {
+        let link = try #require(URL(string: link)), place = try #require(BucketLink(link))
+        #expect(place.address(for: link).absoluteString == address ?? link.absoluteString)
+        #expect(link.isGoogleCloudPage == isGooglesPage)
+    }
+
+    @Test(arguments: [
+        ("s3://1000genomes/release/20130502/", ["https://1000genomes.s3.amazonaws.com/release/20130502/"]),
+        ("s3://1000genomes", ["https://1000genomes.s3.amazonaws.com/"]),
+        ("  gs://gcp-public-data-landsat/LC08/\n", ["https://storage.googleapis.com/gcp-public-data-landsat/LC08/"]),
+        // This name looks like a website, and its certificate wouldn't fit in front.
+        ("s3://openneuro.org/ds000001/", ["https://s3.amazonaws.com/openneuro.org/ds000001/"]),
+        // Any sign can be in a name.
+        ("s3://a-bucket/a b+c#d?e&f%g=ü.zip", ["https://a-bucket.s3.amazonaws.com/a%20b%2Bc%23d%3Fe%26f%25g%3D%C3%BC.zip"]),
+        // The way people have them in commands and texts.
+        ("aws s3 cp s3://a-bucket/a.zip . --no-sign-request", ["https://a-bucket.s3.amazonaws.com/a.zip"]),
+        ("aws s3 sync \"s3://a-bucket/my files/\" . --no-sign-request", ["https://a-bucket.s3.amazonaws.com/my%20files/"]),
+        ("s3://a-bucket/a/ --no-sign-request", ["https://a-bucket.s3.amazonaws.com/a/"]),
+        ("gsutil -m cp -r gs://a-bucket/a/* .", ["https://storage.googleapis.com/a-bucket/a/"]),
+        ("gs://a-bucket/**", ["https://storage.googleapis.com/a-bucket/"]),
+        ("s3://a-bucket/a*", ["https://a-bucket.s3.amazonaws.com/a%2A"]),
+        ("S3://a-bucket/a.zip", ["https://a-bucket.s3.amazonaws.com/a.zip"]),
+        ("s3a://a-bucket/a.parquet", ["https://a-bucket.s3.amazonaws.com/a.parquet"]),
+        ("The data is in gs://a-bucket/a/, or s3://b-bucket/b.csv.", ["https://storage.googleapis.com/a-bucket/a/", "https://b-bucket.s3.amazonaws.com/b.csv"]),
+        ("https://example.com/1.zip s3://a-bucket/2.zip https://example.com/3.zip",
+         ["https://example.com/1.zip", "https://a-bucket.s3.amazonaws.com/2.zip", "https://example.com/3.zip"]),
+        ("s3://a-bucket/1.zip\ns3://a-bucket/2.zip\ns3://a-bucket/1.zip", ["https://a-bucket.s3.amazonaws.com/1.zip", "https://a-bucket.s3.amazonaws.com/2.zip"]),
+        ("s3://", []), ("s3://ab", []), ("logs://a-bucket/a", []),
+    ])
+    func findsLinksInText(text: String, links: [String]) {
+        #expect(webLinks(in: text).map(\.absoluteString) == links)
+    }
+
+    /// What someone has pasted comes back when the app asks about it later.
+    @Test func webAddressesLeadBack() throws {
+        for (service, bucket) in [(.amazon(region: nil), "a-bucket"), (.amazon(region: "af-south-1"), "with.dots"), (.google, "a_bucket")]
+            as [(BucketLink.Service, String)] {
+            for key in ["", "a/", "a/b.zip", "a b+c#d?e&f%20g=ü/ß.zip", "/starts/with/a slash/", "a//b"] {
+                let place = BucketLink(service: service, bucket: bucket, key: key)
+                #expect(BucketLink(place.link(to: key)) == place)
+            }
+        }
+    }
+
+    @Test func readsTheAnswers() throws {
+        let amazon = try #require(BucketPage(Data("""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>a-bucket</Name><Prefix>a/</Prefix>
+            <NextContinuationToken>1x/+==</NextContinuationToken><KeyCount>5</KeyCount><MaxKeys>1000</MaxKeys><IsTruncated>true</IsTruncated>
+            <Contents><Key>a/</Key><LastModified>2020-08-21T20:24:12.000Z</LastModified><Size>0</Size></Contents>
+            <Contents><Key>a/Tom &amp; Jerry &lt;1&gt;.zip</Key><ETag>&quot;d41d&quot;</ETag><Size>12345678901</Size>
+            <Owner><ID>7</ID></Owner><StorageClass>STANDARD</StorageClass></Contents>
+            <Contents><Key>a/2020_$folder$</Key><Size>0</Size></Contents>
+            <CommonPrefixes><Prefix>a/b c/</Prefix></CommonPrefixes><CommonPrefixes><Prefix>a/ü/</Prefix></CommonPrefixes>
+            </ListBucketResult>
+            """.utf8)))
+        #expect(amazon.files == [.init(key: "a/Tom & Jerry <1>.zip", size: 12_345_678_901)])
+        #expect(amazon.folders == ["a/b c/", "a/ü/"])
+        #expect(amazon.next == "1x/+==")
+
+        let google = try #require(BucketPage(Data("""
+            <?xml version='1.0' encoding='UTF-8'?><ListBucketResult xmlns='http://doc.s3.amazonaws.com/2006-03-01'><Name>b</Name>\
+            <Prefix></Prefix><KeyCount>1</KeyCount><IsTruncated>false</IsTruncated><Contents><Key>大学.pdf</Key><Generation>1</Generation>\
+            <Size>7</Size></Contents></ListBucketResult>
+            """.utf8)))
+        #expect(google.files == [.init(key: "大学.pdf", size: 7)])
+        #expect(google.next == nil)
+
+        for other in ["", "<Error><Code>AccessDenied</Code></Error>", "<html><body>Hello</body></html>", "<ListBucketResult><Contents>"] {
+            #expect(BucketPage(Data(other.utf8)) == nil)
+        }
+    }
+}
+
+/// The test server stands in for a bucket.
+@MainActor @Suite struct BucketTests {
+    /// Everything under /pub is a file there, whatever its name.
+    private func pretend(_ it: Setup) {
+        let address = it.link("pub/")
+        it.sites.bucketLink = { link in
+            guard link.path().hasPrefix("/pub") else { return nil }
+            return BucketLink(service: .other(address), bucket: "a-bucket", key: String(link.path(percentEncoded: false).dropFirst(5)))
+        }
+    }
+
+    /// The files behind a link, which has to be for a folder.
+    private func fileList(behind path: String, _ it: Setup) async throws -> FileList {
+        guard case .files(let list) = try await it.sites.lookUp(it.link(path)) else {
+            Issue.record("It should be a folder")
+            throw CancellationError()
+        }
+        return list
+    }
+
+    private func answer(files: [(String, Int)] = [], folders: [String] = [], next: String? = nil) -> TestServer.Page {
+        .init("""
+            <ListBucketResult><IsTruncated>\(next != nil)</IsTruncated>\(next.map { "<NextContinuationToken>\($0)</NextContinuationToken>" } ?? "")
+            \(files.map { "<Contents><Key>\($0.0.replacing("&", with: "&amp;"))</Key><Size>\($0.1)</Size></Contents>" }.joined())
+            \(folders.map { "<CommonPrefixes><Prefix>\($0)</Prefix></CommonPrefixes>" }.joined())</ListBucketResult>
+            """, type: "application/xml")
+    }
+
+    private func address(_ prefix: String, isOneLevel: Bool = false, after next: String? = nil) -> String {
+        "/pub/?list-type=2&max-keys=1000&prefix=\(prefix)" + (isOneLevel ? "&delimiter=%2F" : "") + (next.map { "&continuation-token=\($0)" } ?? "")
+    }
+
+    @Test func aFolderArrivesWithAllItsNames() async throws {
+        try await withSetup { it in
+            pretend(it)
+            let size = it.server.file.count
+            let pages = [address("my%20data%2F"): answer(files: [
+                ("my data/", 0), ("my data/a b+c#d?e&f%g=ü.zip", size), ("my data/2026/01/x.zip", size), ("my data/2026/02/x.zip", size),
+            ])]
+            it.server.change { $0.pages = pages }
+            it.list.add(it.link("pub/my data/"), to: it.folder)
+            #expect(try await it.waitForEnd() == .hasFiles)
+            let id = try it.download.id, list = try #require(it.list.fileLists[id])
+            #expect(list.title == "a-bucket/my data")
+            #expect(list.folder == "my data")
+            #expect(list.files.map(\.path) == ["a b+c#d?e&f%g=ü.zip", "2026/01/x.zip", "2026/02/x.zip"])
+            #expect(list.files.allSatisfy { $0.size == Int64(size) })
+            #expect(list.folders.isEmpty && !list.hasMore)
+
+            it.list.add(list.files, from: list, to: it.folder.appending(path: "my data", directoryHint: .isDirectory), for: id)
+            try await wait(for: "all to finish") { it.list.downloads.allSatisfy(\.isFinished) }
+            #expect(it.server.requests.contains { $0.path == "/pub/my%20data/a%20b%2Bc%23d%3Fe%26f%25g%3D%C3%BC.zip" })
+            #expect(FileManager.default.subpaths(atPath: it.folder.path())?.sorted() == [
+                "my data", "my data/2026", "my data/2026/01", "my data/2026/01/x.zip", "my data/2026/02", "my data/2026/02/x.zip",
+                "my data/a b+c#d?e&f%g=ü.zip",
+            ])
+        }
+    }
+
+    @Test func opensABigBucketFolderByFolder() async throws {
+        try await withSetup { it in
+            pretend(it)
+            let pages = [
+                address(""): answer(files: [("2025/01/a.zip", 1)], next: "all"),
+                address("", isOneLevel: true): answer(files: [("readme.txt", 5)], folders: ["2025/"], next: "1/+"),
+                address("", isOneLevel: true, after: "1%2F%2B"): answer(files: [("zoo.txt", 6)], folders: ["2026/"]),
+                address("2026%2F"): answer(files: [("2026/01/a.zip", 7), ("2026/b.zip", 8)]),
+            ]
+            it.server.change { $0.pages = pages }
+            let list = try await fileList(behind: "pub/", it)
+            #expect(list.title == "a-bucket" && list.folder == "a-bucket")
+            #expect(list.files.map(\.path) == ["readme.txt", "zoo.txt"])
+            #expect(list.folders.map(\.path) == ["2025", "2026"])
+            #expect(!list.hasMore)
+
+            // The names go on from where someone has begun, so that all files keep their place.
+            let inside = try await it.sites.open(list.folders[1])
+            #expect(inside.title == "a-bucket/2026")
+            #expect(inside.files.map(\.path) == ["2026/01/a.zip", "2026/b.zip"])
+            #expect(inside.files[0].link == it.link("pub/2026/01/a.zip"))
+        }
+    }
+
+    /// Names can begin with a "/", or have two in a row.
+    @Test func aFolderCanHaveNoName() async throws {
+        try await withSetup { it in
+            pretend(it)
+            let pages = [
+                address(""): answer(files: [("/data/a.zip", 1)], next: "all"),
+                address("", isOneLevel: true): answer(folders: ["/", "b/"]),
+                address("%2F"): answer(files: [("/data/a.zip", 1), ("/data//b.zip", 2)]),
+            ]
+            it.server.change { $0.pages = pages }
+            let list = try await fileList(behind: "pub/", it)
+            #expect(list.folders.map(\.path) == ["", "b"])
+            let inside = try await it.sites.open(list.folders[0])
+            #expect(inside.files.map(\.path) == ["data/a.zip", "data//b.zip"])
+            #expect(inside.files.map { $0.link.path() } == ["/pub//data/a.zip", "/pub//data//b.zip"])
+        }
+    }
+
+    @Test func stopsBeforeItGetsTooLong() async throws {
+        try await withSetup { it in
+            pretend(it)
+            it.server.change { [page = answer(files: [("a.zip", 1)], next: "again")] in $0.pages["/pub/"] = page }
+            let list = try await fileList(behind: "pub/", it)
+            #expect(list.files.count == 10)
+            #expect(list.hasMore)
+        }
+    }
+
+    @Test func aFileStaysAFile() async throws {
+        try await withSetup { it in
+            pretend(it)
+            it.list.add(it.link("pub/data"), to: it.folder)
+            try await it.expectFile()
+            #expect(!it.server.requests.contains { $0.path.contains("list-type") })
+        }
+    }
+
+    /// Nobody can tell from "…/data" whether that is a file or a folder.
+    @Test func looksForAFolderIfThereIsNoFile() async throws {
+        try await withSetup { it in
+            it.sites.bucketLink = { [address = it.link("nothing/")] in BucketLink(service: .other(address), bucket: "a-bucket", key: $0.lastPathComponent) }
+            it.server.change { [page = answer(files: [("data/a.zip", 1)]), empty = answer()] in
+                $0.pages["/nothing/?list-type=2&max-keys=1000&prefix=data%2F"] = page
+                $0.pages["/nothing/?list-type=2&max-keys=1000&prefix=empty%2F"] = empty
+            }
+            let list = try await fileList(behind: "nothing/data", it)
+            #expect(list.files.map(\.path) == ["a.zip"])
+            await #expect(throws: LinkProblem.notFound) { _ = try await it.sites.lookUp(it.link("nothing/empty")) }
+            await #expect(throws: LinkProblem.notFound) { _ = try await it.sites.lookUp(it.link("nothing/else")) }
+        }
+    }
+
+    @Test func aBreakdownIsNoReasonToLookForAFolder() async throws {
+        try await withSetup { it in
+            pretend(it)
+            it.server.change { $0.outage = "503 Service Unavailable" }
+            await #expect(throws: LinkProblem.siteError(503)) { _ = try await it.sites.lookUp(it.link("pub/data")) }
+            #expect(it.server.requests.count == 1)
+        }
+    }
+
+    @Test func saysIfABucketKeepsItsFilesToItself() async throws {
+        try await withSetup { it in
+            pretend(it)
+            it.server.change { $0.outage = "403 Forbidden" }
+            it.list.add(it.link("pub/data/"), to: it.folder)
+            let reason = try await it.waitForFailure()
+            #expect(reason == LinkProblem.notListed.localizedDescription)
+            // About a single file, there is nothing new to say. The page of the test server asks for a sign-in.
+            let target = try await it.sites.lookUp(it.link("pub/data.zip"))
+            #expect(target == .signIn)
+        }
+    }
+}
