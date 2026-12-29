@@ -140,7 +140,7 @@ struct VersionsView: View {
                 else if site.versions == .macOS { try await macInstallers() }
                 else { try await xcodeVersions() }
         } catch {
-            if Task.isCancelled { return }
+            if await app.replaceList(of: site, for: device) || Task.isCancelled { return }
             versions = []
             problem = error.localizedDescription
         }

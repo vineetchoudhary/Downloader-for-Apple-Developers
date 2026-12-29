@@ -357,3 +357,30 @@ import TestServer
         #expect(address?.absoluteString == place.map { "https://api.ipsw.me/v4/ipsw/" + $0 })
     }
 }
+
+/// The site's own page can stand in for a list that isn't available, but only if it is there.
+@MainActor @Suite struct MissingListTests {
+    @Test(arguments: [
+        ("200 OK", true), ("401 Unauthorized", true), ("403 Forbidden", true), ("404 Not Found", false),
+        ("500 Internal Server Error", false), ("503 Service Unavailable", false),
+    ])
+    func looksWhetherAPageIsThere(answer: String, isThere: Bool) async throws {
+        let server = try await TestServer()
+        server.change { $0.outage = answer }
+        #expect(await SiteList(builtIn: [], savedAt: nil).canOpen(server.address) == isThere)
+    }
+
+    @Test func noticesThatNobodyAnswers() async throws {
+        let server = try await TestServer()
+        server.change { $0.isDown = true }
+        let sites = SiteList(builtIn: [], savedAt: nil)
+        #expect(await sites.canOpen(server.address) == false)
+        #expect(await sites.canOpen(URL(string: "http://no-such-host.invalid/")!) == false)
+    }
+
+    @Test func anEmptyListIsNotTheRightOne() throws {
+        #expect(throws: URLError.self) { try full(xcodeVersions(in: Data("[]".utf8))) }
+        #expect(throws: URLError.self) { try full(appleDevices(in: Data("[]".utf8))) }
+        #expect(try full([1]) == [1])
+    }
+}

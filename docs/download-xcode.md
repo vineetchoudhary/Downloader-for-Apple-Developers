@@ -47,7 +47,7 @@ Not with the link alone. Apple only gives the file to people who are signed in, 
 
 ### Where does the list come from?
 
-From [xcodereleases.com](https://xcodereleases.com), where developers keep track of every version. Apple's own list only opens after a sign-in. The files always come from Apple, and the app checks Apple's signature on them.
+From [xcodereleases.com](https://xcodereleases.com), where developers keep track of every version. Apple's own list only opens after a sign-in. If xcodereleases.com can't be reached, the app opens Apple's page instead, and you choose the version there. The files always come from Apple, and the app checks Apple's signature on them.
 
 ### Where are the other tools?
 

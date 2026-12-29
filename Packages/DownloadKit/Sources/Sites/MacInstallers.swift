@@ -3,7 +3,7 @@ import Foundation
 
 /// All installers for macOS that Apple offers, the newest first. This is the same list that Software Update uses.
 public func macInstallers() async throws -> [AppleVersion] {
-    let session = URLSession(cookies: nil, timeout: 20)
+    let session = URLSession(cookies: nil, timeout: patience)
     defer { session.finishTasksAndInvalidate() }
     let offers = try await macOffers(from: catalogs(for: ProcessInfo.processInfo.operatingSystemVersion.majorVersion), in: session)
     // What each of them is called is in a file of its own.
@@ -16,8 +16,7 @@ public func macInstallers() async throws -> [AppleVersion] {
         }
         return await group.reduce(into: []) { if let version = $1 { $0.append(version) } }
     }
-    if versions.isEmpty { throw URLError(.cannotParseResponse) }
-    return sorted(versions)
+    return try full(sorted(versions))
 }
 
 /// Where Apple's list is, the best place first. Every new macOS gets a list of its own that also has the older ones.

@@ -14,6 +14,10 @@ If macOS says that `Downloader.app` will damage your computer, that's version 2.
 - **Hugging Face gives out files over 50 GB only through its own command, hf.** The guide to Hugging Face models shows [how to use it](download-hugging-face-models.md#with-the-hf-command).
 - **The site has too much to do right now.** It turned the app away even with a single connection. The app [tries again](usage.md#when-a-site-has-a-problem) by itself for about four hours. If it still says this in red after that, try again later.
 
+## The list isn't available
+
+Usually, the app opens the site's own page when its list can't be loaded. If it says **The List Isn't Available**, that page couldn't be reached either. Check your internet connection, and click **Try Again**.
+
 ## Signing in doesn't work
 
 **Sign in with Google** can't work inside the app. The other limits are under [What doesn't work](sites.md#what-doesnt-work).

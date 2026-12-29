@@ -96,7 +96,7 @@ public struct AppleDevice: Sendable, Hashable, Identifiable {
 
 /// All devices, the newest of each kind first. People who follow what Apple publishes keep this list, and the next two.
 public func appleDevices() async throws -> [AppleDevice] {
-    try appleDevices(in: await answer(from: ipsw.appending(path: "devices")))
+    try full(appleDevices(in: await answer(from: ipsw.appending(path: "devices"))))
 }
 
 /// All versions for a device, the newest first. Empty if Apple only updates it over the air.
@@ -108,13 +108,22 @@ public func systemVersions(for device: AppleDevice) async throws -> [AppleVersio
 
 /// All versions of Xcode, the newest first.
 public func xcodeVersions() async throws -> [AppleVersion] {
-    try xcodeVersions(in: await answer(from: URL(string: "https://xcodereleases.com/data.json")!))
+    try full(xcodeVersions(in: await answer(from: URL(string: "https://xcodereleases.com/data.json")!)))
 }
 
 private let ipsw = URL(string: "https://api.ipsw.me/v4")!
 
+/// How long to wait for a list, in seconds. Then the site's own page can stand in for it.
+let patience: TimeInterval = 10
+
+/// A list without anything in it isn't the right one.
+func full<Entry>(_ list: [Entry]) throws -> [Entry] {
+    if list.isEmpty { throw URLError(.cannotParseResponse) }
+    return list
+}
+
 private func answer(from address: URL) async throws -> Data {
-    let session = URLSession(cookies: nil, timeout: 20)
+    let session = URLSession(cookies: nil, timeout: patience)
     defer { session.finishTasksAndInvalidate() }
     return try await answer(from: address, in: session)
 }

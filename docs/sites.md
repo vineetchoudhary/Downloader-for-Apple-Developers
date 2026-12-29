@@ -35,6 +35,8 @@ The buttons at the top help you with the page. Point at one to see what it does:
 
 The files for Xcode and for all devices come straight from Apple. The lists themselves are kept by [xcodereleases.com](https://xcodereleases.com) and [ipsw.me](https://ipsw.me), which learns the models you look at. The list of macOS installers is Apple's own.
 
+If a list can't be loaded, for example because xcodereleases.com is down, the app opens the site's own page instead. A bar above the page says so, and **Try Again** there leads back to the list.
+
 ## Restore a device
 
 To set up an iPhone, iPad or another device again, you need a file with its system. Choose **ipsw.me** in the sidebar, and pick the device. The list shows which versions Apple still lets you install.

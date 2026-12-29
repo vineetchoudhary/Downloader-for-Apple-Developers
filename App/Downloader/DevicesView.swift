@@ -4,6 +4,7 @@ import SwiftUI
 /// All devices that there are system files for.
 struct DevicesView: View {
     let site: Site
+    @Environment(AppModel.self) private var app
     @State private var devices: [AppleDevice] = []
     @State private var problem: String?
     @State private var isLoading = true
@@ -99,7 +100,7 @@ struct DevicesView: View {
         do {
             devices = try await appleDevices()
         } catch {
-            if Task.isCancelled { return }
+            if await app.replaceList(of: site, for: nil) || Task.isCancelled { return }
             problem = error.localizedDescription
         }
         isLoading = false
@@ -174,7 +175,7 @@ struct WebsiteButton: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        SwitchButton(title: "Switch to Web Page", symbol: "globe") { app.openWebsites.insert(site.id) }
+        SwitchButton(title: "Switch to Web Page", symbol: "globe") { app.showWebsite(of: site.id) }
             .help("Open \(site.homePage.shortHost)")
     }
 }

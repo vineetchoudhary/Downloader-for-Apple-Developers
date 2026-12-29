@@ -64,6 +64,16 @@ extension SiteList {
         return .file(RemoteFile(response, at: page, from: link, headers: jar.headers(for: page, referer: referer)))
     }
 
+    /// Whether a page is there right now. One that first wants to know who is asking counts, too.
+    public func canOpen(_ page: URL) async -> Bool {
+        let session = URLSession(cookies: nil, timeout: 5)
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: page)
+        request.setValue(SiteBrowser.userAgent, forHTTPHeaderField: "User-Agent")
+        guard let status = (try? await session.bytes(for: request))?.1 as? HTTPURLResponse else { return false }
+        return status.statusCode < 400 || [401, 403].contains(status.statusCode)
+    }
+
     /// Whether a file that the browser found can be fetched a second time. Some links work only once.
     func canFetchAgain(_ file: RemoteFile) async -> Bool {
         let session = URLSession(cookies: nil, timeout: 10)

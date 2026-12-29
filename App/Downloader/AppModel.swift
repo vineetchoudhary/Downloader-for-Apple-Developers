@@ -33,7 +33,13 @@ final class AppModel {
     }
 
     var selection: Selection? = .all {
-        didSet { if selection != waiting.map({ .site($0.site) }) { waiting = nil } }
+        didSet {
+            if selection != waiting.map({ .site($0.site) }) { waiting = nil }
+            // Whoever comes back after a while gets the list again, if it is there by then.
+            if selection != oldValue, case .site(let id) = selection, let since = missingLists[id], since.timeIntervalSinceNow < -600 {
+                showList(of: id)
+            }
+        }
     }
     /// The selected rows of the list, which are downloads and batches.
     var selected: Set<UUID> = []
@@ -59,7 +65,9 @@ final class AppModel {
     var preview: URL?
     var previews: [URL] = []
     /// Sites that show their own pages instead of the list of versions.
-    var openWebsites: Set<Site.ID> = []
+    private(set) var openWebsites: Set<Site.ID> = []
+    /// Those that only do so because the list couldn't be loaded, and since when.
+    private(set) var missingLists: [Site.ID: Date] = [:]
 
     @ObservationIgnored private let notifier = Notifier()
     @ObservationIgnored private var browsers: [Site.ID: SiteBrowser] = [:]
@@ -244,7 +252,7 @@ final class AppModel {
             Site(name: download.link.shortHost, homePage: URL(string: "/", relativeTo: download.link)!.absoluteURL)
         )
         browser(for: site, startingAt: download.link)
-        openWebsites.insert(site.id)
+        showWebsite(of: site.id)
         waiting = (download.id, site.id)
         selection = .site(site.id)
     }
@@ -268,12 +276,41 @@ final class AppModel {
         return browser
     }
 
+    /// Shows a site's own pages, even if the app has a list for it.
+    func showWebsite(of site: Site.ID) {
+        openWebsites.insert(site)
+        missingLists[site] = nil
+    }
+
+    /// Shows the app's list for a site again.
+    func showList(of site: Site.ID) {
+        openWebsites.remove(site)
+        missingLists[site] = nil
+    }
+
+    /// Opens a site's own page because the list couldn't be loaded.
+    ///
+    /// - Parameter device: The one that the list was for, if any.
+    /// - Returns: False if the page isn't there either, for example because this Mac is offline.
+    func replaceList(of site: Site, for device: AppleDevice?) async -> Bool {
+        // Each device has a page of its own.
+        for page in [device.map { site.homePage.appending(component: $0.identifier) }, site.homePage].compactMap(\.self) {
+            guard await sites.canOpen(page), !Task.isCancelled else { continue }
+            // Someone may have left a page open there.
+            if device != nil || browsers[site.id]?.address == nil { browser(for: site, startingAt: page) }
+            showWebsite(of: site.id)
+            missingLists[site.id] = .now
+            return true
+        }
+        return false
+    }
+
     private func start(_ file: RemoteFile, startedAs own: BrowserDownload?, from site: Site) {
         let waiting = waiting?.site == site.id ? waiting?.download : nil
         downloads.add(file, startedAs: own, from: site, to: folder(for: site), isSorted: !hasOwnFolder(site), for: waiting)
         selection = .all
         // The page was only open to sign in.
-        if waiting != nil { openWebsites.remove(site.id) }
+        if waiting != nil { showList(of: site.id) }
         if preferences.notifies { notifier.askForPermission() }
     }
 
@@ -303,7 +340,7 @@ final class AppModel {
     func remove(_ site: Site) {
         if selection == .site(site.id) { selection = .all }
         browsers[site.id] = nil
-        openWebsites.remove(site.id)
+        showList(of: site.id)
         setFolder(nil, for: site)
         Task { await sites.remove(site) }
     }
