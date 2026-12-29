@@ -73,7 +73,7 @@ struct Chosen {
     /// Takes them off the list, too. An app that came out of an archive stays, because someone may be using it.
     func moveToTrash() {
         let finished = finished
-        let files = items(from: finished, as: \.file, sparesOthers: true).filter(\.exists)
+        let files = items(from: finished, as: \.ownItem, sparesOthers: true).filter(\.exists)
         if files.isEmpty { return sayThatTheyAreGone() }
         NSWorkspace.shared.recycle(files) { [app] _, problem in
             Task { @MainActor in
@@ -131,7 +131,7 @@ struct Chosen {
     var canCopyCommand: Bool { downloads.count == 1 && downloads[0].hasOwnLink }
     var canCheck: Bool {
         guard downloads.count == 1, let download = downloads.first else { return false }
-        return download.isFinished || download.hasOwnLink && !download.isInFinalStep
+        return download.isFinished ? !download.hasOnlyContents : download.hasOwnLink && !download.isInFinalStep
     }
     var canStopFinalStep: Bool { downloads.contains(where: \.isInFinalStep) }
 
@@ -225,6 +225,9 @@ extension Download {
     nonisolated var item: URL? {
         if let unpackedItem, unpackedItem.exists { unpackedItem } else { file }
     }
+
+    /// What the app has made: the file, or what was in it if the archive is in the Trash.
+    nonisolated fileprivate var ownItem: URL? { hasOnlyContents ? unpackedItem : file }
 
     /// The disk that the file was saved on, if it isn't connected. Nobody knows then whether the file is still there.
     nonisolated var missingDisk: String? {

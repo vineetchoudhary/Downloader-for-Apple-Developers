@@ -59,6 +59,8 @@ private struct GeneralSettings: View {
                     .help("After 1, 5 and 15 minutes, and then every half hour, for about four hours")
                 Toggle("Unpack Xcode", isOn: $app.preferences.unpacksXcode)
                     .help("Only after a check of Apple's signature")
+                Toggle("Unpack ZIP files", isOn: $app.preferences.unpacksZIP)
+                    .help("And move the archive to the Trash. Files that you choose together stay as they are.")
             }
             Section {
                 NumberRow(title: "Downloads at once", value: $app.preferences.downloadsAtOnce, range: 1...20)

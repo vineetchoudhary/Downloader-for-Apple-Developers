@@ -14,6 +14,8 @@ public struct DownloadSettings: Sendable, Equatable {
     public var keepsMacAwake = true
     /// Whether Xcode is unpacked once it has arrived. That includes a check of Apple's signature.
     public var unpacksXcode = true
+    /// Whether a ZIP file is unpacked once it has arrived, and then moved to the Trash.
+    public var unpacksZIP = false
     /// Whether a download that failed tries again by itself, if that could help.
     public var triesAgain = true
     /// Where sorted downloads go, by what kind of file they are. Other kinds stay in the usual folder.

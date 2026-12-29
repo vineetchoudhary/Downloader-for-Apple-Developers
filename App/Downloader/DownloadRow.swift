@@ -56,7 +56,7 @@ struct DownloadRow: View {
         case .queued: facts(download.isPreferred == true ? "Next in line" : "Waiting for other downloads")
         case .scheduled: facts(startText(app.downloads.quietUntil))
         case .checking, .comparing: facts("Checking the file…")
-        case .unpacking: facts("Checking Apple's signature and unpacking…")
+        case .unpacking: facts(download.isZIP ? "Unpacking…" : "Checking Apple's signature and unpacking…")
         case .offline: facts("Waiting for the connection…")
         case .retrying(let reason, let date):
             Label("\(reason) Tries again at \(date.formatted(date: .omitted, time: .shortened)).", systemImage: "clock.arrow.circlepath")
@@ -95,6 +95,9 @@ struct DownloadRow: View {
                     Label(remark, systemImage: "exclamationmark.triangle.fill")
                         .colored(.orange)
                         .lineLimit(2)
+                } else if download.hasOnlyContents {
+                    Text("·")
+                    Text("Unpacked")
                 } else if app.sites.site(withID: download.siteID)?.versions == .macOS, size != .small {
                     // What Apple offers is a package, and all it does is to bring this app.
                     Text("·")

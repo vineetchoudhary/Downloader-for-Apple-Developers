@@ -135,6 +135,8 @@ public struct Download: Identifiable, Sendable, Codable {
         return problems.contains { $0.localizedDescription == reason }
     }
 
+    public var isZIP: Bool { name.lowercased().hasSuffix(".zip") }
+
     /// Whether someone can decide that the file is good in spite of its checksum.
     public var canKeepAnyway: Bool {
         if case .failed = state { differsFromList == true } else { false }
@@ -149,6 +151,9 @@ public struct Download: Identifiable, Sendable, Codable {
     public var unpackedItem: URL? {
         isFinished ? unpackedName.map { folder.appending(path: $0) } : nil
     }
+
+    /// Whether the archive went to the Trash after it was unpacked. Those that Apple has signed stay.
+    public var hasOnlyContents: Bool { unpackedName != nil && isSignedByApple != true }
 
     var unfinishedFile: URL { folder.appending(path: name + unfinishedSuffix) }
     /// Where aria2 keeps track of which parts it has.

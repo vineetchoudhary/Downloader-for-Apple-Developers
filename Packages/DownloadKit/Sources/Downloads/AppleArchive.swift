@@ -123,7 +123,7 @@ extension SHA256.Digest {
 /// Runs programs side by side, each reading what the one before it writes. All of them stop when the task is cancelled.
 ///
 /// - Returns: How each of them ended, where 0 is good, and what they had to say.
-private func run(_ commands: [[String]], in folder: URL) async throws -> (statuses: [Int32], messages: String) {
+func run(_ commands: [[String]], in folder: URL) async throws -> (statuses: [Int32], messages: String) {
     let log = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     FileManager.default.createFile(atPath: log.path(percentEncoded: false), contents: nil)
     defer { try? FileManager.default.removeItem(at: log) }
