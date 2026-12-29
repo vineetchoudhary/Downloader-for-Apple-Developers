@@ -204,6 +204,14 @@ final class AppModel {
         }
     }
 
+    /// Shows the files that someone can choose from on a site's page.
+    func chooseFiles(from list: FileList, on site: Site) {
+        let waiting = waiting.flatMap { $0.site == site.id ? downloads[$0.download] : nil }
+        // They take the place of a link to that page. A file that only waits for a sign-in stays, because it may be
+        // partly here.
+        choice = Choice(list: list, site: site, download: waiting?.state == .needsChoice ? waiting?.id : nil)
+    }
+
     func add(_ files: [FileList.File], from choice: Choice, in folder: URL) {
         // A single file can go to the others of its kind, unless it belongs in a folder with other files.
         let isSorted = choice.list.folder == nil && !hasOwnFolder(choice.site)

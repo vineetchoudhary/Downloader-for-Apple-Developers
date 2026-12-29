@@ -97,7 +97,7 @@ struct BrowserView: View {
     private func chooseFiles() {
         Task {
             if let list = await browser?.filesOnPage() {
-                app.choice = AppModel.Choice(list: list, site: site)
+                app.chooseFiles(from: list, on: site)
             } else {
                 hasNoFiles = true
             }
