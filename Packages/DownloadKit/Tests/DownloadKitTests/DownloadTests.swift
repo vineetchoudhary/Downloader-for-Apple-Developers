@@ -174,6 +174,72 @@ import TestServer
         }
     }
 
+    /// Someone who comes back to the site would get the same file again and again, and never see a page.
+    @Test func aPageForSigningInIsNoneToComeBackTo() async throws {
+        try await withSetup(signInCookies: ["session"]) { it in
+            var files = 0
+            let browser = SiteBrowser(site: it.site, in: it.sites) { _, _ in files += 1 }
+            browser.open(it.link("page"))
+            try await wait(for: "the page") { browser.address?.path() == "/page" && !browser.view.isLoading }
+            browser.open(it.link("private"))
+            try await wait(for: "the file") { files == 1 }
+            #expect(browser.address?.path() == "/login")
+            browser.view.reload()
+            try await wait(for: "the same file") { files == 2 }
+
+            #expect(browser.isUsedUp)
+            #expect(browser.pageBefore == it.link("page"))
+            try await wait(for: "the list to notice the sign-in") { it.sites.visits[it.site.id] == .signedIn }
+            browser.open(it.link("page"))
+            try await wait(for: "the page") { browser.address?.path() == "/page" && !browser.view.isLoading }
+            #expect(!browser.isUsedUp)
+        }
+    }
+
+    /// Some sites have an address for signing in that says nothing about it.
+    @Test(arguments: [true, false])
+    func knowsWhatAPageWasOpenedFor(isToSignIn: Bool) async throws {
+        try await withSetup { it in
+            it.server.change {
+                $0.pages["/account"] = .init(
+                    "<form method=post action='/login?next=/private'></form><script>document.forms[0].submit()</script>", type: "text/html"
+                )
+            }
+            var hasFile = false
+            let browser = SiteBrowser(site: it.site, in: it.sites) { _, _ in hasFile = true }
+            browser.open(it.link("account"), toSignIn: isToSignIn)
+            try await wait(for: "the file") { hasFile }
+            #expect(browser.isUsedUp == isToSignIn)
+        }
+    }
+
+    @Test func comesBackToAPageWhereSomeoneClicked() async throws {
+        try await withSetup { it in
+            // The name of this page has "sso" in it, but nobody signs in here.
+            it.server.change {
+                $0.pages["/crossover"] = .init("<a href=/public>Get</a><script>document.links[0].click()</script>", type: "text/html")
+            }
+            var hasFile = false
+            let browser = SiteBrowser(site: it.site, in: it.sites) { _, _ in hasFile = true }
+            browser.open(it.link("crossover"), toSignIn: true)
+            try await wait(for: "the file") { hasFile }
+            #expect(!browser.isUsedUp)
+        }
+    }
+
+    /// Whoever is still signed in gets the file without seeing any page. There would be nothing to see later, either.
+    @Test func aLinkStraightToAFileLeavesNoPage() async throws {
+        try await withSetup { it in
+            var hasFile = false
+            let browser = SiteBrowser(site: it.site, in: it.sites) { _, _ in hasFile = true }
+            browser.open(it.link("public"))
+            try await wait(for: "the file") { hasFile }
+            #expect(browser.address == nil)
+            #expect(browser.isUsedUp)
+            #expect(browser.pageBefore == nil)
+        }
+    }
+
     @Test func passesOnOnlyTheCookiesASiteNeeds() async throws {
         try await withSetup(cookies: ["session"]) { it in
             let file = try await it.fileChosen(on: it.site.homePage)

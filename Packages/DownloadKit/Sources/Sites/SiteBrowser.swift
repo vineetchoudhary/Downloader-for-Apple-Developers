@@ -15,16 +15,21 @@ public final class SiteBrowser: NSObject, Identifiable {
     public var problem: String?
     /// A window that the page opened, for example to sign in with an account from another site.
     public private(set) var popup: SiteBrowser?
+    /// Whether the open page was only there to sign in, and has led to a file. It would do that again whenever it is
+    /// loaded, so it is no page to come back to. If the link led straight to the file, there isn't any page.
+    public private(set) var isUsedUp = false
 
     @ObservationIgnored private let site: Site
     @ObservationIgnored private let sites: SiteList
     @ObservationIgnored private let download: (RemoteFile, BrowserDownload?) -> Void
     @ObservationIgnored private weak var opener: SiteBrowser?
+    /// Whether the app has opened the link to a file here because that needs a sign-in.
+    @ObservationIgnored private var isToSignIn = false
     /// The steps since the last click, one for each place the site sent us on to.
     @ObservationIgnored private var trail: [WKNavigationAction] = []
     @ObservationIgnored private var lastStepInFrame: WKNavigationAction?
-    /// The requests that led to the download that is about to start.
-    @ObservationIgnored private var stepsToDownload: [URLRequest] = []
+    /// Those that led to the download that is about to start.
+    @ObservationIgnored private var stepsToDownload: [WKNavigationAction] = []
     @ObservationIgnored private var starting: Set<BrowserDownload> = []
 
     /// - Parameter download: Gets each file that someone chose. If only the browser itself can fetch it, the
@@ -51,8 +56,15 @@ public final class SiteBrowser: NSObject, Identifiable {
         view.allowsBackForwardNavigationGestures = true
     }
 
-    public func open(_ page: URL) {
+    /// - Parameter isToSignIn: Whether this is the link to a file that needs a sign-in, and not a page to look at.
+    public func open(_ page: URL, toSignIn isToSignIn: Bool = false) {
+        self.isToSignIn = isToSignIn
         view.load(URLRequest(url: page))
+    }
+
+    /// The last page before someone had to sign in, if there was any.
+    public var pageBefore: URL? {
+        view.backForwardList.backList.last { !$0.url.looksLikeSignIn }?.url
     }
 
     public func closePopup() {
@@ -75,7 +87,7 @@ public final class SiteBrowser: NSObject, Identifiable {
     ///
     /// - Returns: Where the browser should save it. Nil if it isn't needed for this.
     private func place(
-        for response: URLResponse, named name: String, in own: BrowserDownload, after requests: [URLRequest]
+        for response: URLResponse, named name: String, in own: BrowserDownload, after steps: [WKNavigationAction]
     ) async -> URL? {
         defer {
             starting.remove(own)
@@ -83,6 +95,12 @@ public final class SiteBrowser: NSObject, Identifiable {
             if address == nil { opener?.popup = nil }
         }
         guard let link = response.url else { return nil }
+        // Whoever has clicked on a link is on a page to choose from, whatever that is called.
+        isUsedUp = opener == nil && steps.first?.navigationType != .linkActivated
+            && (isToSignIn || address?.looksLikeSignIn ?? true)
+        // That page still asks for a sign-in, but by now someone has done that.
+        if isUsedUp { Task { [sites, site] in await sites.didOpen(nil, of: site) } }
+        let requests = steps.map(\.request)
         let request = requests.last { $0.url == link }
         let jar = await CookieJar(site: site, store: view.configuration.websiteDataStore)
         let headers = jar.headers(for: link, referer: request?.value(forHTTPHeaderField: "Referer"))
@@ -108,6 +126,8 @@ extension SiteBrowser: WKNavigationDelegate, WKUIDelegate {
     ) async -> WKNavigationActionPolicy {
         if action.targetFrame?.isMainFrame ?? true {
             trail.append(action)
+            // From here on, someone finds the way alone.
+            if action.navigationType == .linkActivated { isToSignIn = false }
         } else {
             lastStepInFrame = action
         }
@@ -129,7 +149,7 @@ extension SiteBrowser: WKNavigationDelegate, WKUIDelegate {
         guard response.isAttachment || !navigation.canShowMIMEType || steps.contains(where: \.shouldPerformDownload)
         else { return .allow }
         problem = nil
-        stepsToDownload = steps.map(\.request)
+        stepsToDownload = steps
         return .download
     }
 
@@ -144,6 +164,7 @@ extension SiteBrowser: WKNavigationDelegate, WKUIDelegate {
 
     public func webView(_ view: WKWebView, didCommit navigation: WKNavigation?) {
         address = view.url
+        isUsedUp = false
         canGoBack = view.canGoBack
         canGoForward = view.canGoForward
         problem = nil

@@ -5,6 +5,7 @@ import Synchronization
 /// A small website for tests. Its pages sign in and click the download link by themselves.
 ///
 /// - `/get`: leads to a file that only signed-in visitors get. Others are sent to `/login`.
+/// - `/private`: the same, but signing in leads straight to the file, as it does at Apple.
 /// - `/public`: the same file for everyone.
 /// - `/signed`: leads to a new link to the file each time.
 /// - `/resolve`: leads to the public file, and says which checksum it has.
@@ -160,9 +161,11 @@ public final class TestServer: Sendable {
         }
         switch (request.method, path) {
         case ("GET", "/login"):
-            return .page("<form method=post action=/login></form><script>document.forms[0].submit()</script>")
+            // The address can say what comes after it.
+            return .page("<form method=post action='\(request.path)'></form><script>document.forms[0].submit()</script>")
         case ("POST", "/login"):
-            return .redirect("/home", headers: [
+            let next = URLComponents(string: request.path)?.queryItems?.first { $0.name == "next" }?.value
+            return .redirect(next ?? "/home", headers: [
                 ("Set-Cookie", "session=\(newPass()); Path=/; HttpOnly"), ("Set-Cookie", "profile=private; Path=/"),
             ])
         case ("GET", "/home"):
@@ -171,6 +174,8 @@ public final class TestServer: Sendable {
                 : .redirect("/login")
         case ("GET", "/get"):
             return .redirect(isSignedIn ? "/files/42" : "/login")
+        case ("GET", "/private"):
+            return .redirect(isSignedIn ? "/files/42" : "/login?next=/private")
         case (_, "/files/42"):
             return isSignedIn ? fileResponse(to: request, pass: session) : .redirect("/login")
         case (_, "/public"):

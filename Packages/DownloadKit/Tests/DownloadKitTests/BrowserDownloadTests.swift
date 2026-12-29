@@ -27,6 +27,25 @@ import TestServer
         }
     }
 
+    /// The app closes a page for signing in as soon as that has led to a file.
+    @Test func aDownloadGoesOnWithoutItsPage() async throws {
+        try await withSetup { it in
+            it.server.change { $0.bytesPerSecond = 4 << 20 }
+            var browser: SiteBrowser?
+            browser = SiteBrowser(site: it.site, in: it.sites) { file, own in
+                it.list.add(file, startedAs: own, from: it.site, to: it.folder)
+                #expect(browser?.isUsedUp == true)
+                browser = nil
+            }
+            weak let page = browser?.view
+            browser?.open(try #require(URL(string: "/login?next=/ticket/works-once", relativeTo: it.server.address)))
+            try await wait(for: "some of it to arrive") { it.list.downloads.first.map { $0.bytesDone > 0 } ?? false }
+            #expect(page == nil)
+            #expect(try it.download.isInBrowser)
+            try await it.expectFile()
+        }
+    }
+
     @Test func savesAFileThatThePageMakes() async throws {
         try await withSetup { it in
             let browser = open("blob", it)

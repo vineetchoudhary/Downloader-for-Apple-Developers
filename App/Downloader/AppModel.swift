@@ -99,6 +99,8 @@ final class AppModel {
 
     @ObservationIgnored private let notifier = Notifier()
     @ObservationIgnored private var browsers: [Site.ID: SiteBrowser] = [:]
+    /// Where the next visit of a site begins, if not at its start page.
+    @ObservationIgnored private var nextPages: [Site.ID: URL] = [:]
     /// The download that a site's page was opened for. What is chosen there takes its place.
     @ObservationIgnored private var waiting: (download: Download.ID, site: Site.ID)?
     @ObservationIgnored private var hiding: Task<Void, Never>?
@@ -334,7 +336,7 @@ final class AppModel {
         let site = sites.site(withID: download.siteID) ?? sites.site(for: download.link) ?? sites.add(
             Site(name: download.link.shortHost, homePage: URL(string: "/", relativeTo: download.link)!.absoluteURL)
         )
-        browser(for: site, startingAt: download.link)
+        browser(for: site, startingAt: download.link, toSignIn: download.state == .needsSignIn)
         showWebsite(of: site.id)
         waiting = (download.id, site.id)
         selection = .site(site.id)
@@ -348,15 +350,21 @@ final class AppModel {
 
     /// The browser for a site. It stays open in the background, so you find the page as you left it.
     @discardableResult
-    func browser(for site: Site, startingAt page: URL? = nil) -> SiteBrowser {
+    func browser(for site: Site, startingAt page: URL? = nil, toSignIn: Bool = false) -> SiteBrowser {
         if let browser = browsers[site.id] {
-            if let page { browser.open(page) }
+            if let page { browser.open(page, toSignIn: toSignIn) }
             return browser
         }
         let browser = SiteBrowser(site: site, in: sites) { [weak self] in self?.start($0, startedAs: $1, from: site) }
         browsers[site.id] = browser
-        browser.open(page ?? site.homePage)
+        browser.open(page ?? nextPages[site.id] ?? site.homePage, toSignIn: toSignIn)
         return browser
+    }
+
+    /// - Parameter page: Where the next visit begins. Nil for the start page.
+    private func closeBrowser(of site: Site.ID, before page: URL? = nil) {
+        browsers[site] = nil
+        nextPages[site] = page
     }
 
     /// Shows a site's own pages, even if the app has a list for it.
@@ -391,9 +399,14 @@ final class AppModel {
     private func start(_ file: RemoteFile, startedAs own: BrowserDownload?, from site: Site) {
         let waiting = waiting?.site == site.id ? waiting?.download : nil
         downloads.add(file, startedAs: own, from: site, to: folder(for: site), isSorted: !hasOwnFolder(site), for: waiting)
-        selection = .all
+        // Whoever has gone on to something else stays there.
+        if selection == .site(site.id) { selection = .all }
         // The page was only open to sign in.
         if waiting != nil { showList(of: site.id) }
+        // It would start the same file on every visit.
+        if let browser = browsers[site.id], browser.isUsedUp {
+            closeBrowser(of: site.id, before: browser.pageBefore ?? nextPages[site.id])
+        }
         if preferences.notifies { notifier.askForPermission() }
     }
 
@@ -404,7 +417,7 @@ final class AppModel {
     func change(_ site: Site, name: String, homePage: URL) {
         sites.change(site, name: name, homePage: homePage)
         // The open page is from the old address.
-        if sites.site(withID: site.id)?.homePage != site.homePage { browsers[site.id] = nil }
+        if sites.site(withID: site.id)?.homePage != site.homePage { closeBrowser(of: site.id) }
     }
 
     /// - Parameter folder: Nil for the same one as all other downloads.
@@ -422,7 +435,7 @@ final class AppModel {
 
     func remove(_ site: Site) {
         if selection == .site(site.id) { selection = .all }
-        browsers[site.id] = nil
+        closeBrowser(of: site.id)
         showList(of: site.id)
         setFolder(nil, for: site)
         Task { await sites.remove(site) }
