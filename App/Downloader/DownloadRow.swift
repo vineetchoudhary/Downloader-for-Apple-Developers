@@ -47,7 +47,7 @@ struct DownloadRow: View {
     @ViewBuilder private var detail: some View {
         switch download.state {
         case .connecting: facts("Connecting…")
-        case .queued: facts("Waiting for other downloads")
+        case .queued: facts(download.isPreferred == true ? "Next in line" : "Waiting for other downloads")
         case .scheduled: facts(startText(app.downloads.quietUntil))
         case .checking, .comparing: facts("Checking the file…")
         case .unpacking: facts("Checking Apple's signature and unpacking…")

@@ -116,7 +116,24 @@ public final class DownloadList {
     /// Starts the engine, and whatever was under way when the app last quit.
     public func startEngine() async {
         try? await launchEngine()
-        for download in downloads where download.isActive && tasks[download.id] == nil { run(download.id) }
+        for download in inLine where download.isActive && tasks[download.id] == nil { run(download.id) }
+    }
+
+    /// In the order in which they start: first those that were running, and those that someone wants next. Then the oldest.
+    private var inLine: [Download] {
+        // The newest comes first in the list, but files that were chosen together stand in their own order.
+        var groups: [[Download]] = []
+        for download in downloads {
+            if let batch = download.batch, batch == groups.last?.last?.batch {
+                groups[groups.endIndex - 1].append(download)
+            } else {
+                groups.append([download])
+            }
+        }
+        func place(of download: Download) -> Int {
+            ![.queued, .scheduled].contains(download.state) ? 0 : download.isPreferred == true ? 1 : 2
+        }
+        return groups.reversed().flatMap(\.self).sorted { place(of: $0) < place(of: $1) }
     }
 
     /// Stops everything. Whatever was under way continues at the next start.
@@ -271,6 +288,7 @@ public final class DownloadList {
             // Everything has arrived by then, so there is nothing to continue.
             $0.state = download.isInFinalStep ? .finished(isVerified: false) : .paused
             $0.bytesPerSecond = 0
+            $0.isPreferred = nil
         }
         someoneIsThere = true
     }
@@ -280,8 +298,20 @@ public final class DownloadList {
         for download in active where !download.isInBrowser && !download.isInFinalStep { pause(download.id) }
     }
 
-    public func resumeAll() {
-        for download in downloads where download.state == .paused { resume(download.id) }
+    public func resumeAll() { resume(downloads.filter { $0.state == .paused }.map(\.id)) }
+
+    /// Continues several downloads. The oldest goes first, like when they were new.
+    public func resume(_ ids: some Sequence<Download.ID>) {
+        let ids = Set(ids)
+        for download in inLine where ids.contains(download.id) { resume(download.id) }
+    }
+
+    /// Lets downloads start before all others that wait.
+    public func startNext(_ ids: some Sequence<Download.ID>) {
+        let ids = Set(ids).filter { self[$0]?.state == .queued }
+        for id in ids { update(id) { $0.isPreferred = true } }
+        turns.moveToFront(ids)
+        save()
     }
 
     /// Doesn't wait for the end of the quiet hours.
@@ -368,6 +398,7 @@ public final class DownloadList {
                 await turns.wait(id)
                 defer { turns.finish(id) }
                 guard !Task.isCancelled, let download = self[id] else { return }
+                if download.isPreferred != nil { update(id) { $0.isPreferred = nil } }
                 // By now, a signed link may have run out.
                 if ContinuousClock.now - start > .seconds(30) { file = nil }
                 update(id) { $0.state = .connecting }

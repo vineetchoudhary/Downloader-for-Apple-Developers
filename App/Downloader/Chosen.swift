@@ -113,12 +113,14 @@ struct Chosen {
     var canResume: Bool { downloads.contains { $0.state == .paused } }
     var canStartNow: Bool { downloads.contains { $0.state == .scheduled } }
     var canTryAgain: Bool { downloads.contains { $0.isRetrying || $0.hasFailed } }
+    var canStartNext: Bool { downloads.contains { $0.state == .queued } }
     var canStopFinalStep: Bool { downloads.contains(where: \.isInFinalStep) }
 
     func pause() { for download in downloads where download.canPause { app.downloads.pause(download.id) } }
-    func resume() { for download in downloads where download.state == .paused { app.downloads.resume(download.id) } }
+    func resume() { app.downloads.resume(downloads.filter { $0.state == .paused }.map(\.id)) }
     func startNow() { for download in downloads where download.state == .scheduled { app.downloads.startNow(download.id) } }
-    func tryAgain() { for download in downloads where download.isRetrying || download.hasFailed { app.downloads.resume(download.id) } }
+    func tryAgain() { app.downloads.resume(downloads.filter { $0.isRetrying || $0.hasFailed }.map(\.id)) }
+    func startNext() { app.downloads.startNext(downloads.map(\.id)) }
     func stopFinalStep() { for download in downloads where download.isInFinalStep { app.downloads.pause(download.id) } }
 
     var links: [String] { downloads.map(\.link.absoluteString) }
@@ -175,6 +177,7 @@ struct ChosenMenu: View {
         if chosen.canPause { Button("Pause", action: chosen.pause) }
         if chosen.canResume { Button("Resume", action: chosen.resume) }
         if chosen.canTryAgain { Button("Try Again", action: chosen.tryAgain) }
+        if chosen.canStartNext { Button("Download Next", action: chosen.startNext) }
         if chosen.canStopFinalStep {
             let isUnpacking = chosen.downloads.contains { $0.state == .unpacking }
             Button(isUnpacking ? "Stop Unpacking" : "Skip the Check", action: chosen.stopFinalStep)

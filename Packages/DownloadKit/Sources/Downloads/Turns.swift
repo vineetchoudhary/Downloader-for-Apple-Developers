@@ -5,14 +5,19 @@ import Foundation
 final class Turns {
     private struct Waiting {
         let id: UUID
-        let number: Int
+        /// Stays the same, so that one that is cancelled can be found.
+        let ticket: Int
+        /// Grows from the first to the last in line.
+        var place: Int
         let start: CheckedContinuation<Void, Never>
     }
 
     private(set) var running: Set<UUID> = []
-    /// In the order in which they came, which is also that of their numbers.
+    /// In the order in which they start.
     private var waiting: [Waiting] = []
-    private var lastNumber = 0
+    /// The place that each ticket stands for now.
+    private var places: [Int: Int] = [:]
+    private var lastTicket = 0
     private let isFull: () -> Bool
     /// Whether one may start next to those that are running, if there is room.
     private let mayStart: (UUID) -> Bool
@@ -30,18 +35,20 @@ final class Turns {
             running.insert(id)
             return
         }
-        lastNumber += 1
-        let number = lastNumber
+        lastTicket += 1
+        let ticket = lastTicket
         await withTaskCancellationHandler {
             await withCheckedContinuation { start in
                 if Task.isCancelled {
                     start.resume()
                 } else {
-                    waiting.append(Waiting(id: id, number: number, start: start))
+                    let place = (waiting.last?.place ?? 0) + 1
+                    places[ticket] = place
+                    waiting.append(Waiting(id: id, ticket: ticket, place: place, start: start))
                 }
             }
         } onCancel: {
-            Task { @MainActor in self.leave(number) }
+            Task { @MainActor in self.leave(ticket) }
         }
     }
 
@@ -56,6 +63,7 @@ final class Turns {
         while place < waiting.count, !isFull() {
             if mayStart(waiting[place].id) {
                 let next = waiting.remove(at: place)
+                places[next.ticket] = nil
                 running.insert(next.id)
                 next.start.resume()
             } else {
@@ -64,11 +72,24 @@ final class Turns {
         }
     }
 
-    private func leave(_ number: Int) {
-        var places = waiting.startIndex..<waiting.endIndex
-        while let middle = places.isEmpty ? nil : (places.lowerBound + places.upperBound) / 2 {
-            if waiting[middle].number == number { return waiting.remove(at: middle).start.resume() }
-            places = waiting[middle].number < number ? middle + 1..<places.upperBound : places.lowerBound..<middle
+    /// Lets some of those that wait go before all others. Their own order stays.
+    func moveToFront(_ ids: Set<UUID>) {
+        var chosen = waiting.filter { ids.contains($0.id) }
+        let start = (waiting.first?.place ?? 0) - chosen.count
+        for index in chosen.indices {
+            chosen[index].place = start + index
+            places[chosen[index].ticket] = start + index
+        }
+        waiting = chosen + waiting.filter { !ids.contains($0.id) }
+        startNext()
+    }
+
+    private func leave(_ ticket: Int) {
+        guard let place = places.removeValue(forKey: ticket) else { return }
+        var range = waiting.startIndex..<waiting.endIndex
+        while let middle = range.isEmpty ? nil : (range.lowerBound + range.upperBound) / 2 {
+            if waiting[middle].place == place { return waiting.remove(at: middle).start.resume() }
+            range = waiting[middle].place < place ? middle + 1..<range.upperBound : range.lowerBound..<middle
         }
     }
 }
