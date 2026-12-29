@@ -42,16 +42,16 @@ It needs macOS 26 or later and a Mac with Apple silicon. Intel Macs aren't suppo
 
 ## What it does
 
-- **Any link.** Paste one anywhere in the window, or drop it there. The download starts right away.
+- **Any link.** Paste one anywhere in the window, or drop it on the icon in the Dock. The download starts right away. For a shared link from Google Drive or Dropbox, you get the file, not the page around it.
 - **Several files at once.** Paste the link of a Hugging Face model or a GitHub project, and tick the files you want.
 - **Every Xcode.** Pick a version from a list. The app checks Apple's signature and unpacks it.
 - **Installers for macOS.** All versions that Apple offers, also for Intel Macs and for a bootable USB stick.
 - **System files (IPSW).** Pick an iPhone, iPad, Mac, Apple TV or another device, and see which versions can still be installed on it.
 - **Sites with a login.** Open Apple Developer, GitHub, Hugging Face or a site you add yourself, right inside the app. Sign in, and click the site's own download button.
-- **Picks up where it stopped.** After a pause, a lost connection, a restart or an expired sign-in. When a site has an outage, the app tries again later.
-- **Checks what arrives.** If a checksum is published for a file, the app compares it. A sign-in page is never saved in place of a file.
+- **Picks up where it stopped.** After a pause, a lost connection, a restart or an expired sign-in. When a site has an outage, the app tries again later. When a link has expired, give the download a new one.
+- **Checks what arrives.** If a checksum is published for a file, the app compares it. You can also paste one yourself. A sign-in page is never saved in place of a file.
 - **A list like in the Finder.** Select several downloads at once, search, preview a file with the space bar, or drag it into another app.
-- **At hand in the menu bar.** See what is going on, pause, or paste a link without opening the window.
+- **At hand in the menu bar.** See what is going on, pause, paste a link, or limit the speed with one click.
 - **Your settings.** Folders for each site and each type of file, a schedule, a speed limit, and any other aria2 option. Your Mac can go to sleep when everything is done. There is an action for Shortcuts and Spotlight, too.
 
 [All features](https://downloader-for-mac.dioss.org/features/) are on the website.
