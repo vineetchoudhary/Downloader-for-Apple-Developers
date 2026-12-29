@@ -37,12 +37,19 @@ import TestServer
             try await Task.sleep(for: .milliseconds(300))
             it.server.change { $0.isDown = false }
             try await wait(for: "it to wait") { try reason(it) != nil }
+            let kept = try it.download.bytesDone
+            #expect(kept >= 4 << 20)
             it.server.change {
                 $0.outage = nil
                 $0.bytesPerSecond = nil
             }
+            var least = kept
+            try await wait(for: "it to finish") {
+                least = min(least, try it.download.bytesDone)
+                return try it.download.isFinished
+            }
+            #expect(least == kept, "It should not start over")
             try await it.expectFile()
-            #expect(it.server.bytesSent < it.server.file.count * 5 / 4, "It should not start over")
         }
     }
 
