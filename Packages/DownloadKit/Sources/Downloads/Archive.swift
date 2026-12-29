@@ -1,7 +1,7 @@
 import Foundation
 
-/// A ZIP archive from the internet. Nobody vouches for it, so anything about it may be a trap.
-struct ZipArchive {
+/// An archive from the internet: ZIP, 7z or tar. Nobody vouches for it, so anything about it may be a trap.
+struct Archive {
     enum Problem: LocalizedError, Equatable {
         case needsPassword
         case damaged
@@ -13,7 +13,10 @@ struct ZipArchive {
         case holdsMore
         /// Over 4 GB, but without the numbers for that. Older versions of macOS make such archives.
         case tooBigForItsForm
-        case noSpace(needed: Int64)
+        /// Packed in a way that only other programs know.
+        case unknownForm
+        /// Nil if the archive doesn't say how much it holds.
+        case noSpace(needed: Int64?)
         case failed(String)
 
         var errorDescription: String? {
@@ -25,33 +28,59 @@ struct ZipArchive {
             case .sameNames: "This archive has files whose names differ only in capitals. This disk can't keep them apart."
             case .holdsMore: "This archive holds more than it says."
             case .tooBigForItsForm: "This archive is over 4 GB, in an old form. Only the Finder may be able to open it."
-            case .noSpace(let needed):
+            case .unknownForm: "This archive is packed in a way that macOS can't open."
+            case .noSpace(let needed?):
                 "There isn't enough free space on the disk. This archive needs \(needed.formatted(.byteCount(style: .file)))."
+            case .noSpace(nil): "There isn't enough free space on the disk for what is in this archive."
             case .failed(let reason): reason
             }
         }
     }
 
     let file: URL
+    /// How much may come out of an archive that doesn't say how much it holds. Nil for all that the disk has room for.
+    var limit: Int64?
+
+    /// What macOS can open by itself. For .zst and .rar, it would need other programs.
+    private static let endings = [".zip", ".7z", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz", ".tbz2", ".tar.xz", ".txz"]
+
+    private static func ending(of name: String) -> String? {
+        endings.first { name.lowercased().hasSuffix($0) && name.count > $0.count }
+    }
+
+    /// Whether a file with this name is an archive that can be unpacked.
+    static func isArchive(_ name: String) -> Bool { ending(of: name) != nil }
+
+    private var name: String { file.lastPathComponent }
+    private var isZIP: Bool { Self.ending(of: name) == ".zip" }
 
     /// Unpacks the archive next to it, like the Finder does. The archive itself stays.
     ///
     /// - Returns: What is there now. That is either the only item in the archive, or a folder with all of them.
     func unpack() async throws -> String {
         let folder = file.deletingLastPathComponent()
-        let contents = try readContents()
+        let contents = isZIP ? try readContents() : Contents()
         let disk = try folder.resourceValues(forKeys: [
             .volumeAvailableCapacityKey, .volumeAvailableCapacityForImportantUsageKey, .volumeSupportsCaseSensitiveNamesKey,
         ])
-        if contents.hasSameNames, disk.volumeSupportsCaseSensitiveNames != true { throw Problem.sameNames }
+        let losesNames = disk.volumeSupportsCaseSensitiveNames != true
+        if contents.hasSameNames, losesNames { throw Problem.sameNames }
         // The second counts what macOS can clear away, but some external disks report zero.
         let free = max(Int64(disk.volumeAvailableCapacity ?? 0), disk.volumeAvailableCapacityForImportantUsage ?? 0)
-        if contents.size > free { throw Problem.noSpace(needed: contents.size) }
+        if let size = contents.size, size > free { throw Problem.noSpace(needed: size) }
+        // Something has to be left for everything else on this Mac.
+        let limit = contents.size ?? limit ?? free - 1 << 30
+        // There is hardly ever less in an archive than what it takes itself.
+        if contents.size == nil, limit < Int64(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) {
+            throw Problem.noSpace(needed: nil)
+        }
 
         // Nothing appears in the folder before it is complete.
         let workshop = try Workshop(in: folder)
         do {
-            try await extract(contents, in: workshop)
+            let names = try await extract(contents, upTo: limit, in: workshop)
+            // Other archives than ZIP files only tell their names on the way.
+            if losesNames, haveDoubles(names) { throw Problem.sameNames }
             let name = try takeOut(of: workshop, to: folder)
             await workshop.clear()
             return name
@@ -65,7 +94,8 @@ struct ZipArchive {
 
     /// What the archive says about itself.
     private struct Contents {
-        var size: Int64 = 0
+        /// Only ZIP files say that without being read to the end.
+        var size: Int64?
         var hasSameNames = false
         /// How the names are written, for old archives that don't use UTF-8.
         var charset: String?
@@ -99,6 +129,7 @@ struct ZipArchive {
 
         let list = try read(size, at: offset)
         var contents = Contents()
+        var total: Int64 = 0
         var names: [String: Data] = [:]
         var oldNames = Data()
         var next = 0
@@ -132,10 +163,11 @@ struct ZipArchive {
                 }
                 extra += try 4 + list.number(at: extra + 2, bytes: 2)
             }
-            let (sum, isTooMuch) = contents.size.addingReportingOverflow(Int64(size))
+            let (sum, isTooMuch) = total.addingReportingOverflow(Int64(size))
             guard size >= 0, !isTooMuch else { throw Problem.damaged }
-            contents.size = sum
+            total = sum
         }
+        contents.size = total
         if !oldNames.isEmpty { contents.charset = charset(of: oldNames) }
         return contents
     }
@@ -149,12 +181,14 @@ struct ZipArchive {
 
     // MARK: Unpacking
 
-    private func extract(_ contents: Contents, in workshop: Workshop) async throws {
+    /// - Returns: The names of the files, unless the archive has said them before.
+    private func extract(_ contents: Contents, upTo limit: Int64, in workshop: Workshop) async throws -> [String] {
+        let tooMuch = contents.size == nil ? Problem.noSpace(needed: nil) : .holdsMore
         let (status, messages) = try await withThrowingTaskGroup(of: (status: Int32, messages: String).self) { group in
             group.addTask {
                 // Without a password, it would ask for one again and again.
                 try await workshop.run(
-                    ["/usr/bin/bsdtar", "-x", "--passphrase", "none", "-f", file.path(percentEncoded: false)]
+                    ["/usr/bin/bsdtar", isZIP ? "-x" : "-xv", "--passphrase", "none", "-f", file.path(percentEncoded: false)]
                         + (contents.charset.map { ["--options", "hdrcharset=\($0)"] } ?? [])
                 )
             }
@@ -162,7 +196,7 @@ struct ZipArchive {
                 // A small archive can hold enough to fill the disk.
                 while true {
                     let start = ContinuousClock.now
-                    if workshop.size > contents.size { throw Problem.holdsMore }
+                    if workshop.size > limit { throw tooMuch }
                     // Thousands of files take their time, and that should go into unpacking them.
                     try await Task.sleep(for: max(.milliseconds(500), (ContinuousClock.now - start) * 10))
                 }
@@ -171,22 +205,64 @@ struct ZipArchive {
             return try await group.next()!
         }
         if status != 0 {
-            func says(_ words: String...) -> Bool { words.contains { messages.contains($0) } }
+            let errors = errors(in: messages)
+            func says(_ words: String...) -> Bool { words.contains { errors.contains($0) } }
             if says("No space left") { throw Problem.noSpace(needed: contents.size) }
             if says("Too much data") { throw Problem.holdsMore }
-            if says("passphrase", "ncrypt") { throw Problem.needsPassword }
             if says("'..'", "through symlink") { throw Problem.leadsOutside }
-            if says("CRC", "wrong size", "decompression failed", "Truncated", "Damaged", "Inconsistent", "Invalid") {
-                throw Problem.damaged
-            }
-            throw Problem.failed(String(messages.prefix { $0 != "\n" }.prefix(200)))
+            if says(
+                "CRC", "wrong size", "decompression failed", "Truncated", "truncated", "Damaged", "Inconsistent", "Invalid",
+                "Lzma library error", "Unrecognized archive format", "Hard-link target", "(null)"
+            ) { throw Problem.damaged }
+            if says("passphrase", "ncrypt") { throw Problem.needsPassword }
+            if says("Unknown codec", "not supported") { throw Problem.unknownForm }
+            let reason = errors.split(separator: "\n").first { !$0.contains("Error exit delayed") } ?? "bsdtar can't open it."
+            throw Problem.failed(String(reason.trimmingPrefix("bsdtar: ").trimmingPrefix("Error opening archive: ").prefix(200)))
         }
-        if workshop.size > contents.size { throw Problem.holdsMore }
+        if workshop.size > limit { throw tooMuch }
         try await workshop.unlock()
         // Without this mark, macOS would skip its safety check on the apps in there.
         if let mark = file.quarantine {
             let result = try await workshop.run(["/usr/bin/xattr", "-rsw", URL.quarantine, mark, "."])
             if result.status != 0 { throw Problem.failed("macOS can't mark these files as downloaded.") }
+        }
+        return isZIP ? [] : names(in: messages)
+    }
+
+    /// Leaves out the names of files, because "encrypt.txt" in there wouldn't mean a password. If something is wrong with
+    /// a file, that comes after its name, as in "x tool/encrypt.txt: Truncated tar archive".
+    private func errors(in messages: String) -> String {
+        messages.split(separator: "\n").compactMap { line in
+            guard line.hasPrefix("x ") else { return line }
+            return line.firstRange(of: ": ").map { line[$0.upperBound...] }
+        }.joined(separator: "\n")
+    }
+
+    /// Reads lines such as "x tool/f\\303\\274r.txt", where everything outside of ASCII is written as numbers.
+    private func names(in messages: String) -> [String] {
+        messages.split(separator: "\n").filter { $0.hasPrefix("x ") }.map { line in
+            var bytes: [UInt8] = []
+            var rest = line.utf8.dropFirst(2)
+            while let byte = rest.popFirst() {
+                if byte == UInt8(ascii: "\\"), let number = UInt8(String(decoding: rest.prefix(3), as: UTF8.self), radix: 8) {
+                    bytes.append(number)
+                    rest = rest.dropFirst(3)
+                } else {
+                    bytes.append(byte)
+                }
+            }
+            return String(decoding: bytes, as: UTF8.self)
+        }
+    }
+
+    /// Whether files have names that differ only in capitals. The same name twice is a newer version of that file.
+    private func haveDoubles(_ names: [String]) -> Bool {
+        var seen: [String: String] = [:]
+        return names.contains { name in
+            // Two folders become one, and nothing gets lost.
+            if name.hasSuffix("/") { return false }
+            let other = seen.updateValue(name, forKey: name.lowercased())
+            return other != nil && other != name
         }
     }
 
@@ -197,7 +273,8 @@ struct ZipArchive {
             .filter { ![".DS_Store", "__MACOSX"].contains($0) }
         guard let first = items.first else { throw Problem.empty }
         let isAlone = items.count == 1
-        let name = unusedFileName(safeFileName(isAlone ? first : file.deletingPathExtension().lastPathComponent), in: folder)
+        let title = String(name.dropLast(Self.ending(of: name)?.count ?? 0))
+        let name = unusedFileName(safeFileName(isAlone ? first : title), in: folder)
         try FileManager.default.moveItem(
             at: isAlone ? workshop.folder.appending(path: first) : workshop.folder, to: folder.appending(path: name)
         )
@@ -296,7 +373,7 @@ extension URL {
 extension Data {
     /// A number the way ZIP archives store it, with the lowest byte first.
     fileprivate func number(at offset: Int, bytes: Int) throws -> Int {
-        guard offset >= 0, offset + bytes <= count else { throw ZipArchive.Problem.damaged }
+        guard offset >= 0, offset + bytes <= count else { throw Archive.Problem.damaged }
         return self[offset..<offset + bytes].reversed().reduce(0) { $0 << 8 | Int($1) }
     }
 }

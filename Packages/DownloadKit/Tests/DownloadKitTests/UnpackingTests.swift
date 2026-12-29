@@ -37,7 +37,7 @@ import TestServer
 
     @Test func leavesWhatWasInAZIPAndNothingElse() async throws {
         try await withSetup(file: try await archive()) { it in
-            it.list.settings.unpacksZIP = true
+            it.list.settings.unpacksArchives = true
             let trash = watchTrash(of: it.list)
             it.list.add(it.link("public"), to: it.folder)
             let end = try await it.waitForEnd()
@@ -51,9 +51,30 @@ import TestServer
         }
     }
 
+    @Test func leavesWhatWasInATarFile() async throws {
+        let archive = try await withTemporaryFolder { folder in
+            let unpacked = folder.appending(path: "Photos.zip"), place = folder.appending(path: "a.tar.gz")
+            try await self.archive().write(to: unpacked)
+            _ = try await Archive(file: unpacked).unpack()
+            let result = try await run([["/usr/bin/bsdtar", "-czf", place.path(percentEncoded: false), "Photos"]], in: folder)
+            #expect(result.statuses == [0])
+            return try Data(contentsOf: place)
+        }
+        try await withSetup(file: archive) { it in
+            it.list.settings.unpacksArchives = true
+            let trash = watchTrash(of: it.list)
+            let file = FileList.File(path: "Photos-1.0.tar.gz", link: it.link("public"))
+            it.list.add([file], from: FileList(title: "Photos", files: [file]), to: it.folder)
+            let end = try await it.waitForEnd()
+            #expect(end == .finished(isVerified: false))
+            #expect(it.files == ["Photos"])
+            #expect(trash() == ["Photos-1.0.tar.gz"])
+        }
+    }
+
     @Test func comparesTheChecksumFirst() async throws {
         try await withSetup(file: try await archive()) { it in
-            it.list.settings.unpacksZIP = true
+            it.list.settings.unpacksArchives = true
             _ = watchTrash(of: it.list)
             it.server.change { $0.bytesPerSecond = 1 << 20 }
             it.list.add(it.link("public"), to: it.folder)
@@ -66,7 +87,7 @@ import TestServer
 
     @Test func leavesAZIPThatIsNotTheRightOne() async throws {
         try await withSetup(file: try await archive()) { it in
-            it.list.settings.unpacksZIP = true
+            it.list.settings.unpacksArchives = true
             let trash = watchTrash(of: it.list)
             it.server.change { $0.bytesPerSecond = 1 << 20 }
             it.list.add(it.link("public"), to: it.folder)
@@ -79,7 +100,7 @@ import TestServer
 
     @Test func keepsOneThatCannotBeUnpacked() async throws {
         try await withSetup { it in
-            it.list.settings.unpacksZIP = true
+            it.list.settings.unpacksArchives = true
             let trash = watchTrash(of: it.list)
             it.list.add(it.link("public"), to: it.folder)
             try await it.expectFile()
@@ -91,7 +112,7 @@ import TestServer
     /// They may be parts of something, such as an old backup.
     @Test func leavesThoseThatWereChosenTogether() async throws {
         try await withSetup(file: try await archive()) { it in
-            it.list.settings.unpacksZIP = true
+            it.list.settings.unpacksArchives = true
             let trash = watchTrash(of: it.list)
             let files = ["a.zip", "b.zip"].map { FileList.File(path: $0, link: it.link("pub/\($0)")) }
             it.list.add(files, from: FileList(title: "Two", files: files), to: it.folder)

@@ -135,7 +135,8 @@ public struct Download: Identifiable, Sendable, Codable {
         return problems.contains { $0.localizedDescription == reason }
     }
 
-    public var isZIP: Bool { name.lowercased().hasSuffix(".zip") }
+    /// Whether the app could unpack it. Those that Apple has signed don't count.
+    public var isArchive: Bool { Archive.isArchive(name) }
 
     /// Whether someone can decide that the file is good in spite of its checksum.
     public var canKeepAnyway: Bool {

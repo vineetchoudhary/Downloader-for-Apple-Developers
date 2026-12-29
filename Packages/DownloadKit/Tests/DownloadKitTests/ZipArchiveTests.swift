@@ -90,7 +90,7 @@ private func shell(_ script: String, in folder: URL) throws { try #require(try s
         try archive.write(to: file)
         try #require(setxattr(file.path(percentEncoded: false), "com.apple.quarantine", mark, mark.utf8.count, 0, 0) == 0)
         do {
-            let result = place.appending(path: try await ZipArchive(file: file).unpack())
+            let result = place.appending(path: try await Archive(file: file).unpack())
             #expect(try contents(of: place) == [name, result.lastPathComponent].sorted())
             for item in try [""] + FileManager.default.subpathsOfDirectory(atPath: result.path(percentEncoded: false)) {
                 #expect(mark(of: item.isEmpty ? result : result.appending(path: item)) == mark, "\(item) should be marked")
@@ -171,7 +171,7 @@ private func shell(_ script: String, in folder: URL) throws { try #require(try s
 
             // Nothing that is there already is touched.
             let file = several.deletingLastPathComponent().appending(path: "Things.zip")
-            #expect(try await ZipArchive(file: file).unpack() == "Things 2")
+            #expect(try await Archive(file: file).unpack() == "Things 2")
             // A server could hide a file like this in someone's home folder.
             #expect(try await unpack(zip([Entry(".zshrc")]), in: folder).lastPathComponent == "zshrc")
         }
@@ -218,7 +218,7 @@ private func shell(_ script: String, in folder: URL) throws { try #require(try s
                 [.link("link", to: ".."), Entry("link/evil")],
             ]
             for trap in traps {
-                await #expect(throws: ZipArchive.Problem.leadsOutside) { _ = try await unpack(zip(trap), in: folder) }
+                await #expect(throws: Archive.Problem.leadsOutside) { _ = try await unpack(zip(trap), in: folder) }
             }
             #expect(try !contents(of: folder).contains("evil"))
 
@@ -238,7 +238,7 @@ private func shell(_ script: String, in folder: URL) throws { try #require(try s
             let result = try await unpack(zip([Entry("a/b.txt")] + locks), in: folder)
             try "changed".write(to: result.appending(path: "b.txt"), atomically: false, encoding: .utf8)
             try FileManager.default.removeItem(at: result)
-            await #expect(throws: ZipArchive.Problem.self) {
+            await #expect(throws: Archive.Problem.self) {
                 _ = try await unpack(zip([Entry("a.txt"), Entry(Data("b.txt".utf8), lock, otherName: "._..")]), in: folder)
             }
 
@@ -250,8 +250,8 @@ private func shell(_ script: String, in folder: URL) throws { try #require(try s
 
     @Test func saysWhatIsWrong() async throws {
         try await withTemporaryFolder { folder in
-            func problem(with archive: Data) async throws -> ZipArchive.Problem? {
-                await #expect(throws: ZipArchive.Problem.self) { _ = try await unpack(archive, in: folder) }
+            func problem(with archive: Data) async throws -> Archive.Problem? {
+                await #expect(throws: Archive.Problem.self) { _ = try await unpack(archive, in: folder) }
             }
             let good = zip([Entry("a.txt", "good"), Entry("b.txt")])
             var damaged = good
@@ -270,7 +270,7 @@ private func shell(_ script: String, in folder: URL) throws { try #require(try s
     @Test func stopsWhatHoldsMoreThanItSays() async throws {
         try await withTemporaryFolder { folder in
             let zeros = Data(count: 3_000_000)
-            await #expect(throws: ZipArchive.Problem.holdsMore) {
+            await #expect(throws: Archive.Problem.holdsMore) {
                 _ = try await unpack(zip([Entry(Data("bomb".utf8), zeros, size: 10)]), in: folder)
             }
             // bsdtar takes this for a tar archive, because of how it begins. So the list at the end says nothing about it.
@@ -280,7 +280,7 @@ private func shell(_ script: String, in folder: URL) throws { try #require(try s
                 /usr/bin/bsdtar -c --format ustar --no-mac-metadata --no-xattrs -f start.tar $'PK\\003\\004' zeros
                 """, in: folder)
             let start = try Data(contentsOf: folder.appending(path: "start.tar"))
-            await #expect(throws: ZipArchive.Problem.holdsMore) {
+            await #expect(throws: Archive.Problem.holdsMore) {
                 _ = try await unpack(zip([Entry("harmless.txt")], after: start), in: folder)
             }
         }
@@ -303,7 +303,7 @@ private func shell(_ script: String, in folder: URL) throws { try #require(try s
         try await withTemporaryFolder { folder in
             let file = folder.appending(path: "Many.zip")
             try zip((1...20_000).map { Entry("\($0)") }).write(to: file)
-            let task = Task { try await ZipArchive(file: file).unpack() }
+            let task = Task { try await Archive(file: file).unpack() }
             try await wait(for: "it to begin") { try contents(of: folder).count == 2 }
             try await Task.sleep(for: .milliseconds(200))
             task.cancel()

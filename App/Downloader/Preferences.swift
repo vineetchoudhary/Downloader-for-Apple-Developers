@@ -16,7 +16,7 @@ struct Preferences: Equatable {
     var speedLimit = 10.0
     var keepsMacAwake = true
     var unpacksXcode = true
-    var unpacksZIP = false
+    var unpacksArchives = false
     var triesAgain = true
     var notifies = true
     var menuBarIcon = MenuBarIcon.whileDownloading
@@ -53,7 +53,7 @@ struct Preferences: Equatable {
         if isSet("speedLimit") { speedLimit = defaults.double(forKey: "speedLimit") }
         if isSet("keepsMacAwake") { keepsMacAwake = defaults.bool(forKey: "keepsMacAwake") }
         if isSet("unpacksXcode") { unpacksXcode = defaults.bool(forKey: "unpacksXcode") }
-        unpacksZIP = defaults.bool(forKey: "unpacksZIP")
+        unpacksArchives = defaults.bool(forKey: "unpacksArchives")
         if isSet("triesAgain") { triesAgain = defaults.bool(forKey: "triesAgain") }
         if isSet("notifies") { notifies = defaults.bool(forKey: "notifies") }
         menuBarIcon = defaults.string(forKey: "menuBarIcon").flatMap(MenuBarIcon.init) ?? menuBarIcon
@@ -82,7 +82,7 @@ struct Preferences: Equatable {
         if speedLimit != old.speedLimit { defaults.set(speedLimit, forKey: "speedLimit") }
         if keepsMacAwake != old.keepsMacAwake { defaults.set(keepsMacAwake, forKey: "keepsMacAwake") }
         if unpacksXcode != old.unpacksXcode { defaults.set(unpacksXcode, forKey: "unpacksXcode") }
-        if unpacksZIP != old.unpacksZIP { defaults.set(unpacksZIP, forKey: "unpacksZIP") }
+        if unpacksArchives != old.unpacksArchives { defaults.set(unpacksArchives, forKey: "unpacksArchives") }
         if triesAgain != old.triesAgain { defaults.set(triesAgain, forKey: "triesAgain") }
         if notifies != old.notifies { defaults.set(notifies, forKey: "notifies") }
         if menuBarIcon != old.menuBarIcon { defaults.set(menuBarIcon.rawValue, forKey: "menuBarIcon") }
@@ -114,7 +114,7 @@ struct Preferences: Equatable {
         }
         settings.keepsMacAwake = keepsMacAwake
         settings.unpacksXcode = unpacksXcode
-        settings.unpacksZIP = unpacksZIP
+        settings.unpacksArchives = unpacksArchives
         settings.triesAgain = triesAgain
         settings.engineOptions = aria2Options
         if sortsByKind {

@@ -778,26 +778,26 @@ public final class DownloadList {
     private func stateAfterCheck(of download: Download) -> Download.State {
         let isXcode = sites.site(withID: download.siteID)?.isApples == true && AppleArchive.isArchive(download.name)
         // Files that were chosen together may be parts of something, and have a folder already.
-        let isLooseZIP = download.isZIP && download.batch == nil
-        return isXcode && settings.unpacksXcode || isLooseZIP && settings.unpacksZIP
+        let isLooseArchive = download.isArchive && download.batch == nil
+        return isXcode && settings.unpacksXcode || isLooseArchive && settings.unpacksArchives
             ? .unpacking : .finished(isVerified: download.isRight == true)
     }
 
-    /// Takes Xcode out of its archive, if Apple has signed that. Or whatever is in a ZIP file, which then goes to the
-    /// Trash.
+    /// Takes Xcode out of its archive, if Apple has signed that. Or whatever is in another archive, which then goes to
+    /// the Trash.
     private func unpack(_ id: Download.ID) async {
         guard let download = self[id], download.state == .unpacking else { return }
         let file = download.folder.appending(path: download.name)
         do {
             let name: String?
-            if download.isZIP {
-                name = try await ZipArchive(file: file).unpack()
+            if download.isArchive {
+                name = try await Archive(file: file).unpack()
                 discard(file)
             } else {
                 name = try await AppleArchive(file: file, testRoot: testRoot).unpack().first
             }
             update(id) {
-                if !$0.isZIP { $0.isSignedByApple = true }
+                if !$0.isArchive { $0.isSignedByApple = true }
                 $0.unpackedName = name
                 $0.state = .finished(isVerified: $0.isRight == true)
             }
