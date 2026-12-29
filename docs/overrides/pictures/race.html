@@ -1,0 +1,10 @@
+{# The same file over one connection and over 16, in the time that we measured. Each line is a sixteenth of the file. #}
+<section class="race" data-search-exclude data-nosnippet>
+  {% for title, connections, seconds in [("One connection", 1, 11), ("16 connections", 16, 1)] %}
+    <div class="run" style="--time: {{ seconds }}s; --at-once: {{ connections }}">
+      <p><b>{{ title }}</b><span><strong data-seconds="{{ seconds }}">{{ seconds }}</strong> {{ "second" if seconds == 1 else "seconds" }}</span></p>
+      <div class="stripes" aria-hidden="true">{% for part in range(16) %}<i style="--part: {{ part }}"></i>{% endfor %}</div>
+    </div>
+  {% endfor %}
+  <button type="button" class="again" hidden>Once more</button>
+</section>

@@ -14,13 +14,21 @@
   <meta property="og:image:height" content="640">
   <meta property="og:url" content="{{ page.canonical_url if page else config.site_url }}">
   <meta name="twitter:card" content="summary_large_image">
-  {% if page and page.is_homepage %}
-  {# Tells search engines that this page is about an app. #}
-  <script type="application/ld+json">{{ {
-    "@context": "https://schema.org", "@type": "SoftwareApplication", "name": config.site_name, "description": about,
+  {# What search engines should know: what the site is called, what the app is and can do, and where a page belongs. #}
+  {% set app = {
+    "@type": "SoftwareApplication", "@id": config.site_url ~ "#app", "name": config.site_name, "description": config.site_description,
     "url": config.site_url, "image": config.site_url ~ "images/icon.png", "screenshot": config.site_url ~ "images/downloads-light.webp",
     "applicationCategory": "UtilitiesApplication", "operatingSystem": "macOS 26 or later", "downloadUrl": config.repo_url ~ "/releases/latest",
     "license": config.repo_url ~ "/blob/master/LICENSE", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
-  } | tojson }}</script>
+  } %}
+  {% if page and page.is_homepage %}
+    {% set facts = [{"@type": "WebSite", "name": config.site_name, "url": config.site_url}, app] %}
+  {% elif page %}
+    {% set facts = [{"@type": "BreadcrumbList", "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": config.site_name, "item": config.site_url},
+      {"@type": "ListItem", "position": 2, "name": page.title, "item": page.canonical_url}
+    ]}] %}
+    {% if page.meta.features %}{% set facts = facts + [dict(app, featureList=page.meta.features)] %}{% endif %}
   {% endif %}
+  {% if facts %}<script type="application/ld+json">{{ {"@context": "https://schema.org", "@graph": facts} | tojson }}</script>{% endif %}
 {% endblock %}

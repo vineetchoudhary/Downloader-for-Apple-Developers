@@ -1,0 +1,28 @@
+{% extends "main.html" %}
+
+{# For the pages with moving pictures of the app (docs/index.md and docs/features.md): their styles, script and icons. #}
+{% block extrahead %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ 'stylesheets/tour.css' | url }}">
+{% endblock %}
+
+{% block content %}
+  <svg style="display: none">
+    {% for name in [
+      "account-alert", "arrow-down-circle-outline", "battery-80", "cellphone", "check-circle-outline", "check-decagram", "chevron-left", "chevron-right",
+      "code-tags", "compass-outline", "cube-outline", "dots-horizontal", "folder-outline", "hammer", "history", "home-outline", "link-variant",
+      "magnify", "monitor-arrow-down", "pause", "play", "plus", "refresh", "tablet-cellphone", "tray-arrow-down", "tray-full", "web", "wifi", "wifi-off"
+    ] %}
+      <symbol id="icon-{{ name }}" viewBox="0 0 24 24">{% include ".icons/material/" ~ name ~ ".svg" %}</symbol>
+    {% endfor %}
+  </svg>
+  <div class="tour">{{ super() }}</div>
+  {% from "pictures/app.html" import row %}
+  <template id="row">{{ row() }}</template>
+  {% if page.meta.features %}{% include "pictures/dock.html" %}{% endif %}
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  <script type="module" src="{{ 'javascripts/tour.js' | url }}"></script>
+{% endblock %}

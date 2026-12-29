@@ -1,0 +1,24 @@
+{# A Mac from 5:30 PM until it goes to sleep. tour.js moves its clock while you scroll, and works out the rest. #}
+{% from "pictures/app.html" import field, icon, row, toolbar %}
+<section class="computer" aria-hidden="true" data-nosnippet data-search-exclude>
+  <div class="screen">
+    <div class="sky"><i class="day"></i><i class="sunset"></i><i class="dusk"></i><i class="night"></i><i class="sun"></i><i class="moon"></i>
+      <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice"><path d="M0 760 Q260 560 560 690 T1120 640 T1600 700 V1000 H0Z"/><path d="M0 850 Q300 700 700 810 T1300 770 T1600 820 V1000 H0Z"/><path d="M0 930 Q420 820 860 900 T1600 890 V1000 H0Z"/></svg>
+    </div>
+    <div class="menu mac dark"><b>Downloader for Mac</b><span>File</span><span>Edit</span><span>Downloads</span><i></i>{% include "pictures/arrow.html" %}{{ icon("wifi") }}{{ icon("battery-80") }}<time>Mon 5:48 PM</time></div>
+    <div class="mac window">
+      <div class="main">
+        {{ toolbar("Downloads", "2 active · 2.0 MB/s") }}
+        {{ field() }}
+        <div class="rows">
+          {{ row("macOS Tahoe 26.7.5 (25G450).pkg", "macOS Installers", "PKG", 6, "blue", "1.1 of 18.4 GB  ·  1.0 MB/s  ·  4 hr, 49 min left") }}
+          {{ row("Holiday videos.zip", "My Cloud", "ZIP", 4, "blue", "1.1 of 25.7 GB  ·  1.0 MB/s  ·  6 hr, 50 min left") }}
+        </div>
+      </div>
+    </div>
+    <div class="mac notice"><img src="{{ base }}images/logo.png" alt="" width="64" height="64"><div><b>macOS Tahoe 26.7.5 (25G450).pkg</b><span>The download is complete.</span></div></div>
+    <div class="mac dark countdown"><img src="{{ base }}images/logo.png" alt="" width="64" height="64"><b>All downloads are done.</b><span>Your Mac goes to sleep in <b>60</b> seconds.</span><div><span class="now">Sleep Now</span><span class="cancel">Cancel</span></div></div>
+    <div class="asleep"></div>
+  </div>
+  <div class="base"></div>
+</section>

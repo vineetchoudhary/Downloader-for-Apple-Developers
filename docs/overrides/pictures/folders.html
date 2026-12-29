@@ -1,0 +1,8 @@
+{# New files go to their folders for as long as the switch is on. Which file belongs where is up to FileKind.swift. #}
+<section class="sorter" data-nosnippet data-search-exclude>
+  <button type="button" role="switch" aria-checked="true"><span>Sort them by type</span><i></i></button>
+  <div class="arrivals" aria-hidden="true"><div class="arrival"><span class="paper" data-kind="PDF"></span><small>lecture-03.pdf</small></div></div>
+  <div class="folders" aria-hidden="true">
+    {% for folder in ["Installers", "Archives", "Videos", "Music", "Pictures", "Documents"] %}<span data-name="{{ folder }}"><svg viewBox="0 0 64 50"><path class="back" d="M2 9a5 5 0 0 1 5-5h14a5 5 0 0 1 4 2l3 4h29a5 5 0 0 1 5 5v28a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5z"/><path class="front" d="M2 19a5 5 0 0 1 5-5h50a5 5 0 0 1 5 5v24a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5z"/></svg><b>{{ folder }}</b><small>&nbsp;</small></span>{% endfor %}
+  </div>
+</section>

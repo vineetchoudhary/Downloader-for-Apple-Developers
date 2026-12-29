@@ -1,0 +1,48 @@
+{# Parts of the app's window. The texts are those of the app.
+   Each picture is a section, because the website's search only leaves out elements without another one of their kind inside. #}
+
+{% macro icon(name) %}<svg aria-hidden="true"><use href="#icon-{{ name }}"></use></svg>{% endmacro %}
+
+{% macro lights() %}<span class="lights"><i></i><i></i><i></i></span>{% endmacro %}
+
+{# One download, like App/Downloader/DownloadRow.swift. tour.js uses the same one for those that change. #}
+{% macro row(name="", source="", kind="", done=none, tone="", text="", sign="", said="", button="pause", action="") %}
+<div class="row">
+  <span class="paper" data-kind="{{ kind }}"></span>
+  <div class="about">
+    <div class="name"><b>{{ name }}</b><small>{{ source }}</small></div>
+    <div class="bar {{ tone }}"{% if done is none %} hidden{% endif %}><i style="width: {{ done or 0 }}%"></i></div>
+    <div class="detail"><span>{{ text }}</span><em class="{{ tone }}"{% if not said %} hidden{% endif %}>{{ icon(sign) }}<span>{{ said }}</span></em><span class="next"></span></div>
+  </div>
+  <span class="{{ 'word' if action else 'round' }}">{% if action %}{{ action }}{% else %}{{ icon(button) }}{% endif %}</span>
+</div>
+{% endmacro %}
+
+{% macro toolbar(title, status) %}
+<div class="toolbar">
+  {{ lights() }}
+  <div class="title"><b>{{ title }}</b><small>{{ status }}</small></div>
+  <span class="tools">{{ icon("pause") }}{{ icon("folder-outline") }}</span>
+  <span class="search">{{ icon("magnify") }}Search downloads</span>
+</div>
+{% endmacro %}
+
+{# "span" for a picture, and "button type=button" where the buttons work #}
+{% macro field(tag="span") %}
+<div class="field">{{ icon("link-variant") }}<span>Paste a link to download</span><{{ tag }} class="paste">Paste</{{ tag.split()[0] }}></div>
+{% endmacro %}
+
+{% macro sidebar(tag="span") %}
+<div class="side">
+  {{ lights() }}
+  <small>Downloads</small>
+  {% for symbol, name in [("tray-full", "All"), ("arrow-down-circle-outline", "Active"), ("check-circle-outline", "Finished")] %}
+    <{{ tag }} class="entry{% if name == "All" %} on{% endif %}" data-name="{{ name }}">{{ icon(symbol) }}{{ name }}{% if name == "Active" %}<i></i>{% endif %}</{{ tag.split()[0] }}>
+  {% endfor %}
+  <small>Sites</small>
+  {% for symbol, name in [("hammer", "Apple Developer"), ("code-tags", "GitHub"), ("cube-outline", "Hugging Face"), ("tablet-cellphone", "ipsw.me"), ("monitor-arrow-down", "macOS Installers")] %}
+    <{{ tag }} class="entry" data-name="{{ name }}">{{ icon(symbol) }}{{ name }}</{{ tag.split()[0] }}>
+  {% endfor %}
+  <{{ tag }} class="entry add">{{ icon("plus") }}Add Site…</{{ tag.split()[0] }}>
+</div>
+{% endmacro %}

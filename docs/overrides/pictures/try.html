@@ -1,0 +1,34 @@
+{# A small version of the app that works. What is in its lists is up to tour.js. #}
+{% from "pictures/app.html" import field, icon, lights, row, sidebar %}
+<a class="skip" href="#i-want-to" data-search-exclude>Skip the small app</a>
+<section class="mac window try" data-view="list" aria-label="A small version of the app, to try out" data-nosnippet data-search-exclude>
+  {{ sidebar("button type=button") }}
+  <div class="main">
+    <div class="toolbar">
+      {{ lights() }}
+      <span class="tools for-page">{{ icon("chevron-left") }}{{ icon("chevron-right") }}</span>
+      <div class="title"><b>Downloads</b><small>2 active · 96 MB/s</small></div>
+      <span class="tools for-list"><button type="button" class="all" aria-label="Pause all downloads">{{ icon("pause") }}</button><button type="button" class="folder" aria-label="Open the folder">{{ icon("folder-outline") }}</button></span>
+      <span class="tools for-page"><button type="button" class="choose">{{ icon("tray-arrow-down") }}Files on This Page</button></span>
+      <label class="search">{{ icon("magnify") }}<input type="search" placeholder="Search downloads" aria-label="Search"></label>
+    </div>
+    <div class="for-list">
+      {{ field("button type=button") }}
+      <div class="rows">
+        {{ row("Xcode_27.3.xip", "Apple Developer", "XIP", 24, "blue", "0.5 of 2.1 GB  ·  48 MB/s  ·  33 sec left") }}
+        {{ row("openai/whisper-large-v3", "Hugging Face", "", 23, "blue", "0.7 of 3.1 GB  ·  2 of 3 files  ·  48 MB/s  ·  50 sec left") }}
+        {{ row("Additional_Tools_for_Xcode_27.3.dmg", "Apple Developer", "DMG", 41, "orange", "", "account-alert", "Your sign-in expired. Progress is saved.", action="Sign In") }}
+        {{ row("UniversalMac_27.3.1_26C91_Restore.ipsw", "ipsw.me", "IPSW", 37, "gray", "9.6 of 25.7 GB  ·  Paused", button="play") }}
+        {{ row("gh_2.108.0_macOS_arm64.zip", "GitHub", "ZIP", none, "green", "14.3 MB  ·", "check-decagram", "Checksum verified", "magnify") }}
+      </div>
+    </div>
+    <div class="versions for-versions"></div>
+    <div class="paged for-page"></div>
+  </div>
+  <div class="sheet" hidden>
+    <b></b><small></small>
+    <div class="files"></div>
+    <div class="ends"><button type="button" class="every">Select All</button><small></small><button type="button" class="cancel">Cancel</button><button type="button" class="main">Download</button></div>
+  </div>
+</section>
+<p class="hint"></p>

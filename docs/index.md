@@ -1,6 +1,7 @@
 ---
-title: Download manager for Mac with aria2
+title: Free, open-source download manager for Mac
 description: Free and open-source download manager for Mac, powered by aria2. Paste any link, or sign in to Apple Developer, GitHub, Hugging Face and other sites.
+template: tour.html
 hide:
   - navigation
   - toc
@@ -9,132 +10,118 @@ hide:
 <div class="hero" markdown>
 <div class="hero-text" markdown>
 
-# Fast downloads, even behind a login
+[Version {newest} is here](whats-new.md){ .pill }
 
-Paste a link, and aria2 fetches the file over up to 16 connections. For sites like Apple Developer, sign in inside the app and click the download there.
+# A fast download manager for Mac, even&nbsp;behind&nbsp;a&nbsp;login
+
+Paste a link, and aria2 fetches the file over up to 16 connections. If a site wants you to sign in, do it right inside the app.
 
 [:material-apple: Download for Mac](https://github.com/vineetchoudhary/Downloader-for-Mac/releases/latest){ .md-button .md-button--primary .download }
-[How it works](usage.md){ .md-button }
+[All features](features.md){ .md-button }
 
-macOS&nbsp;26&nbsp;or&nbsp;later · Apple&nbsp;silicon · Free&nbsp;and&nbsp;open&nbsp;source
+macOS&nbsp;26&nbsp;or&nbsp;later&nbsp;· Apple&nbsp;silicon&nbsp;· Free&nbsp;and&nbsp;open&nbsp;source
 { .small-print }
 
 </div>
-<figure markdown>
-
-![The list of downloads: two running, one waiting for a sign-in, one paused and two finished](images/downloads-light.webp#only-light){ width=980 height=640 loading=lazy }
-![The list of downloads: two running, one waiting for a sign-in, one paused and two finished](images/downloads-dark.webp#only-dark){ width=980 height=640 loading=lazy }
-
-</figure>
 </div>
 
-## Links, logins and big files { .center }
+{demo try}
 
-<div class="grid cards jobs" markdown>
+<section class="part wants" markdown>
 
--   :material-link-variant:{ .lg } __Any link__
+## I want to…
 
-    Paste it anywhere in the window, or drop it there. For a Hugging Face model or a GitHub project, tick the files you want.
+<div markdown>
 
-    [Using the app](usage.md) · [Several files](usage.md#several-files-at-once)
+[download Xcode without the App Store](download-xcode.md) <small>Any version, with a free Apple Account</small>
 
--   :material-account-key:{ .lg } __Sites with a login__
+[get the full macOS installer](download-macos-installer.md) <small>Also for a bootable USB stick</small>
 
-    Open GitHub, Hugging Face or a site you add, right inside the app, and sign in there. For Xcode, and for the system of an iPhone, iPad or Mac, pick a version from a list.
+[restore an iPhone, iPad or Mac](restore-with-ipsw.md) <small>With an IPSW file from Apple</small>
 
-    [How it works](sites.md) · [Xcode](download-xcode.md) · [Restore a device](sites.md#restore-a-device)
+[download AI models from Hugging Face](download-hugging-face-models.md) <small>Only the files you need</small>
 
--   :material-check-decagram:{ .lg } __The whole file__
+[replace IDM on my Mac](idm-for-mac.md) <small>What is the same, and what isn't</small>
 
-    Downloads carry on after a pause, a lost connection, a restart or an expired sign-in. The app compares files with their published checksums, and checks Apple's signature on Xcode.
+[use aria2 on my Mac](aria2-for-mac.md) <small>In the Terminal, or with a window</small>
 
-    [When one stops](usage.md#when-a-download-stops) · [Checksums](usage.md#checksums)
+[check a SHA-256 checksum](check-sha256-on-mac.md) <small>With one command, or none at all</small>
 
-</div>
+[speed up a slow download](faster-downloads-on-mac.md) <small>Find out what holds it back</small>
 
-## Quick installation { .center }
-
-<div class="steps" markdown>
-
-[:material-apple: Download for Mac](https://github.com/vineetchoudhary/Downloader-for-Mac/releases/latest){ .md-button .md-button--primary .download }
-
-1. Open the zip, and move **Downloader for Mac** to your Applications folder.
-2. Open the app, and paste a link with ⌘V.
-3. For a site with a login, choose it in the sidebar and sign in.
+[resume an interrupted download](resume-download-on-mac.md) <small>In Safari, Chrome or the Terminal</small>
 
 </div>
+</section>
 
-[Installation, updates and version 2 :material-arrow-right:](installation.md){ .more }
+<section class="part film" markdown>
+<div markdown>
 
-Do you use Homebrew? [Two commands](installation.md#with-homebrew) are enough.
-{ .center }
+## It&nbsp;carries&nbsp;on without&nbsp;you
 
-## Set it up once { .center }
+Start it, and go home. This is what happens to two big downloads in one evening.
+{ .lead }
 
-Choose where files go, how many come at once, and how fast. A schedule keeps your connection free while you work. New versions install with a click.
+<ol class="moments">
+<li><button type="button" data-time="18:00"><b>6:00 PM</b> Work is over, and so is the speed limit.</button></li>
+<li><button type="button" data-time="18:52"><b>6:52 PM</b> The Wi-Fi drops. Nothing is lost.</button></li>
+<li><button type="button" data-time="19:08"><b>7:08 PM</b> A site is down. The app tries again.</button></li>
+<li><button type="button" data-time="19:23"><b>7:23 PM</b> The first file is here, and it's checked.</button></li>
+<li><button type="button" data-time="20:04"><b>8:04 PM</b> All done. Your Mac goes to sleep.</button></li>
+</ol>
 
-<div class="panels" markdown>
-<figure class="panel" style="--shape: 480 / 552" markdown>
-
-![The general settings: folder, notifications, downloads at once, connections per file and speed limit](images/settings-light.webp#only-light){ width=480 height=552 loading=lazy }
-![The general settings: folder, notifications, downloads at once, connections per file and speed limit](images/settings-dark.webp#only-dark){ width=480 height=552 loading=lazy }
-
-</figure>
-<figure class="panel" style="--shape: 480 / 393" markdown>
-
-![The schedule: from 8:00 AM to 6:00 PM on weekdays, limit the speed to 2 MB/s](images/schedule-light.webp#only-light){ width=480 height=393 loading=lazy }
-![The schedule: from 8:00 AM to 6:00 PM on weekdays, limit the speed to 2 MB/s](images/schedule-dark.webp#only-dark){ width=480 height=393 loading=lazy }
-
-</figure>
-<figure class="panel" style="--shape: 570 / 402" markdown>
-
-![A new version, with what is new in it](images/update-light.webp#only-light){ width=570 height=402 loading=lazy }
-![A new version, with what is new in it](images/update-dark.webp#only-dark){ width=570 height=402 loading=lazy }
-
-</figure>
-</div>
-
-[All settings :material-arrow-right:](settings.md){ .more }
-
-## Guides { .center }
-
-<div class="grid cards jobs two" markdown>
-
--   :material-console-line:{ .lg } __aria2 for Mac__
-
-    Install it with Homebrew, use 16 connections the right way, or get it with a window.
-
-    [aria2 on a Mac](aria2-for-mac.md)
-
--   :material-hammer:{ .lg } __Xcode__
-
-    Get any version from Apple's download page with a free Apple Account, without the App Store.
-
-    [Download Xcode](download-xcode.md)
-
--   :material-speedometer:{ .lg } __Faster downloads__
-
-    Find out if your connection or the site is slow, and when more connections help.
-
-    [Speed up downloads](faster-downloads-on-mac.md)
-
--   :material-restart:{ .lg } __Interrupted downloads__
-
-    Continue them in Safari, Chrome, the Terminal or the app, instead of starting from zero.
-
-    [Resume a download](resume-download-on-mac.md)
+[All features](features.md){ .go }
 
 </div>
 
-<div class="grid cards facts" markdown>
+{demo evening}
 
--   __Private.__ No analytics. The app talks to the sites you use, to GitHub for updates, and to [two others](sites.md#built-in-sites) for the lists of Xcode versions and system files.
+</section>
 
--   __Notarized.__ Apple has scanned every version for malware. An update is only installed if it has this project's signature.
+<section class="part middle finale" markdown>
 
--   __Open source.__ Free, under the [MIT license](https://github.com/vineetchoudhary/Downloader-for-Mac/blob/master/LICENSE). You can [report an issue](https://github.com/vineetchoudhary/Downloader-for-Mac/issues).
+## Ready in a minute { #get }
+
+{demo get}
+
+<div class="thirds" markdown>
+<div markdown>
+
+**1**
+
+Open the zip, and move the app to your Applications folder.
 
 </div>
+<div markdown>
+
+**2**
+
+Open the app, and paste a link with ⌘V.
+
+</div>
+<div markdown>
+
+**3**
+
+For a site with a login, choose it in the sidebar and sign in.
+
+</div>
+</div>
+
+Do you use Homebrew? [Two commands](installation.md#with-homebrew) are enough. Everything else is under [Installation](installation.md).
+{ .fine }
+
+</section>
+
+<section class="part facts" markdown>
+
+**Private.** No analytics, no ads, no account. [Who the app talks to](features.md#privacy)
+
+**Checked.** Apple has scanned every version for malware, and updates need this project's signature.
+
+**Open source.** Free under the [MIT license](https://github.com/vineetchoudhary/Downloader-for-Mac/blob/master/LICENSE). [Report an issue](https://github.com/vineetchoudhary/Downloader-for-Mac/issues)
+
+</section>
 
 The downloads in these pictures are examples.
 { .small-print }

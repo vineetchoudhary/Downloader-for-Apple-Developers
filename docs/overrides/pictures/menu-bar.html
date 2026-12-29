@@ -1,0 +1,18 @@
+{# The app's icon in the menu bar, and the window it opens, like App/Downloader/MenuBar.swift. Both can be tried out. #}
+{% from "pictures/app.html" import field, icon, row %}
+<section class="desk" data-nosnippet data-search-exclude>
+  <div class="menu mac dark">
+    <i></i>
+    <button type="button" aria-expanded="true" aria-label="Downloads in the menu bar">{% include "pictures/arrow.html" %}</button>
+    {{ icon("wifi") }}{{ icon("battery-80") }}<time>Mon 7:14 PM</time>
+  </div>
+  <div class="mac panel">
+    {{ field() }}
+    <div class="rows">
+      {{ row("macOS Tahoe 26.7.5 (25G450).pkg", "", "PKG", 41, "blue", "7.5 of 18.4 GB  ·  46 MB/s  ·  4 min left") }}
+      {{ row("openai/whisper-large-v3", "", "", 28, "blue", "0.9 of 3.1 GB  ·  29 MB/s  ·  1 min left") }}
+      {{ row("gh_2.108.0_macOS_arm64.zip", "", "ZIP", none, "green", "14.3 MB  ·", "check-decagram", "Checksum verified", "magnify") }}
+    </div>
+    <div class="ends"><button type="button" class="all">{{ icon("pause") }}Pause All</button><small>75 MB/s</small><i></i><span>Open App</span><span>{{ icon("dots-horizontal") }}</span></div>
+  </div>
+</section>

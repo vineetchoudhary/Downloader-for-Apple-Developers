@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="https://downloader-for-mac.dioss.org"><b>Website</b></a> ·
+  <a href="https://downloader-for-mac.dioss.org/features/">Features</a> ·
   <a href="https://downloader-for-mac.dioss.org/installation/">Installation</a> ·
   <a href="https://downloader-for-mac.dioss.org/usage/">Using the app</a> ·
   <a href="https://downloader-for-mac.dioss.org/troubleshooting/">Troubleshooting</a>
@@ -52,6 +53,8 @@ It needs macOS 26 or later and a Mac with Apple silicon. Intel Macs aren't suppo
 - **A list like in the Finder.** Select several downloads at once, search, preview a file with the space bar, or drag it into another app.
 - **At hand in the menu bar.** See what is going on, pause, or paste a link without opening the window.
 - **Your settings.** Folders for each site and each type of file, a schedule, a speed limit, and any other aria2 option. Your Mac can go to sleep when everything is done. There is an action for Shortcuts and Spotlight, too.
+
+[All features](https://downloader-for-mac.dioss.org/features/) are on the website.
 
 ## Good to know
 

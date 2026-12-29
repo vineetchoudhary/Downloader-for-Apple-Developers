@@ -4,7 +4,11 @@ if (buttons.length) {
   fetch("https://api.github.com/repos/vineetchoudhary/Downloader-for-Mac/releases/latest")
     .then(answer => answer.json())
     .then(release => release.assets.find(file => /^Downloader-for-Mac-[\d.]+\.zip$/.test(file.name)))     // not the debug symbols
-    .then(zip => buttons.forEach(button => { button.href = zip.browser_download_url; }))
+    .then(zip => {
+      buttons.forEach(button => { button.href = zip.browser_download_url; });
+      const about = document.querySelector(".release");
+      if (about) about.textContent = `${zip.name.match(/[\d.]+\d/)[0]} · ${(zip.size / 1e6).toFixed(1)} MB · scanned by Apple`;
+    })
     .catch(() => {});     // then they still lead to the release
 }
 
