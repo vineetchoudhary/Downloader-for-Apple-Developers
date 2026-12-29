@@ -96,7 +96,7 @@ public final class DownloadList {
         downloads = file.flatMap { try? JSONDecoder().decode([Download].self, from: Data(contentsOf: $0)) } ?? []
         // The file was complete already.
         for index in downloads.indices where downloads[index].isInFinalStep {
-            downloads[index].state = .finished(isVerified: false)
+            downloads[index].state = .finished(isVerified: downloads[index].isRight == true)
         }
         updatePlaces()
         turns = Turns { [unowned self] in isFull } mayStart: { [unowned self] in mayStart($0) }
@@ -288,7 +288,8 @@ public final class DownloadList {
         tasks[id]?.cancel()
         update(id) {
             // Everything has arrived by then, so there is nothing to continue.
-            $0.state = download.isInFinalStep ? .finished(isVerified: false) : .paused
+            $0.state = !download.isInFinalStep ? .paused
+                : .finished(isVerified: download.state == .unpacking && download.isRight == true)
             $0.bytesPerSecond = 0
             $0.isPreferred = nil
         }
@@ -405,6 +406,21 @@ public final class DownloadList {
         return try await sites.curlCommand(
             for: download.link, named: download.originalName, referer: download.referer, as: sites.site(withID: download.siteID)
         )
+    }
+
+    /// Remembers a checksum that someone has for a file. It is compared as soon as everything is here.
+    public func expect(_ checksum: Checksum, for id: Download.ID) {
+        update(id) { $0.wanted = checksum }
+        save()
+    }
+
+    /// For a finished file that has been compared with a checksum that someone had.
+    public func markVerified(_ id: Download.ID) {
+        guard self[id]?.isFinished == true else { return }
+        update(id) {
+            $0.state = .finished(isVerified: true)
+            $0.remark = nil
+        }
     }
 
     /// Doesn't wait for the end of the quiet hours.
@@ -563,9 +579,14 @@ public final class DownloadList {
                 }
                 continue
             }
-            await unpack(id)
-            return await compare(id)
+            return await takeFinalSteps(id)
         }
+    }
+
+    /// What comes after everything has arrived.
+    private func takeFinalSteps(_ id: Download.ID) async {
+        await compare(id)
+        await unpack(id)
     }
 
     /// Whether a problem that ended a download can go away without anyone doing something about it.
@@ -742,16 +763,21 @@ public final class DownloadList {
             name = unusedFileName(name, in: download.folder)
             try FileManager.default.moveItem(at: file, to: download.folder.appending(path: name))
         }
-        let site = sites.site(withID: download.siteID)
-        let isXcode = site?.isApples == true && AppleArchive.isArchive(name)
+        let hasPieces = sites.hasPieces(of: download.link, on: sites.site(withID: download.siteID))
         update(id) {
             $0.fileName = name
             $0.bytesTotal = $0.bytesDone
             $0.bytesPerSecond = 0
-            $0.state = if isXcode && settings.unpacksXcode { .unpacking }
-                else if sites.hasPieces(of: download.link, on: site) { .comparing }
-                else { .finished(isVerified: isVerified) }
+            // Someone's own checksum still has to be compared, and counts more.
+            $0.isRight = isVerified && download.wanted == nil
+            $0.state = download.wanted != nil || hasPieces ? .comparing : stateAfterCheck(of: $0)
         }
+    }
+
+    /// What comes when everything is here and has been compared with its checksum.
+    private func stateAfterCheck(of download: Download) -> Download.State {
+        let isXcode = sites.site(withID: download.siteID)?.isApples == true && AppleArchive.isArchive(download.name)
+        return isXcode && settings.unpacksXcode ? .unpacking : .finished(isVerified: download.isRight == true)
     }
 
     /// Takes Xcode out of its archive, if Apple has signed that.
@@ -763,7 +789,7 @@ public final class DownloadList {
             update(id) {
                 $0.isSignedByApple = true
                 $0.unpackedName = names.first
-                $0.state = .finished(isVerified: false)
+                $0.state = .finished(isVerified: $0.isRight == true)
             }
         } catch {
             guard !Task.isCancelled else { return }
@@ -776,16 +802,26 @@ public final class DownloadList {
             } else {
                 update(id) {
                     $0.remark = "Not unpacked: \(error.localizedDescription)"
-                    $0.state = .finished(isVerified: false)
+                    $0.state = .finished(isVerified: $0.isRight == true)
                 }
             }
         }
     }
 
-    /// Compares a complete file with the list of its pieces, if it is one that Apple has such a list for.
+    /// Compares a complete file with the checksum that someone has for it, or with Apple's list of its pieces.
     private func compare(_ id: Download.ID) async {
         guard let download = self[id], download.state == .comparing else { return }
         let file = download.folder.appending(path: download.name)
+        if let wanted = download.wanted {
+            let isRight = (try? await Checksum(wanted.kind, of: file)) == wanted
+            guard !Task.isCancelled else { return }
+            // The file stays, because the checksum may be the one that is wrong.
+            return update(id) {
+                $0.remark = isRight ? nil : "Doesn't match the checksum you have for it"
+                $0.isRight = isRight
+                $0.state = isRight ? stateAfterCheck(of: $0) : .finished(isVerified: false)
+            }
+        }
         let isRight = try? await sites.match(file, from: download.link)
         guard !Task.isCancelled else { return }
         if isRight == false {
@@ -805,6 +841,7 @@ public final class DownloadList {
         do {
             try finish(id, isVerified: false)
             update(id) { $0.remark = "Doesn't match its checksum" }
+            tasks[id] = Task { await takeFinalSteps(id) }
         } catch {
             update(id) { $0.state = .failed(error.localizedDescription) }
         }
@@ -843,7 +880,9 @@ public final class DownloadList {
                 $0.bytesPerSecond = 0
                 if !(error is CancellationError) { $0.state = .failed(error.localizedDescription) }
             }
+            return
         }
+        await takeFinalSteps(id)
     }
 
     private func startOver(_ id: Download.ID) {
@@ -937,10 +976,12 @@ public final class DownloadList {
 
     private func update(_ id: Download.ID, _ change: (inout Download) -> Void) {
         guard let place = places[id] else { return }
-        let state = downloads[place].state
+        let old = downloads[place]
         change(&downloads[place])
         let download = downloads[place]
-        guard download.state != state else { return }
+        guard download.state != old.state else { return }
+        // Someone has only compared the file with a checksum, so that is no news.
+        if old.isFinished, download.isFinished { return save() }
         if download.isFinished { hasNewFiles = true }
         if !download.isActive { someoneIsThere = false }
         listDidChange()

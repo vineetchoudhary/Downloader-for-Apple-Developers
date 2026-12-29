@@ -110,6 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 private struct DownloadCommands: Commands {
     let app: AppModel
     let updater: Updater
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
@@ -139,6 +140,11 @@ private struct DownloadCommands: Commands {
             Divider()
             Button("Open Downloads Folder") { app.openFolder() }
                 .keyboardShortcut("l", modifiers: [.option, .command])
+            Button("Check a File…") {
+                guard let file = askForFileToCheck() else { return }
+                openWindow.main()
+                app.check = .init(file: file)
+            }
         }
     }
 }
@@ -171,6 +177,8 @@ private struct SelectionCommands: View {
         Divider()
         Button("Copy as curl Command", action: chosen.copyCommand)
             .disabled(!chosen.canCopyCommand)
+        Button("Compare with Checksum…", action: chosen.check)
+            .disabled(!chosen.canCheck)
         Divider()
         Button("Move to Trash", action: chosen.moveToTrash)
             .keyboardShortcut(.delete)

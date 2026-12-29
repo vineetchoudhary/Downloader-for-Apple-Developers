@@ -129,6 +129,10 @@ struct Chosen {
     var canStartNext: Bool { downloads.contains { $0.state == .queued } }
     var canRenew: Bool { downloads.count == 1 && downloads[0].canRenew }
     var canCopyCommand: Bool { downloads.count == 1 && downloads[0].hasOwnLink }
+    var canCheck: Bool {
+        guard downloads.count == 1, let download = downloads.first else { return false }
+        return download.isFinished || download.hasOwnLink && !download.isInFinalStep
+    }
     var canStopFinalStep: Bool { downloads.contains(where: \.isInFinalStep) }
 
     func pause() { for download in downloads where download.canPause { app.downloads.pause(download.id) } }
@@ -138,6 +142,11 @@ struct Chosen {
     func startNext() { app.downloads.startNext(downloads.map(\.id)) }
     func renew() { app.renewing = downloads.first }
     func copyCommand() { if let download = downloads.first { app.copyCommand(for: download) } }
+    func check() {
+        guard let download = downloads.first else { return }
+        if let file = download.file, !file.exists { return sayThatTheyAreGone() }
+        app.check = .init(file: download.file, download: download.id)
+    }
     func stopFinalStep() { for download in downloads where download.isInFinalStep { app.downloads.pause(download.id) } }
 
     var links: [String] { downloads.map(\.link.absoluteString) }
@@ -204,6 +213,7 @@ struct ChosenMenu: View {
         }
         Button(chosen.downloads.count == 1 ? "Copy Link" : "Copy Links", action: chosen.copyLinks)
         if chosen.canCopyCommand { Button("Copy as curl Command", action: chosen.copyCommand) }
+        if chosen.canCheck, gone.isEmpty { Button("Compare with Checksum…", action: chosen.check) }
         Divider()
         if hasFiles { Button("Move to Trash", action: chosen.moveToTrash) }
         Button(chosen.removeTitle, action: chosen.remove)

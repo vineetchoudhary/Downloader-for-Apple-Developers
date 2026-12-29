@@ -75,6 +75,10 @@ public struct Download: Identifiable, Sendable, Codable {
     var ignoresQuietHours: Bool?
     /// Whether it goes before all others that wait.
     public internal(set) var isPreferred: Bool?
+    /// What someone wants to have the file compared with.
+    public internal(set) var wanted: Checksum?
+    /// Whether the file has matched a checksum, for when it is being unpacked.
+    var isRight: Bool?
     /// Whether everything has arrived, but doesn't match a checksum from a list next to the file.
     var differsFromList: Bool?
     /// Whether the file has no link of its own, so someone has to choose it on the page once more.
@@ -160,6 +164,6 @@ public struct Download: Identifiable, Sendable, Codable {
     private enum CodingKeys: String, CodingKey {
         case id, link, siteID, folder, batch, state, bytesDone, bytesTotal, isSignedByApple, remark
         case fileName, originalName, unpackedName, sha256, referer, marks, isSorted, ignoresQuietHours, needsPage
-        case differsFromList, isPreferred
+        case differsFromList, isPreferred, wanted, isRight
     }
 }

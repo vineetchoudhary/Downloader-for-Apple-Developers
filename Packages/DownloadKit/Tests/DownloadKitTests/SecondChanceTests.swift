@@ -331,6 +331,92 @@ import TestServer
     }
 }
 
+@MainActor @Suite struct OwnChecksumTests {
+    @Test(arguments: [
+        ("900150983cd24fb0d6963f7d28e17f72", Checksum.Kind.md5), ("a9993e364706816aba3e25717850c26c9cd0d89d", .sha1),
+        ("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", .sha256),
+        ("cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7", .sha384),
+        ("ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd"
+            + "454d4423643ce80e2a9ac94fa54ca49f", .sha512),
+    ])
+    func computesWhatOthersDo(value: String, kind: Checksum.Kind) async throws {
+        try await withTemporaryFolder { folder in
+            let file = folder.appending(path: "abc")
+            try Data("abc".utf8).write(to: file)
+            #expect(try await Checksum(kind, of: file) == Checksum(in: value))
+            #expect(Checksum(in: value)?.kind == kind)
+        }
+    }
+
+    @Test(arguments: [
+        ("sha256:%", true), ("SHA256 (a b.iso) = %", true), ("%  a.iso", true), ("  %\n", true), ("SHA-256: %.", true),
+        ("x%", false), ("%f", false), ("", false), ("not a checksum", false), ("12345", false),
+    ])
+    func findsItInSomeText(text: String, isThere: Bool) {
+        let value = String(repeating: "9F86d081884c7d65", count: 4)
+        let found = Checksum(in: text.replacing("%", with: value))
+        #expect((found?.value == value.lowercased()) == isThere)
+    }
+
+    @Test func comparesADownloadAtTheEnd() async throws {
+        try await withSetup { it in
+            it.server.change { $0.bytesPerSecond = 1 << 20 }
+            it.list.add(it.link("public"), to: it.folder)
+            try await it.waitForProgress()
+            it.list.expect(Checksum(kind: .sha256, value: sha256Text(of: it.server.file)), for: try it.download.id)
+            it.server.change { $0.bytesPerSecond = nil }
+            try await it.expectFile(isVerified: true)
+            #expect(try it.download.remark == nil)
+        }
+    }
+
+    @Test func aFileThatDiffersStaysAndSaysSo() async throws {
+        try await withSetup { it in
+            it.server.change { $0.bytesPerSecond = 1 << 20 }
+            it.list.add(it.link("public"), to: it.folder)
+            try await it.waitForProgress()
+            it.list.expect(Checksum(kind: .md5, value: String(repeating: "0", count: 32)), for: try it.download.id)
+            it.server.change { $0.bytesPerSecond = nil }
+            try await it.expectFile()
+            #expect(try it.download.remark == "Doesn't match the checksum you have for it")
+            var news = 0
+            it.list.didStop = { _ in news += 1 }
+            it.list.markVerified(try it.download.id)
+            #expect(try it.download.state == .finished(isVerified: true))
+            #expect(try it.download.remark == nil)
+            #expect(news == 0, "The download itself was over before")
+        }
+    }
+
+    @Test func comparesWhatTheBrowserHasSaved() async throws {
+        try await withSetup { it in
+            it.server.change { $0.bytesPerSecond = 1 << 20 }
+            let browser = SiteBrowser(site: it.site, in: it.sites) { file, own in
+                it.list.add(file, startedAs: own, from: it.site, to: it.folder)
+            }
+            browser.open(it.link("once"))
+            try await wait(for: "the download") { it.list.downloads.first?.isInBrowser == true }
+            let value = Insecure.SHA1.hash(data: it.server.file).map { String(format: "%02x", $0) }.joined()
+            it.list.expect(Checksum(kind: .sha1, value: value), for: try it.download.id)
+            try await it.expectFile(isVerified: true)
+        }
+    }
+
+    /// A list on the site can be out of date, and then this one counts.
+    @Test func comparesAFileThatSomeoneKeeps() async throws {
+        try await withSetup(checksums: nil) { it in
+            it.server.change { $0.pages["/pub/disk.iso.sha256"] = .init(String(repeating: "0", count: 64)) }
+            it.list.add(it.link("pub/disk.iso"), to: it.folder)
+            _ = try await it.waitForFailure()
+            #expect(try !it.download.canRenew, "Everything is here")
+            it.list.expect(Checksum(kind: .sha256, value: sha256Text(of: it.server.file)), for: try it.download.id)
+            it.list.keepAnyway(try it.download.id)
+            try await it.expectFile(isVerified: true)
+            #expect(try it.download.remark == nil)
+        }
+    }
+}
+
 @MainActor @Suite struct CurlTests {
     /// Runs a command the way the Terminal does.
     private func run(_ command: String, in folder: URL) throws -> Int32 {

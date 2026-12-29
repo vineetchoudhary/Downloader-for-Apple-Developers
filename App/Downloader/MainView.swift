@@ -22,9 +22,9 @@ struct MainView: View {
         .frame(minWidth: 720, minHeight: 420)
         .sheet(item: $app.choice) { ChooseFilesView(choice: $0) }
         .sheet(item: $app.renewing) { NewLinkView(download: $0) }
-        .dropDestination(for: URL.self) { links, _ in
-            _ = app.download(links.map(\.absoluteString).joined(separator: "\n"))
-        }
+        .sheet(item: $app.check) { ChecksumView(check: $0) }
+        // Dragging a row a little by accident shouldn't do anything.
+        .dropDestination(for: URL.self) { things, session in if session.localSession == nil { app.take(things) } }
         // For ⌘V anywhere outside the link field.
         .pasteDestination(for: String.self) { _ = app.download($0.joined(separator: "\n")) }
     }

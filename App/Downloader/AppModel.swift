@@ -45,6 +45,13 @@ final class AppModel {
         let title, text: String
     }
 
+    /// A file to compare with a checksum. Without the file, the download is still on its way.
+    struct Check: Identifiable {
+        let id = UUID()
+        let file: URL?
+        var download: Download.ID?
+    }
+
     var selection: Selection? = .all {
         didSet {
             if selection != waiting.map({ .site($0.site) }) { waiting = nil }
@@ -77,6 +84,7 @@ final class AppModel {
     var notice: Notice?
     /// The stopped download that is about to get another link.
     var renewing: Download?
+    var check: Check?
     /// A command for the Terminal that has someone's sign-in in it, so the app asks before it copies that.
     var command: CurlCommand?
     /// Something that has just been done and can't be seen anywhere else. It goes away by itself.
@@ -163,6 +171,13 @@ final class AppModel {
     @discardableResult
     func download(_ things: [URL]) -> Bool {
         download(things.compactMap { $0.isFileURL ? $0.linkInside : $0 }.map(\.absoluteString).joined(separator: "\n"))
+    }
+
+    /// Takes what someone drops on the window: links, or a file, to look at its checksum.
+    func take(_ things: [URL]) {
+        guard !download(things), let file = things.first(where: \.isFile)?.resolvingSymlinksInPath() else { return }
+        let known = downloads.downloads.first { $0.name == file.lastPathComponent && $0.file?.resolvingSymlinksInPath() == file }
+        check = Check(file: file, download: known?.id)
     }
 
     /// Copies a command that gets a file in the Terminal, or on another computer.
@@ -457,4 +472,6 @@ extension URL {
         let line = String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline).first { $0.hasPrefix("URL=") }
         return line.flatMap { URL(string: String($0.dropFirst(4)).trimmingCharacters(in: .whitespaces)) }
     }
+
+    fileprivate var isFile: Bool { isFileURL && (try? resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true }
 }
