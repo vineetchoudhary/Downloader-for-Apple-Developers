@@ -13,7 +13,7 @@ public enum FileKind: String, CaseIterable, Sendable {
         // What other kinds of files are called depends on the apps on this Mac.
         if let kind = Self.endings.first(where: { $0.value.contains(ending) })?.key {
             self = kind
-        } else if let type = UTType(filenameExtension: ending),
+        } else if !Self.unclear.contains(ending), let type = UTType(filenameExtension: ending),
                   let kind = Self.types.first(where: { type.conforms(to: $0.type) })?.kind {
             self = kind
         } else {
@@ -29,6 +29,10 @@ public enum FileKind: String, CaseIterable, Sendable {
             "pages", "numbers", "key", "odt", "ods", "odp",
         ],
     ]
+
+    /// macOS takes these for archives, videos, music and photos from long ago. Today, they are mostly programs and
+    /// models, source code, and images of disks.
+    private static let unclear: Set = ["bin", "ts", "mod", "raw"]
 
     private static let types: [(type: UTType, kind: FileKind)] = [
         (.audio, .audio), (.audiovisualContent, .video), (.image, .picture), (.diskImage, .installer), (.archive, .archive),

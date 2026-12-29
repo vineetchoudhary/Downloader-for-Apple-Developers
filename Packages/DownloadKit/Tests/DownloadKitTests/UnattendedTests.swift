@@ -163,6 +163,7 @@ import TestServer
         ("wwdc2026-102_hd.mp4", .video), ("a.mkv", .video), ("a.mov", .video), ("song.mp3", .audio), ("a.flac", .audio),
         ("a.HEIC", .picture), ("a.png", .picture), ("manual.pdf", .document), ("table.xlsx", .document), ("a.txt", .document),
         ("model.safetensors", nil), ("main.swift", nil), ("config.json", nil), ("README", nil), ("", nil), (".zip", nil),
+        ("pytorch_model.bin", nil), ("index.ts", nil), ("go.mod", nil), ("cloud-arm64.raw", nil),
     ] as [(String, FileKind?)])
     func knowsWhatAFileIs(name: String, kind: FileKind?) {
         #expect(FileKind(ofFileNamed: name) == kind)
