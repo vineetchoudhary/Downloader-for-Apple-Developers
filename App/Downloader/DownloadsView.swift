@@ -217,9 +217,14 @@ private struct Questions: ViewModifier {
             } message: { missing in
                 Text(missing.disk.map { "The disk “\($0)” isn't connected." } ?? "It was moved, renamed or deleted.")
             }
-            .alert("This can't be moved to the Trash.", isPresented: isSet(\.problem)) {
-            } message: {
-                Text(app.problem ?? "")
+            .alert(app.notice?.title ?? "", isPresented: isSet(\.notice), presenting: app.notice) { _ in
+            } message: { notice in
+                Text(notice.text)
+            }
+            .confirmationDialog("This command contains your sign-in.", isPresented: isSet(\.command), presenting: app.command) { command in
+                Button("Copy Command") { app.copy(command) }
+            } message: { _ in
+                Text("Don't send it to anyone. Whoever has it can use your account until the sign-in runs out.")
             }
     }
 

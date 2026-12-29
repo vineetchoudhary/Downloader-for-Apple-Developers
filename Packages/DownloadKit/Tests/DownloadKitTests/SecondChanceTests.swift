@@ -331,6 +331,61 @@ import TestServer
     }
 }
 
+@MainActor @Suite struct CurlTests {
+    /// Runs a command the way the Terminal does.
+    private func run(_ command: String, in folder: URL) throws -> Int32 {
+        let process = Process()
+        process.executableURL = URL(filePath: "/bin/zsh")
+        process.arguments = ["-fc", command]
+        process.currentDirectoryURL = folder
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        return process.terminationStatus
+    }
+
+    @Test func getsAPublicFileWithoutCookies() async throws {
+        try await withSetup { it in
+            let command = try await it.sites.curlCommand(for: it.link("elsewhere"), named: "It's a \"file\" $HOME.zip", as: it.site)
+            #expect(!command.hasSignIn)
+            #expect(!command.text.contains("Cookie"))
+            let file = it.folder.appending(path: "It's a \"file\" $HOME.zip")
+            // It has to continue what is already there.
+            try it.server.file.prefix(3_000_000).write(to: file)
+            #expect(try run(command.text, in: it.folder) == 0)
+            #expect(try hash(of: file) == SHA256.hash(data: it.server.file))
+        }
+    }
+
+    @Test func takesTheSignInAlong() async throws {
+        try await withSetup(signInCookies: ["session"]) { it in
+            _ = try await it.fileChosen(on: it.link("get"))
+            let command = try await it.sites.curlCommand(for: it.link("get"), named: "a.zip", as: it.site)
+            #expect(command.hasSignIn)
+            #expect(command.text.contains("Cookie: ") && !command.text.contains("-fL"))
+            #expect(try run(command.text, in: it.folder) == 0)
+            #expect(try hash(of: it.folder.appending(path: "a.zip")) == SHA256.hash(data: it.server.file))
+        }
+    }
+
+    /// Pages that are made for each visitor often don't say how big they are.
+    @Test func isNotFooledByASignInPage() async throws {
+        try await withSetup(signInCookies: ["session"]) { it in
+            it.server.change { $0.sendsLengthOfPages = false }
+            _ = try await it.fileChosen(on: it.link("get"))
+            let command = try await it.sites.curlCommand(for: it.link("get"), named: "a.zip", as: it.site)
+            #expect(command.hasSignIn)
+        }
+    }
+
+    @Test func doesNotSaveAPageInPlaceOfAFile() async throws {
+        try await withSetup { it in
+            await #expect(throws: LinkProblem.notAFile) { try await it.sites.curlCommand(for: it.link("page"), named: nil, as: it.site) }
+            await #expect(throws: LinkProblem.needsSignIn) { try await it.sites.curlCommand(for: it.link("get"), named: nil, as: it.site) }
+        }
+    }
+}
+
 @Suite struct ListsOnDiskTests {
     @Test func bringsBackAList() async throws {
         try await withTemporaryFolder { folder in

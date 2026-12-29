@@ -139,6 +139,14 @@ import Testing
         }
     }
 
+    @MainActor @Test func givesTheTerminalTheFile() async throws {
+        try await withSetup { it in
+            pretend(it, page: "page", isFor: "pub/film")
+            let command = try await it.sites.curlCommand(for: it.link("page"), named: "a.zip")
+            #expect(command.text == "curl -fL -C - -o 'a.zip' '\(it.link("pub/film").absoluteString)'")
+        }
+    }
+
     /// Google Drive sends names in UTF-8 without saying so. Most others say it, or have nothing to say.
     @Test(arguments: [("2025大学実績単年.pdf", false), ("Übung.pdf", false), ("Übung.pdf", true), ("大学.pdf", true), ("a b.zip", false)])
     func readsNamesInAnyAlphabet(name: String, saysSo: Bool) throws {

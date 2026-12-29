@@ -15,6 +15,8 @@ public enum LinkProblem: LocalizedError, Equatable {
     case notFound
     /// Hugging Face has files that it doesn't send to anyone else's programs.
     case tooBig
+    case notAFile
+    case needsSignIn
     /// Google's sign-in refuses to work inside other apps.
     case onlyInBrowser
     /// Google Drive says no to everyone, and gives the reason only in someone's own language.
@@ -26,6 +28,8 @@ public enum LinkProblem: LocalizedError, Equatable {
         case .refused: "The site refused access. The file may be gone, or the link may have expired."
         case .notFound: "The site doesn't have this file, or shows it only to people who are signed in."
         case .tooBig: "Hugging Face gives out files over 50 GB only through its own command, hf."
+        case .notAFile: "This link doesn't lead straight to a file."
+        case .needsSignIn: "The site first wants you to sign in."
         case .onlyInBrowser: "Only some people can get this file, and Google doesn't let them sign in here. Use your browser for it."
         case .heldBackByDrive:
             "Google Drive doesn't give out this file right now. Too many people may have downloaded it, or its owner doesn't allow it."
@@ -103,7 +107,8 @@ extension SiteList {
         var request = URLRequest(url: file.link)
         for (name, value) in file.headers { request.setValue(value, forHTTPHeaderField: name) }
         request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-        guard let (_, response) = try? await session.bytes(for: request), response.isGood else { return false }
+        // A page that asks for a sign-in doesn't always say how big it is, so it could pass for the file.
+        guard let (_, response) = try? await session.bytes(for: request), response.isGood, !response.isWebPage else { return false }
         return file.isSame(as: RemoteFile(response, at: response.url ?? file.link, from: file.source, headers: [:]))
     }
 }

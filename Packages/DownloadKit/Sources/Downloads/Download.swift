@@ -112,6 +112,9 @@ public struct Download: Identifiable, Sendable, Codable {
         if case .retrying = state { true } else { false }
     }
 
+    /// Whether there is a link to the file itself. Some have to be chosen on a page each time.
+    public var hasOwnLink: Bool { needsPage != true && state != .needsChoice && state != .hasFiles }
+
     /// Whether it has stopped, and could go on with another link to the same file.
     public var canRenew: Bool {
         // A browser can't continue a file. And one that only has the wrong checksum is complete.

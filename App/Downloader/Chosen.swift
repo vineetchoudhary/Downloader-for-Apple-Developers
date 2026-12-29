@@ -78,7 +78,10 @@ struct Chosen {
         NSWorkspace.shared.recycle(files) { [app] _, problem in
             Task { @MainActor in
                 // Some disks have no Trash, and others need a password.
-                if let problem, files.contains(where: \.exists) { return app.problem = problem.localizedDescription }
+                if let problem, files.contains(where: \.exists) {
+                    app.notice = .init(title: "This can't be moved to the Trash.", text: problem.localizedDescription)
+                    return
+                }
                 app.downloads.remove(finished.map(\.id))
             }
         }
@@ -125,6 +128,7 @@ struct Chosen {
     var canTryAgain: Bool { downloads.contains { $0.isRetrying || $0.hasFailed } }
     var canStartNext: Bool { downloads.contains { $0.state == .queued } }
     var canRenew: Bool { downloads.count == 1 && downloads[0].canRenew }
+    var canCopyCommand: Bool { downloads.count == 1 && downloads[0].hasOwnLink }
     var canStopFinalStep: Bool { downloads.contains(where: \.isInFinalStep) }
 
     func pause() { for download in downloads where download.canPause { app.downloads.pause(download.id) } }
@@ -133,6 +137,7 @@ struct Chosen {
     func tryAgain() { app.downloads.resume(downloads.filter { $0.isRetrying || $0.hasFailed }.map(\.id)) }
     func startNext() { app.downloads.startNext(downloads.map(\.id)) }
     func renew() { app.renewing = downloads.first }
+    func copyCommand() { if let download = downloads.first { app.copyCommand(for: download) } }
     func stopFinalStep() { for download in downloads where download.isInFinalStep { app.downloads.pause(download.id) } }
 
     var links: [String] { downloads.map(\.link.absoluteString) }
@@ -198,6 +203,7 @@ struct ChosenMenu: View {
             Button(isUnpacking ? "Stop Unpacking" : "Skip the Check", action: chosen.stopFinalStep)
         }
         Button(chosen.downloads.count == 1 ? "Copy Link" : "Copy Links", action: chosen.copyLinks)
+        if chosen.canCopyCommand { Button("Copy as curl Command", action: chosen.copyCommand) }
         Divider()
         if hasFiles { Button("Move to Trash", action: chosen.moveToTrash) }
         Button(chosen.removeTitle, action: chosen.remove)

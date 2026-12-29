@@ -399,6 +399,14 @@ public final class DownloadList {
         return await SameFile(unfinished: download.unfinishedFile, progress: download.progressFile).compare(with: file)
     }
 
+    /// Makes a command for the Terminal that gets the same file.
+    public func curlCommand(for id: Download.ID) async throws -> CurlCommand {
+        guard let download = self[id] else { throw CancellationError() }
+        return try await sites.curlCommand(
+            for: download.link, named: download.originalName, referer: download.referer, as: sites.site(withID: download.siteID)
+        )
+    }
+
     /// Doesn't wait for the end of the quiet hours.
     public func startNow(_ id: Download.ID) {
         update(id) { $0.ignoresQuietHours = true }

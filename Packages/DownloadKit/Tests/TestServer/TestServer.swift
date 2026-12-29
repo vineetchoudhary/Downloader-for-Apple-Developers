@@ -35,6 +35,7 @@ public final class TestServer: Sendable {
         /// How long it thinks about every request.
         public var delay: Duration?
         public var sendsLength = true
+        public var sendsLengthOfPages = true
         /// Hangs up on everyone.
         public var isDown = false
         /// Answers every request with this, such as "503 Service Unavailable".
@@ -292,7 +293,7 @@ public final class TestServer: Sendable {
         }
         if let delay = state.withLock({ $0.behavior.delay }) { try? await Task.sleep(for: delay) }
         var head = "HTTP/1.1 \(response.status)\r\nConnection: close\r\n"
-        if !response.isFile { head += "Content-Length: \(response.body.count)\r\n" }
+        if !response.isFile, state.withLock({ $0.behavior.sendsLengthOfPages }) { head += "Content-Length: \(response.body.count)\r\n" }
         for (name, value) in response.headers { head += "\(name): \(value)\r\n" }
         guard await send(Data((head + "\r\n").utf8), to: connection) else { return }
 

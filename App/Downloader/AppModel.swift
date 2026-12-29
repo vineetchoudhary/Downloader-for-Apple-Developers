@@ -40,6 +40,11 @@ final class AppModel {
         let disk: String?
     }
 
+    /// Something that didn't work, and why.
+    struct Notice {
+        let title, text: String
+    }
+
     var selection: Selection? = .all {
         didSet {
             if selection != waiting.map({ .site($0.site) }) { waiting = nil }
@@ -69,10 +74,11 @@ final class AppModel {
     var missing: Missing?
     /// Finished files that someone has moved or deleted. The rows look for them, in the background.
     private(set) var gone: Set<Download.ID> = []
-    /// What macOS says about a file that it can't put in the Trash.
-    var problem: String?
+    var notice: Notice?
     /// The stopped download that is about to get another link.
     var renewing: Download?
+    /// A command for the Terminal that has someone's sign-in in it, so the app asks before it copies that.
+    var command: CurlCommand?
     /// Something that has just been done and can't be seen anywhere else. It goes away by itself.
     private(set) var hint: String?
     /// The file that Quick Look shows, and those that someone can go on to.
@@ -151,6 +157,26 @@ final class AppModel {
         if selection != .active { selection = .all }
         if preferences.notifies { notifier.askForPermission() }
         return true
+    }
+
+    /// Copies a command that gets a file in the Terminal, or on another computer.
+    func copyCommand(for download: Download) {
+        Task {
+            do {
+                let command = try await downloads.curlCommand(for: download.id)
+                if command.hasSignIn { self.command = command } else { copy(command) }
+            } catch {
+                notice = Notice(title: "There is no command for this download.", text: error.localizedDescription)
+            }
+        }
+    }
+
+    func copy(_ command: CurlCommand) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(command.text, forType: .string)
+        // Apps that keep everything that was copied leave this out.
+        if command.hasSignIn { NSPasteboard.general.setString("", forType: .init("org.nspasteboard.ConcealedType")) }
+        say("Command copied. Paste it into the Terminal.")
     }
 
     /// Shows something for a moment.
