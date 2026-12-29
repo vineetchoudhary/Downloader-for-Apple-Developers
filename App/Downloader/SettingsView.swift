@@ -133,7 +133,7 @@ private struct FolderSettings: View {
         @Bindable var app = app
         Form {
             Section {
-                ForEach(app.sites.inSidebar) { site in
+                ForEach(app.sitesInOrder) { site in
                     LabeledContent {
                         SiteFolderMenu(site: site, folder: $app.preferences.siteFolders[site.id.uuidString])
                     } label: {

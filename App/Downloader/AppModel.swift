@@ -348,6 +348,9 @@ final class AppModel {
 
     // MARK: Sites
 
+    /// Those in the sidebar, sorted the way someone wants them.
+    var sitesInOrder: [Site] { sites.inSidebar(by: preferences.siteOrder) }
+
     /// The browser for a site. It stays open in the background, so you find the page as you left it.
     @discardableResult
     func browser(for site: Site, startingAt page: URL? = nil, toSignIn: Bool = false) -> SiteBrowser {

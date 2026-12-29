@@ -8,6 +8,8 @@ public final class SiteList {
     public private(set) var all: [Site]
     /// Built-in sites that someone took out of the sidebar. The app still knows what to do with their links.
     private var hidden: Set<Site.ID>
+    /// When each site came into the sidebar.
+    private var dates: [Site.ID: Date]
     private let builtIn: [Site]
 
     @ObservationIgnored private let file: URL?
@@ -23,9 +25,11 @@ public final class SiteList {
         self.file = file
         let data = file.flatMap { try? Data(contentsOf: $0) } ?? Data()
         // Version 3.0.0 saved nothing but the sites that were added.
-        let saved = (try? JSONDecoder().decode(Saved.self, from: data))
-            ?? Saved(added: (try? JSONDecoder().decode([Site].self, from: data)) ?? [])
+        let found = (try? JSONDecoder().decode(Saved.self, from: data))
+            ?? (try? JSONDecoder().decode([Site].self, from: data)).map { Saved(added: $0) }
+        let saved = found ?? Saved(added: [])
         hidden = saved.hidden
+        dates = saved.dates ?? [:]
         all = builtIn.map { site in
             var site = site
             site.name = saved.names[site.id] ?? site.name
@@ -33,6 +37,15 @@ public final class SiteList {
         }
         // A site that someone added may have come with the app since.
         + saved.added.filter { site in !builtIn.contains { $0.isSame(as: site) } }
+
+        // Up to 3.2.0, there were no dates. Whatever has none gets the same one now, which also goes for sites that are new
+        // in this version of the app.
+        let undated = all.filter { dates[$0.id] == nil }
+        if undated.isEmpty { return }
+        let now = Date.now
+        for site in undated { dates[site.id] = now }
+        // A file that this version can't read stays as it is, until someone changes a site.
+        if found != nil || file.map({ !FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }) == true { save() }
     }
 
     /// What there is to forget about a site.
@@ -82,9 +95,28 @@ public final class SiteList {
         /// What someone calls the built-in sites instead.
         var names: [Site.ID: String] = [:]
         var hidden: Set<Site.ID> = []
+        /// Older versions don't save any. Without the "?", their files could not be read.
+        var dates: [Site.ID: Date]?
     }
 
     public var inSidebar: [Site] { all.filter { !hidden.contains($0.id) } }
+
+    /// How the sites in the sidebar are sorted.
+    public enum Order: String, CaseIterable, Sendable {
+        case name
+        /// By the date when they were added.
+        case newestFirst, oldestFirst
+    }
+
+    public func inSidebar(by order: Order) -> [Site] {
+        func date(of site: Site) -> Date { dates[site.id] ?? .distantPast }
+        // Those with the same date keep their order.
+        return switch order {
+        case .name: inSidebar.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        case .newestFirst: inSidebar.sorted { date(of: $0) > date(of: $1) }
+        case .oldestFirst: inSidebar.sorted { date(of: $0) < date(of: $1) }
+        }
+    }
 
     /// Built-in sites that can come back.
     public var removed: [Site] { all.filter { hidden.contains($0.id) } }
@@ -106,7 +138,13 @@ public final class SiteList {
         let known = all.first {
             $0.isSame(as: site) || isWholeSite && isBuiltIn($0) && $0.homePage.shortHost == site.homePage.shortHost
         }
-        if let known { hidden.remove(known.id) } else { all.append(site) }
+        if let known {
+            // One that comes back counts as new.
+            if hidden.remove(known.id) != nil { dates[known.id] = .now }
+        } else {
+            all.append(site)
+            dates[site.id] = .now
+        }
         save()
         return known ?? site
     }
@@ -134,7 +172,12 @@ public final class SiteList {
 
     /// Takes a site out of the sidebar, and forgets its cookies.
     public func remove(_ site: Site) async {
-        if isBuiltIn(site) { hidden.insert(site.id) } else { all.removeAll { $0.id == site.id } }
+        if isBuiltIn(site) {
+            hidden.insert(site.id)
+        } else {
+            all.removeAll { $0.id == site.id }
+            dates[site.id] = nil
+        }
         save()
         await signOut(of: site)
         stores[site.id] = nil
@@ -160,7 +203,7 @@ public final class SiteList {
         let renamed = all.filter { isBuiltIn($0) && $0.name != usualName(of: $0) }
         let saved = Saved(
             added: all.filter { !isBuiltIn($0) },
-            names: Dictionary(uniqueKeysWithValues: renamed.map { ($0.id, $0.name) }), hidden: hidden
+            names: Dictionary(uniqueKeysWithValues: renamed.map { ($0.id, $0.name) }), hidden: hidden, dates: dates
         )
         try? JSONEncoder().encode(saved).write(to: file, options: .atomic)
     }

@@ -1,5 +1,6 @@
 import Downloads
 import Foundation
+import Sites
 
 /// The choices in the Settings window.
 ///
@@ -22,6 +23,8 @@ struct Preferences: Equatable {
     var menuBarIcon = MenuBarIcon.whileDownloading
     /// More options for aria2, one per line, as name=value.
     var aria2Options = ""
+    /// In the sidebar.
+    var siteOrder = SiteList.Order.name
     /// For sites whose files go somewhere else, by the site's ID.
     var siteFolders: [String: String] = [:]
     /// Whether other files go to a folder for their kind.
@@ -58,6 +61,7 @@ struct Preferences: Equatable {
         if isSet("notifies") { notifies = defaults.bool(forKey: "notifies") }
         menuBarIcon = defaults.string(forKey: "menuBarIcon").flatMap(MenuBarIcon.init) ?? menuBarIcon
         aria2Options = defaults.string(forKey: "aria2Options") ?? ""
+        siteOrder = defaults.string(forKey: "siteOrder").flatMap(SiteList.Order.init) ?? siteOrder
         siteFolders = defaults.dictionary(forKey: "siteFolders") as? [String: String] ?? [:]
         sortsByKind = defaults.bool(forKey: "sortsByKind")
         kindFolders = defaults.dictionary(forKey: "kindFolders") as? [String: String] ?? [:]
@@ -87,6 +91,7 @@ struct Preferences: Equatable {
         if notifies != old.notifies { defaults.set(notifies, forKey: "notifies") }
         if menuBarIcon != old.menuBarIcon { defaults.set(menuBarIcon.rawValue, forKey: "menuBarIcon") }
         if aria2Options != old.aria2Options { defaults.set(aria2Options, forKey: "aria2Options") }
+        if siteOrder != old.siteOrder { defaults.set(siteOrder.rawValue, forKey: "siteOrder") }
         if siteFolders != old.siteFolders { defaults.set(siteFolders, forKey: "siteFolders") }
         if sortsByKind != old.sortsByKind { defaults.set(sortsByKind, forKey: "sortsByKind") }
         if kindFolders != old.kindFolders { defaults.set(kindFolders, forKey: "kindFolders") }

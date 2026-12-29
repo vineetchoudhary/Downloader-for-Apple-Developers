@@ -60,8 +60,8 @@ private struct Sidebar: View {
                 Label("Finished", systemImage: "checkmark.circle")
                     .tag(AppModel.Selection.finished)
             }
-            Section("Sites") {
-                ForEach(app.sites.inSidebar) { site in
+            Section {
+                ForEach(app.sitesInOrder) { site in
                     SiteRow(site: site)
                         .tag(AppModel.Selection.site(site.id))
                 }
@@ -72,8 +72,27 @@ private struct Sidebar: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
+            } header: {
+                HStack {
+                    Text("Sites")
+                    Spacer()
+                    Menu("Sort Sites", systemImage: "arrow.up.arrow.down") {
+                        SiteOrderPicker(app: app).pickerStyle(.inline)
+                    }
+                    .labelStyle(.iconOnly)
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("Sort the sites by name or by date")
+                    // In line with the numbers in the rows.
+                    .padding(.trailing, 12)
+                }
+                .contentShape(.rect)
+                .contextMenu { SiteOrderPicker(app: app).pickerStyle(.inline) }
             }
         }
+        .animation(.default, value: app.preferences.siteOrder)
         // The menu of a site can't wait for an answer, so the app looks before anyone asks.
         .task { await app.sites.updateVisits() }
         .onHover { if $0 { Task { await app.sites.updateVisits() } } }
@@ -81,5 +100,19 @@ private struct Sidebar: View {
         .focused($isFocused)
         .onAppear { isFocused = true }
         .sheet(isPresented: $isAddingSite) { SiteForm() }
+    }
+}
+
+/// Chooses how the sites in the sidebar are sorted.
+struct SiteOrderPicker: View {
+    let app: AppModel
+
+    var body: some View {
+        @Bindable var app = app
+        Picker("Sort Sites By", selection: $app.preferences.siteOrder) {
+            Text("Name").tag(SiteList.Order.name)
+            Text("Date Added, Newest First").tag(SiteList.Order.newestFirst)
+            Text("Date Added, Oldest First").tag(SiteList.Order.oldestFirst)
+        }
     }
 }

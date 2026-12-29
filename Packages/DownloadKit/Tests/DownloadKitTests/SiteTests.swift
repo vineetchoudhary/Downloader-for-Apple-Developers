@@ -39,6 +39,108 @@ import Testing
         }
     }
 
+    // MARK: Sorting
+
+    /// The way versions up to 3.2.0 save their sites, without any dates.
+    private struct OldFile: Codable {
+        var added: [Site]
+        var names: [Site.ID: String] = [:]
+        var hidden: Set<Site.ID> = []
+    }
+
+    private func site(_ name: String) -> Site {
+        Site(name: name, homePage: URL(string: "https://\(name.lowercased().replacing(" ", with: "-")).example.com/")!)
+    }
+
+    /// The dates in the file, by what each site is called.
+    private func dates(in file: URL, _ sites: SiteList) throws -> [String: Date] {
+        struct File: Decodable { let dates: [Site.ID: Date] }
+        let dates = try JSONDecoder().decode(File.self, from: Data(contentsOf: file)).dates
+        return Dictionary(uniqueKeysWithValues: dates.compactMap { id, date in sites.site(withID: id).map { ($0.name, date) } })
+    }
+
+    @Test(arguments: [true, false])
+    func sitesFromOlderVersionsGetOneDate(isVersion300: Bool) async throws {
+        try await withTemporaryFolder { folder in
+            let file = folder.appending(path: "Sites.json"), own = [site("Zebra"), site("Apple Pie")]
+            let old = OldFile(added: own, names: [Site.gitHub.id: "Code"], hidden: [Site.ipsw.id])
+            try (isVersion300 ? JSONEncoder().encode(own) : JSONEncoder().encode(old)).write(to: file)
+            let start = Date.now, sites = SiteList(savedAt: file)
+            // Nothing gets lost, and nothing changes its place.
+            #expect(sites.all.map(\.id) == (Site.builtIn + own).map(\.id))
+            #expect(sites.inSidebar(by: .oldestFirst) == sites.inSidebar)
+            #expect(sites.inSidebar(by: .newestFirst) == sites.inSidebar)
+            if !isVersion300 {
+                #expect(sites.site(withID: Site.gitHub.id)?.name == "Code")
+                #expect(sites.removed == [.ipsw])
+            }
+            let dates = try dates(in: file, sites)
+            #expect(dates.count == sites.all.count && Set(dates.values).count == 1)
+            #expect(dates.values.allSatisfy { (start...Date.now).contains($0) })
+            // The next start is not another update.
+            #expect(try self.dates(in: file, SiteList(savedAt: file)) == dates)
+        }
+    }
+
+    @Test func sortsByNameAndByDate() async throws {
+        try await withTemporaryFolder { folder in
+            let file = folder.appending(path: "Sites.json")
+            let sites = SiteList(builtIn: [.gitHub, .appleDeveloper], savedAt: file)
+            for name in ["zoo", "Bakery", "Site 10", "Site 9"] { sites.add(site(name)) }
+            sites.change(sites.all[2], name: "aquarium", homePage: sites.all[2].homePage)
+            for list in [sites, SiteList(builtIn: [.gitHub, .appleDeveloper], savedAt: file)] {
+                #expect(list.inSidebar(by: .name).map(\.name) == ["Apple Developer", "aquarium", "Bakery", "GitHub", "Site 9", "Site 10"])
+                #expect(list.inSidebar(by: .oldestFirst).map(\.name) == ["GitHub", "Apple Developer", "aquarium", "Bakery", "Site 10", "Site 9"])
+                // Those that came with the app have the same date, so they stay the way they are.
+                #expect(list.inSidebar(by: .newestFirst).map(\.name) == ["Site 9", "Site 10", "Bakery", "aquarium", "GitHub", "Apple Developer"])
+            }
+        }
+    }
+
+    @Test func aSiteThatComesBackIsNew() async throws {
+        try await withTemporaryFolder { folder in
+            let file = folder.appending(path: "Sites.json"), sites = SiteList(builtIn: [.gitHub, .appleDeveloper], savedAt: file)
+            await sites.remove(.gitHub)
+            #expect(SiteList(builtIn: [.gitHub, .appleDeveloper], savedAt: file).inSidebar(by: .oldestFirst) == [.appleDeveloper])
+            sites.add(Site(name: "Again", homePage: Site.gitHub.homePage))
+            #expect(sites.inSidebar(by: .oldestFirst) == [.appleDeveloper, .gitHub])
+            #expect(sites.inSidebar(by: .newestFirst) == [.gitHub, .appleDeveloper])
+        }
+    }
+
+    /// An update can bring sites of its own.
+    @Test func newSitesOfTheAppComeLast() async throws {
+        try await withTemporaryFolder { folder in
+            let file = folder.appending(path: "Sites.json"), own = site("Mine")
+            SiteList(builtIn: [.gitHub], savedAt: file).add(own)
+            let sites = SiteList(builtIn: [.linux, .gitHub], savedAt: file)
+            #expect(sites.inSidebar(by: .oldestFirst) == [.gitHub, own, .linux])
+        }
+    }
+
+    /// Going back to an older version must work, and so must the way forward again.
+    @Test func olderVersionsCanReadTheFile() async throws {
+        try await withTemporaryFolder { folder in
+            let file = folder.appending(path: "Sites.json"), own = site("Mine")
+            SiteList(savedAt: file).add(own)
+            let old = try JSONDecoder().decode(OldFile.self, from: Data(contentsOf: file))
+            #expect(old.added == [own])
+            try JSONEncoder().encode(old).write(to: file)
+            #expect(SiteList(savedAt: file).inSidebar(by: .oldestFirst) == Site.builtIn + [own])
+        }
+    }
+
+    @Test func leavesAFileThatItCannotRead() async throws {
+        try await withTemporaryFolder { folder in
+            let file = folder.appending(path: "Sites.json"), text = Data("{\"from\": \"a version in ten years\"}".utf8)
+            try text.write(to: file)
+            #expect(SiteList(savedAt: file).inSidebar(by: .name).count == Site.builtIn.count)
+            #expect(try Data(contentsOf: file) == text)
+        }
+    }
+
+    // MARK: Changing
+
     @Test func changesASiteThatWasAdded() async throws {
         try await withTemporaryFolder { folder in
             let file = folder.appending(path: "Sites.json")

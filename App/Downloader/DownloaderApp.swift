@@ -125,6 +125,10 @@ private struct DownloadCommands: Commands {
             .keyboardShortcut("f")
         }
         SidebarCommands()
+        CommandGroup(after: .sidebar) {
+            SiteOrderPicker(app: app)
+            Divider()
+        }
         CommandMenu("Downloads") {
             SelectionCommands(chosen: app.chosen)
             Divider()
