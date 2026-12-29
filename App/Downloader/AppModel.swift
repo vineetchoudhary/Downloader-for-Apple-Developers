@@ -53,6 +53,7 @@ final class AppModel {
     let downloads: DownloadList
     let progress: OverallProgress
     let finisher = Finisher()
+    let lists: SavedLists
     /// What the sheet shows, if it is open.
     var choice: Choice?
     /// What the app wants to know before it removes downloads.
@@ -80,6 +81,7 @@ final class AppModel {
         let preferences = Preferences()
         self.preferences = preferences
         sites = SiteList(builtIn: Site.builtIn + Site.forTesting, savedAt: folder.appending(path: "Sites.json"))
+        lists = SavedLists(in: folder.appending(path: "Lists", directoryHint: .isDirectory))
         downloads = DownloadList(
             engine: DownloadEngine(program: Bundle.main.bundleURL.appending(path: "Contents/Helpers/aria2c")),
             sites: sites, settings: preferences.downloadSettings, savedAt: folder.appending(path: "Downloads.json")

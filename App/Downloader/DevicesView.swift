@@ -6,6 +6,10 @@ struct DevicesView: View {
     let site: Site
     @Environment(AppModel.self) private var app
     @State private var devices: [AppleDevice] = []
+    /// From when the list is, if a newer one isn't available.
+    @State private var oldDate: Date?
+    /// Whether the list is as new as it gets.
+    @State private var isNew = false
     @State private var problem: String?
     @State private var isLoading = true
     @State private var query = ""
@@ -31,6 +35,7 @@ struct DevicesView: View {
         .overlay {
             ListStatus(isLoading: isLoading, problem: problem, query: shown.isEmpty ? query : nil) { await load() }
         }
+        .safeAreaInset(edge: .top, spacing: 0) { if let oldDate { OldListBar(date: oldDate, tryAgain: load) } }
         .safeAreaBar(edge: .top, spacing: 0) {
             // The search looks through all kinds.
             if query.isEmpty {
@@ -50,7 +55,7 @@ struct DevicesView: View {
         .navigationSubtitle("System files")
         .toolbar { ToolbarItem { WebsiteButton(site: site) } }
         // Coming back from a device, the list is still there.
-        .task { if devices.isEmpty { await load() } }
+        .task { if !isNew { await load() } }
     }
 
     private func row(for device: AppleDevice, named name: String, facts: [String]) -> some View {
@@ -95,11 +100,19 @@ struct DevicesView: View {
     }
 
     private func load() async {
-        isLoading = true
         problem = nil
+        // The list from the last time is there right away.
+        let saved = app.lists.list("Devices", of: AppleDevice.self)
+        if devices.isEmpty { devices = saved?.entries ?? [] }
+        isLoading = devices.isEmpty
         do {
             devices = try await appleDevices()
+            isNew = true
+            oldDate = nil
+            app.lists.save(devices, as: "Devices")
         } catch {
+            if Task.isCancelled { return }
+            if !devices.isEmpty { return oldDate = saved?.date }
             if await app.replaceList(of: site, for: nil) || Task.isCancelled { return }
             problem = error.localizedDescription
         }
@@ -166,6 +179,49 @@ struct ListStatus: View {
         } else if let query, !query.isEmpty {
             ContentUnavailableView.search(text: query)
         }
+    }
+}
+
+/// Says something about what is below, and offers to try it again.
+struct NoticeBar: View {
+    let text: String
+    let tryAgain: () async -> Void
+    @State private var isTrying = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Label(text, systemImage: "info.circle")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Try Again") {
+                    isTrying = true
+                    Task {
+                        await tryAgain()
+                        isTrying = false
+                    }
+                }
+                .disabled(isTrying)
+            }
+            .font(.callout)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+            Divider()
+        }
+    }
+}
+
+/// For a list that was saved the last time.
+struct OldListBar: View {
+    let date: Date
+    let tryAgain: () async -> Void
+
+    var body: some View {
+        NoticeBar(
+            text: "This list is from \(date.formatted(date: .abbreviated, time: .omitted)). The newest one isn't available right now.",
+            tryAgain: tryAgain
+        )
+        .background(.background)
     }
 }
 

@@ -50,7 +50,12 @@ struct BrowserView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .safeAreaInset(edge: .top, spacing: 0) { if app.missingLists[site.id] != nil { missingList } }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            // Nobody has asked for this page.
+            if app.missingLists[site.id] != nil {
+                NoticeBar(text: "The app's list isn't available right now, so this is the site's own page.") { app.showList(of: site.id) }
+            }
+        }
         .navigationTitle(site.name)
         // Always show whose page this is, because people type passwords here.
         .navigationSubtitle(browser?.address?.host() ?? "")
@@ -93,22 +98,6 @@ struct BrowserView: View {
         .onAppear { browser = app.browser(for: site) }
         // Someone changed the address.
         .onChange(of: site.homePage) { browser = app.browser(for: site) }
-    }
-
-    /// Says why this page is here, although nobody asked for it.
-    private var missingList: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Label("The app's list isn't available right now, so this is the site's own page.", systemImage: "info.circle")
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("Try Again") { app.showList(of: site.id) }
-            }
-            .font(.callout)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 9)
-            Divider()
-        }
     }
 
     private func chooseFiles() {

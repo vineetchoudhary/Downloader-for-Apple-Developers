@@ -2,7 +2,7 @@ import Foundation
 
 /// The files behind one link, such as those of a model or a release, for someone to choose from.
 public struct FileList: Sendable, Equatable {
-    public struct File: Sendable, Equatable, Identifiable {
+    public struct File: Sendable, Equatable, Identifiable, Codable {
         /// The name, after any folders it belongs in, such as "onnx/model.onnx".
         public let path: String
         public let link: URL

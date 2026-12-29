@@ -8,6 +8,8 @@ struct VersionsView: View {
     var device: AppleDevice?
     @Environment(AppModel.self) private var app
     @State private var versions: [AppleVersion] = []
+    /// From when the list is, if a newer one isn't available.
+    @State private var oldDate: Date?
     @State private var problem: String?
     @State private var isLoading = true
     @State private var query = ""
@@ -40,6 +42,7 @@ struct VersionsView: View {
         }
         .scrollPosition($position)
         .onChange(of: query) { position.scrollTo(edge: .top) }
+        .safeAreaInset(edge: .top, spacing: 0) { if let oldDate { OldListBar(date: oldDate, tryAgain: load) } }
         .overlay {
             ListStatus(isLoading: isLoading, problem: problem, query: shown.isEmpty ? query : nil) { await load() }
             if !isLoading, problem == nil, versions.isEmpty {
@@ -133,13 +136,21 @@ struct VersionsView: View {
     }
 
     private func load() async {
-        isLoading = true
         problem = nil
+        let name = device?.identifier ?? (site.versions == .macOS ? "macOS" : "Xcode")
+        // The list from the last time is there right away.
+        let saved = app.lists.list(name, of: AppleVersion.self)
+        if versions.isEmpty { versions = saved?.entries ?? [] }
+        isLoading = versions.isEmpty
         do {
             versions = if let device { try await systemVersions(for: device) }
                 else if site.versions == .macOS { try await macInstallers() }
                 else { try await xcodeVersions() }
+            oldDate = nil
+            app.lists.save(versions, as: name)
         } catch {
+            if Task.isCancelled { return }
+            if !versions.isEmpty { return oldDate = saved?.date }
             if await app.replaceList(of: site, for: device) || Task.isCancelled { return }
             versions = []
             problem = error.localizedDescription

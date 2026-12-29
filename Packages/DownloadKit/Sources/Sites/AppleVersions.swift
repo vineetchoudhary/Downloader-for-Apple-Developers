@@ -1,7 +1,7 @@
 import Foundation
 
 /// A version of Xcode, of the system for a device, or of an installer for macOS.
-public struct AppleVersion: Sendable, Equatable, Identifiable {
+public struct AppleVersion: Sendable, Equatable, Identifiable, Codable {
     /// Such as "Xcode 27.3 beta 2".
     public let name: String
     /// Such as "27C5035i".
@@ -18,7 +18,7 @@ public struct AppleVersion: Sendable, Equatable, Identifiable {
 
     public var id: URL { file.link }
 
-    public enum Stage: Sendable {
+    public enum Stage: String, Sendable, Codable {
         case beta
         /// Meant to be the final version, but not yet for everyone.
         case candidate
@@ -26,7 +26,7 @@ public struct AppleVersion: Sendable, Equatable, Identifiable {
     }
 
     /// Which Macs an installer is for.
-    public enum Macs: Sendable {
+    public enum Macs: String, Sendable, Codable {
         case appleSilicon, alsoIntel
         /// Those that had just come out. Until the next version, Apple has a build of its own for them.
         case fewNew
@@ -34,8 +34,8 @@ public struct AppleVersion: Sendable, Equatable, Identifiable {
 }
 
 /// A device that ipsw.me lists system files for.
-public struct AppleDevice: Sendable, Hashable, Identifiable {
-    public enum Kind: Sendable, CaseIterable {
+public struct AppleDevice: Sendable, Hashable, Identifiable, Codable {
+    public enum Kind: String, Sendable, CaseIterable, Codable {
         case iPhone, iPad, mac, appleTV, other
     }
 
