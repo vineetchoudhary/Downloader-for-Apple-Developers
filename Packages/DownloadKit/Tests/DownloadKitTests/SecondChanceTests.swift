@@ -476,17 +476,17 @@ import TestServer
     @Test func bringsBackAList() async throws {
         try await withTemporaryFolder { folder in
             let lists = SavedLists(in: folder.appending(path: "Lists")), day = Date(timeIntervalSince1970: 1_766_000_000)
-            #expect(lists.list("Xcode", of: AppleVersion.self) == nil)
-            let version = AppleVersion(
+            #expect(lists.list("Xcode", of: SoftwareVersion.self) == nil)
+            let version = SoftwareVersion(
                 name: "macOS Tahoe 26.7.5", build: "25G450", date: day, stage: .final, neededMacOS: nil, isSigned: nil, macs: .alsoIntel,
                 file: FileList.File(path: "a.pkg", link: URL(string: "https://swcdn.apple.com/a.pkg")!, size: 18_400_000_000)
             )
             lists.save([version], as: "Xcode", at: day)
-            let saved = try #require(lists.list("Xcode", of: AppleVersion.self))
+            let saved = try #require(lists.list("Xcode", of: SoftwareVersion.self))
             #expect(saved.entries == [version] && saved.date == day)
             // Something else must not be taken for it.
             #expect(lists.list("Xcode", of: AppleDevice.self) == nil)
-            #expect(lists.list("iPhone18,1", of: AppleVersion.self) == nil)
+            #expect(lists.list("iPhone18,1", of: SoftwareVersion.self) == nil)
         }
     }
 

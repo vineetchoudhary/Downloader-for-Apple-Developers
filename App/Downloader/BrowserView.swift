@@ -26,7 +26,7 @@ struct SiteView: View {
 
     @ViewBuilder private var content: some View {
         switch isWebPageOpen ? nil : site.versions {
-        case .xcode, .macOS: VersionsView(site: site)
+        case .xcode, .macOS, .androidStudio: VersionsView(site: site)
         case .devices: DevicesView(site: site)
         case nil: BrowserView(site: site)
         }

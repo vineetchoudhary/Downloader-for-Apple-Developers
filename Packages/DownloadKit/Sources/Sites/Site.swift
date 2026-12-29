@@ -45,6 +45,7 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         case devices
         /// The installers for macOS.
         case macOS
+        case androidStudio
     }
 
     public init(id: UUID = UUID(), name: String, homePage: URL) {
@@ -76,7 +77,7 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         if case .signedInstead = checksums { true } else { false }
     }
 
-    /// Whether signing in could help when a file is refused. Two sites only list files that Apple has for everyone.
+    /// Whether signing in could help when a file is refused. Some sites only list files that are there for everyone.
     var hasAccounts: Bool { signInCookies != [] }
 
     /// Whether both start on the same page.
@@ -85,7 +86,7 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         return homePage.shortHost == other.homePage.shortHost && path(of: self) == path(of: other)
     }
 
-    public static let builtIn = [appleDeveloper, gitHub, huggingFace, ipsw, macOS]
+    public static let builtIn = [appleDeveloper, gitHub, huggingFace, ipsw, macOS, androidStudio]
 
     public static let appleDeveloper = Site(
         id: UUID(uuidString: "6B1C0A52-6D0C-4B0E-9B8D-0D6B3C7F2A11")!,
@@ -140,6 +141,16 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         signInCookies: [],
         checksums: .inPieces,
         versions: .macOS
+    )
+
+    /// Its page has the same versions, behind Google's terms.
+    public static let androidStudio = Site(
+        id: UUID(uuidString: "CBFC5E62-B455-44DA-8070-FB3C6BC3428D")!,
+        name: "Android Studio",
+        homePage: URL(string: "https://developer.android.com/studio/archive")!,
+        hosts: ["developer.android.com"],
+        signInCookies: [],
+        versions: .androidStudio
     )
 
     #if DEBUG

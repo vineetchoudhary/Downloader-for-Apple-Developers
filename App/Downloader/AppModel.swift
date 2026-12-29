@@ -319,7 +319,7 @@ final class AppModel {
         if choice.isNew, let download = choice.download { downloads.remove(download) }
     }
 
-    func add(_ version: AppleVersion, from site: Site) {
+    func add(_ version: SoftwareVersion, from site: Site) {
         let list = FileList(title: version.name, files: [version.file])
         downloads.add([version.file], from: list, on: site, to: folder(for: site), isSorted: !hasOwnFolder(site))
         selection = .all
@@ -468,6 +468,7 @@ extension Site {
         case Site.huggingFace.id: "shippingbox"
         case Site.ipsw.id: "ipad.and.iphone"
         case Site.macOS.id: "desktopcomputer.and.arrow.down"
+        case Site.androidStudio.id: "wrench.and.screwdriver"
         default: "globe"
         }
     }

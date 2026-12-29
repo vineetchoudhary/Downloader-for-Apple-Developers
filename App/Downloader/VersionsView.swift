@@ -1,13 +1,13 @@
 import Sites
 import SwiftUI
 
-/// All versions of Xcode, of the installer for macOS, or of the system for a device, to download with one click.
+/// All versions of Xcode, Android Studio, the installer for macOS, or the system for a device, to download with one click.
 struct VersionsView: View {
     let site: Site
     /// Nil if the versions aren't for a device.
     var device: AppleDevice?
     @Environment(AppModel.self) private var app
-    @State private var versions: [AppleVersion] = []
+    @State private var versions: [SoftwareVersion] = []
     /// From when the list is, if a newer one isn't available.
     @State private var oldDate: Date?
     @State private var problem: String?
@@ -18,6 +18,7 @@ struct VersionsView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
+                if site.versions == .androidStudio, !versions.isEmpty { terms }
                 let old = shown.filter { $0.isSigned == false }
                 let new = shown.filter { $0.isSigned != false }
                 // Without a choice between the two, there is nothing to explain.
@@ -54,9 +55,26 @@ struct VersionsView: View {
         }
         .searchable(text: $query, prompt: site.versions == .xcode ? "Search Xcode versions" : "Search versions")
         .navigationTitle(device?.name ?? site.name)
-        .navigationSubtitle(device?.identifier ?? (site.versions == .xcode ? "Xcode" : "From Apple"))
+        .navigationSubtitle(device?.identifier ?? subtitle)
         .toolbar { ToolbarItem { WebsiteButton(site: site) } }
         .task { await load() }
+    }
+
+    private var subtitle: String {
+        switch site.versions {
+        case .xcode: "Xcode"
+        case .androidStudio: "From Google"
+        default: "From Apple"
+        }
+    }
+
+    /// Google's page shows them before it gives out the links.
+    private var terms: some View {
+        Text("By downloading Android Studio, you agree to [Google's terms](https://developer.android.com/studio/terms).")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .padding(.top, 14)
+            .padding(.bottom, 2)
     }
 
     private func header(_ title: String, _ explanation: String) -> some View {
@@ -69,14 +87,14 @@ struct VersionsView: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    private func rows(for versions: [AppleVersion]) -> some View {
+    private func rows(for versions: [SoftwareVersion]) -> some View {
         ForEach(versions) { version in
             row(for: version)
             if version.id != versions.last?.id { Divider().padding(.leading, 46) }
         }
     }
 
-    private func row(for version: AppleVersion) -> some View {
+    private func row(for version: SoftwareVersion) -> some View {
         HStack(spacing: 14) {
             Image(systemName: device?.symbol ?? site.symbol)
                 .font(.title2)
@@ -86,8 +104,8 @@ struct VersionsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text(version.name).font(.headline)
-                    if version.stage == .beta {
-                        Text("Beta")
+                    if let badge = badge(of: version) {
+                        Text(badge)
                             .font(.caption.bold())
                             .foregroundStyle(.purple)
                             .padding(.horizontal, 7)
@@ -113,39 +131,63 @@ struct VersionsView: View {
         .padding(.vertical, 12)
     }
 
-    private func color(of version: AppleVersion) -> Color {
+    private func badge(of version: SoftwareVersion) -> LocalizedStringKey? {
+        switch version.stage {
+        case .canary: "Canary"
+        case .beta: "Beta"
+        case .candidate, .final: nil
+        }
+    }
+
+    private func color(of version: SoftwareVersion) -> Color {
         if version.isSigned == false { return .secondary }
         return version.stage == .final ? .accentColor : .purple
     }
 
-    private func facts(about version: AppleVersion) -> [String] {
+    private func facts(about version: SoftwareVersion) -> [String] {
         [
             version.build,
             version.date?.formatted(date: .abbreviated, time: .omitted),
-            version.file.size.map(sizeText),
+            version.file.size.map(sizeText) ?? version.roughSize,
             version.neededMacOS.map { "Needs macOS \($0) or later" },
             version.macs == .alsoIntel ? "Also for Intel Macs" : nil,
             version.macs == .fewNew ? "Only for a few new Macs" : nil,
         ].compactMap(\.self).filter { !$0.isEmpty }
     }
 
-    private var shown: [AppleVersion] {
+    private var shown: [SoftwareVersion] {
         query.isEmpty ? versions : versions.filter {
             $0.name.localizedStandardContains(query) || $0.build.localizedStandardContains(query)
         }
     }
 
+    /// What the list is called on disk.
+    private var savedName: String {
+        switch site.versions {
+        case .macOS: "macOS"
+        case .androidStudio: "Android Studio"
+        default: "Xcode"
+        }
+    }
+
+    private func newest() async throws -> [SoftwareVersion] {
+        if let device { return try await systemVersions(for: device) }
+        return switch site.versions {
+        case .macOS: try await macInstallers()
+        case .androidStudio: try await androidStudioVersions()
+        default: try await xcodeVersions()
+        }
+    }
+
     private func load() async {
         problem = nil
-        let name = device?.identifier ?? (site.versions == .macOS ? "macOS" : "Xcode")
+        let name = device?.identifier ?? savedName
         // The list from the last time is there right away.
-        let saved = app.lists.list(name, of: AppleVersion.self)
+        let saved = app.lists.list(name, of: SoftwareVersion.self)
         if versions.isEmpty { versions = saved?.entries ?? [] }
         isLoading = versions.isEmpty
         do {
-            versions = if let device { try await systemVersions(for: device) }
-                else if site.versions == .macOS { try await macInstallers() }
-                else { try await xcodeVersions() }
+            versions = try await newest()
             oldDate = nil
             app.lists.save(versions, as: name)
         } catch {

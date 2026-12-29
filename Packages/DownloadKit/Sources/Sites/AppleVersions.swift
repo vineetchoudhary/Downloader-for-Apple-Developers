@@ -1,38 +1,5 @@
 import Foundation
 
-/// A version of Xcode, of the system for a device, or of an installer for macOS.
-public struct AppleVersion: Sendable, Equatable, Identifiable, Codable {
-    /// Such as "Xcode 27.3 beta 2".
-    public let name: String
-    /// Such as "27C5035i".
-    public let build: String
-    public let date: Date?
-    public let stage: Stage
-    /// The oldest macOS it runs on, such as "26.6". Nil if that isn't known, or doesn't apply.
-    public let neededMacOS: String?
-    /// Whether Apple still lets devices install it. Nil if it doesn't need that.
-    public let isSigned: Bool?
-    /// Nil if it isn't an installer for macOS.
-    public var macs: Macs?
-    public let file: FileList.File
-
-    public var id: URL { file.link }
-
-    public enum Stage: String, Sendable, Codable {
-        case beta
-        /// Meant to be the final version, but not yet for everyone.
-        case candidate
-        case final
-    }
-
-    /// Which Macs an installer is for.
-    public enum Macs: String, Sendable, Codable {
-        case appleSilicon, alsoIntel
-        /// Those that had just come out. Until the next version, Apple has a build of its own for them.
-        case fewNew
-    }
-}
-
 /// A device that ipsw.me lists system files for.
 public struct AppleDevice: Sendable, Hashable, Identifiable, Codable {
     public enum Kind: String, Sendable, CaseIterable, Codable {
@@ -100,14 +67,14 @@ public func appleDevices() async throws -> [AppleDevice] {
 }
 
 /// All versions for a device, the newest first. Empty if Apple only updates it over the air.
-public func systemVersions(for device: AppleDevice) async throws -> [AppleVersion] {
+public func systemVersions(for device: AppleDevice) async throws -> [SoftwareVersion] {
     let address = ipsw.appending(components: "device", device.identifier)
         .appending(queryItems: [URLQueryItem(name: "type", value: "ipsw")])
     return try systemVersions(for: device, in: await answer(from: address))
 }
 
 /// All versions of Xcode, the newest first.
-public func xcodeVersions() async throws -> [AppleVersion] {
+public func xcodeVersions() async throws -> [SoftwareVersion] {
     try full(xcodeVersions(in: await answer(from: URL(string: "https://xcodereleases.com/data.json")!)))
 }
 
@@ -122,8 +89,8 @@ func full<Entry>(_ list: [Entry]) throws -> [Entry] {
     return list
 }
 
-private func answer(from address: URL) async throws -> Data {
-    let session = URLSession(cookies: nil, timeout: patience)
+func answer(from address: URL, within seconds: TimeInterval = patience) async throws -> Data {
+    let session = URLSession(cookies: nil, timeout: seconds)
     defer { session.finishTasksAndInvalidate() }
     return try await answer(from: address, in: session)
 }
@@ -149,7 +116,7 @@ func appleDevices(in answer: Data) throws -> [AppleDevice] {
         }
 }
 
-func xcodeVersions(in answer: Data) throws -> [AppleVersion] {
+func xcodeVersions(in answer: Data) throws -> [SoftwareVersion] {
     struct Entry: Decodable {
         struct Version: Decodable {
             struct Stage: Decodable { let release, gm: Bool?, beta, rc, gmSeed, dp: Int? }
@@ -164,7 +131,7 @@ func xcodeVersions(in answer: Data) throws -> [AppleVersion] {
         let name: String, version: Version, date: Day?, requires: String?, links: Links?
     }
     var seen: Set<String> = []
-    return try JSONDecoder().decode([Entry].self, from: answer).compactMap { entry -> AppleVersion? in
+    return try JSONDecoder().decode([Entry].self, from: answer).compactMap { entry -> SoftwareVersion? in
         guard let download = entry.links?.download, download.url.shortHost == "download.developer.apple.com",
               // The last release candidate usually becomes the final version, and then they are the same file.
               seen.insert([entry.name, entry.version.number, entry.version.build].compactMap(\.self).joined(separator: " ")).inserted
@@ -179,7 +146,7 @@ func xcodeVersions(in answer: Data) throws -> [AppleVersion] {
         // This link leads there by way of a sign-in, if one is needed.
         var link = URLComponents(string: "https://developer.apple.com/services-account/download")!
         link.queryItems = [URLQueryItem(name: "path", value: download.url.path(percentEncoded: false))]
-        return AppleVersion(
+        return SoftwareVersion(
             name: name.compactMap(\.self).joined(separator: " "), build: entry.version.build ?? "",
             date: entry.date.flatMap {
                 Calendar(identifier: .gregorian).date(from: DateComponents(year: $0.year, month: $0.month, day: $0.day))
@@ -190,7 +157,7 @@ func xcodeVersions(in answer: Data) throws -> [AppleVersion] {
     }
 }
 
-func systemVersions(for device: AppleDevice, in answer: Data) throws -> [AppleVersion] {
+func systemVersions(for device: AppleDevice, in answer: Data) throws -> [SoftwareVersion] {
     // Without any files, the list is missing.
     struct Device: Decodable { let firmwares: [Firmware]? }
     return try (JSONDecoder().decode(Device.self, from: answer).firmwares ?? [])
@@ -198,7 +165,7 @@ func systemVersions(for device: AppleDevice, in answer: Data) throws -> [AppleVe
         .sorted { "\($0.version) \($0.buildid)".compare("\($1.version) \($1.buildid)", options: .numeric) == .orderedDescending }
         .compactMap { file in
             guard let link = file.link else { return nil }
-            return AppleVersion(
+            return SoftwareVersion(
                 name: device.system(file.version), build: file.buildid,
                 date: try? Date(file.releasedate ?? "", strategy: .iso8601), stage: .final, neededMacOS: nil,
                 isSigned: file.signed == true || device.alwaysNeedsSignature ? file.signed : nil,

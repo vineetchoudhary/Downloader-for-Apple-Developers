@@ -2,12 +2,12 @@ import CryptoKit
 import Foundation
 
 /// All installers for macOS that Apple offers, the newest first. This is the same list that Software Update uses.
-public func macInstallers() async throws -> [AppleVersion] {
+public func macInstallers() async throws -> [SoftwareVersion] {
     let session = URLSession(cookies: nil, timeout: patience)
     defer { session.finishTasksAndInvalidate() }
     let offers = try await macOffers(from: catalogs(for: ProcessInfo.processInfo.operatingSystemVersion.majorVersion), in: session)
     // What each of them is called is in a file of its own.
-    let versions = await withTaskGroup(of: AppleVersion?.self, returning: [AppleVersion].self) { group in
+    let versions = await withTaskGroup(of: SoftwareVersion?.self, returning: [SoftwareVersion].self) { group in
         for offer in offers {
             group.addTask {
                 guard let data = try? await answer(from: offer.description, in: session) else { return nil }
@@ -79,7 +79,7 @@ func macOffers(in catalog: Data) throws -> [MacOffer] {
 
 extension MacOffer {
     /// - Parameter text: Meant for the macOS Installer, so it is part web page and part program.
-    func version(describedBy text: String) -> AppleVersion? {
+    func version(describedBy text: String) -> SoftwareVersion? {
         guard let title = text.firstMatch(of: /<title>([^<]+)<\/title>/)?.1,
               let number = text.firstMatch(of: /<key>VERSION<\/key>\s*<string>([^<]+)</)?.1,
               let build = text.firstMatch(of: /<key>BUILD<\/key>\s*<string>([^<]+)</)?.1
@@ -94,7 +94,7 @@ extension MacOffer {
         func models(_ list: Substring?) -> Int { (list ?? "").count { $0 == "'" } / 2 }
         let intel = models(text.firstMatch(of: /supportedBoardIDs\s*=\s*\[([^\]]*)\]/)?.1)
         let all = intel + models(text.firstMatch(of: /supportedDeviceIDs\s*=\s*\[([^\]]*)\]/)?.1)
-        return AppleVersion(
+        return SoftwareVersion(
             name: name, build: String(build), date: date, stage: isBeta ? .beta : .final, neededMacOS: nil, isSigned: nil,
             macs: all == 0 ? nil : all < 10 ? .fewNew : intel > 0 ? .alsoIntel : .appleSilicon,
             // Apple gives all of them the same name.
@@ -104,8 +104,8 @@ extension MacOffer {
 }
 
 /// The newest version first. Of its builds, the one for most Macs comes before the others.
-func sorted(_ versions: [AppleVersion]) -> [AppleVersion] {
-    func key(_ version: AppleVersion) -> String {
+func sorted(_ versions: [SoftwareVersion]) -> [SoftwareVersion] {
+    func key(_ version: SoftwareVersion) -> String {
         "\(version.name.drop { !$0.isNumber }) \(version.macs == .fewNew ? 0 : 1) \(version.build)"
     }
     return versions.sorted { key($0).compare(key($1), options: .numeric) == .orderedDescending }

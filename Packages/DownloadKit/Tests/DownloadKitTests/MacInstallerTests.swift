@@ -34,7 +34,7 @@ import TestServer
         #expect(offers.map(\.date) == [date, date])
     }
 
-    private func version(_ title: String, _ number: String, _ build: String, intel: Int, silicon: Int) -> AppleVersion? {
+    private func version(_ title: String, _ number: String, _ build: String, intel: Int, silicon: Int) -> SoftwareVersion? {
         func names(_ count: Int) -> String { (0..<count).map { "'J\($0)AP'" }.joined(separator: ", ") }
         let offer = MacOffer(link: URL(string: "https://swcdn.apple.com/InstallAssistant.pkg")!, size: 7, date: nil, description: URL(string: "/")!)
         return offer.version(describedBy: """
