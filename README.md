@@ -44,18 +44,21 @@ It needs macOS 26 or later and a Mac with Apple silicon. Intel Macs aren't suppo
 - **Any link.** Paste one anywhere in the window, or drop it there. The download starts right away.
 - **Several files at once.** Paste the link of a Hugging Face model or a GitHub project, and tick the files you want.
 - **Every Xcode.** Pick a version from a list. The app checks Apple's signature and unpacks it.
+- **Installers for macOS.** All versions that Apple offers, also for Intel Macs and for a bootable USB stick.
 - **System files (IPSW).** Pick an iPhone, iPad, Mac, Apple TV or another device, and see which versions can still be installed on it.
 - **Sites with a login.** Open Apple Developer, GitHub, Hugging Face or a site you add yourself, right inside the app. Sign in, and click the site's own download button.
-- **Picks up where it stopped.** After a pause, a lost connection, a restart or an expired sign-in.
+- **Picks up where it stopped.** After a pause, a lost connection, a restart or an expired sign-in. When a site has an outage, the app tries again later.
 - **Checks what arrives.** If a checksum is published for a file, the app compares it. A sign-in page is never saved in place of a file.
-- **Your settings.** A folder for each site, a schedule, a speed limit, and any other aria2 option. There is an action for Shortcuts and Spotlight, too.
+- **A list like in the Finder.** Select several downloads at once, search, preview a file with the space bar, or drag it into another app.
+- **At hand in the menu bar.** See what is going on, pause, or paste a link without opening the window.
+- **Your settings.** Folders for each site and each type of file, a schedule, a speed limit, and any other aria2 option. Your Mac can go to sleep when everything is done. There is an action for Shortcuts and Spotlight, too.
 
 ## Good to know
 
 - **Speed:** the app uses up to 16 connections per file. That helps a lot when a site limits each connection. When it doesn't, your internet connection sets the pace, as in any browser.
 - **Guides:** [aria2 for Mac](https://downloader-for-mac.dioss.org/aria2-for-mac/), [Xcode without the App Store](https://downloader-for-mac.dioss.org/download-xcode/), [faster downloads](https://downloader-for-mac.dioss.org/faster-downloads-on-mac/) and [resuming a download](https://downloader-for-mac.dioss.org/resume-download-on-mac/).
 - **Google sign-in** doesn't work inside the app, because Google blocks it in every app that isn't a full browser.
-- **Privacy:** no analytics. The app talks to the sites you use, and to GitHub once a day to look for a new version, which you can turn off in Settings. The list of Xcode versions comes from [xcodereleases.com](https://xcodereleases.com). The one for system files comes from [ipsw.me](https://ipsw.me), which learns the models you look at.
+- **Privacy:** no analytics. The app talks to the sites you use, and to GitHub once a day to look for a new version, which you can turn off in Settings. The list of Xcode versions comes from [xcodereleases.com](https://xcodereleases.com). The one for system files comes from [ipsw.me](https://ipsw.me), which learns the models you look at. The one for macOS comes from Apple.
 
 ## Build it yourself
 
