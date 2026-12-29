@@ -55,7 +55,7 @@ You can also drag finished files into a folder or another app. The app gives awa
 
 ## In the menu bar
 
-While something is downloading, there is an arrow in the menu bar. The line below it fills up as the files arrive. Click it to see each download, to pause, or to paste another link. In the [settings](settings.md#general), you can keep the arrow there all the time, or never show it.
+While something is downloading, there is an arrow in the menu bar. The line below it fills up as the files arrive. Click it to see each download, to pause, or to paste another link. As long as something is paused, the arrow stays, so that you can resume there. In the [settings](settings.md#general), you can keep the arrow there all the time, or never show it.
 
 ## When a download stops
 

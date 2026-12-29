@@ -161,7 +161,7 @@ struct DownloadRow: View {
 
     /// For what the list has to ask or say.
     private func inList(_ action: () -> Void) {
-        if case .site = app.selection { app.selection = .all }
+        app.showDownloads()
         inWindow(action)
     }
 

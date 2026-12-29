@@ -89,7 +89,7 @@ struct Chosen {
         if files.isEmpty { app.missing = missingName } else { action(files) }
     }
 
-    private var missingName: String { finished.count == 1 ? finished[0].name : "\(finished.count) files" }
+    private var missingName: String { finished.count == 1 ? finished[0].name : name ?? "\(finished.count) files" }
 
     /// The files themselves, or the folder of their own that a whole batch has.
     ///

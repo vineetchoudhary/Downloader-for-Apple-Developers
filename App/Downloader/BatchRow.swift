@@ -108,7 +108,14 @@ struct BatchRow: View {
 
     @ViewBuilder private var button: some View {
         if finished == downloads.count {
-            RoundButton(title: "Show in Finder", symbol: "magnifyingglass", subject: batch.name, action: all.showInFinder)
+            RoundButton(title: "Show in Finder", symbol: "magnifyingglass", subject: batch.name) {
+                all.showInFinder()
+                // Without the files, there is something to say, and this row may be in the menu bar.
+                if app.missing != nil {
+                    app.showDownloads()
+                    openWindow.main()
+                }
+            }
         } else if isScheduled {
             RoundButton(title: "Start Now", symbol: "play.fill", subject: batch.name, action: all.startNow)
         } else if isRetrying {

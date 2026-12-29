@@ -90,7 +90,7 @@ final class AppModel {
     var showsMenuBarIcon: Bool {
         switch preferences.menuBarIcon {
         case .always: true
-        case .whileDownloading: progress.isActive
+        case .whileDownloading: progress.isActive || progress.isPaused
         case .never: false
         }
     }
@@ -102,6 +102,11 @@ final class AppModel {
         case .finished: downloads.downloads.filter(\.isFinished)
         default: downloads.downloads
         }
+    }
+
+    /// For whatever the list has to ask or say. It can't while the window shows a site.
+    func showDownloads() {
+        if case .site = selection { selection = .all }
     }
 
     /// The downloads in the selected rows, as long as the list is what the window shows.
