@@ -20,6 +20,11 @@ enum WhenDone: String, CaseIterable {
 final class Finisher {
     private var countdown: Task<Void, Never>?
     private var panel: NSPanel?
+    /// Keeps the Mac awake during the countdown. The downloads don't any more, and a Mac that falls asleep never gets
+    /// to the end.
+    private var wakefulness: (any NSObjectProtocol)?
+
+    var isCountingDown: Bool { countdown != nil }
 
     /// Leaves someone who is there a minute to object.
     ///
@@ -27,10 +32,11 @@ final class Finisher {
     ///   - mayGoOn: Whether there is still nothing to do. A new download ends the countdown.
     ///   - didAnswer: Called when someone objects, and right before it happens.
     func countDown(to action: WhenDone, while mayGoOn: @escaping () -> Bool, didAnswer: @escaping () -> Void) {
-        close()
+        stop()
+        wakefulness = Self.stayAwake("Counting down")
         let state = Countdown(action: action)
         state.cancel = { [weak self] in
-            self?.close()
+            self?.stop()
             didAnswer()
         }
         state.hurry = { [weak state] in state?.seconds = 0 }
@@ -40,22 +46,29 @@ final class Finisher {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
                 guard mayGoOn() else {
-                    self?.close()
+                    self?.stop()
                     return
                 }
                 if state.seconds > 0 { state.seconds -= 1 }
             }
-            self?.close()
+            self?.stop()
             didAnswer()
             action == .sleep ? Self.sleep() : Self.shutDown()
         }
     }
 
-    private func close() {
+    /// Ends the countdown, if there is one.
+    func stop() {
         countdown?.cancel()
         countdown = nil
         panel?.close()
         panel = nil
+        if let wakefulness { ProcessInfo.processInfo.endActivity(wakefulness) }
+        wakefulness = nil
+    }
+
+    private static func stayAwake(_ reason: String) -> any NSObjectProtocol {
+        ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: reason)
     }
 
     /// In front of everything, but without taking the keyboard from someone who is typing.
@@ -87,6 +100,12 @@ final class Finisher {
     private static var loginWindow: NSAppleEventDescriptor { NSAppleEventDescriptor(bundleIdentifier: "com.apple.loginwindow") }
 
     private static func shutDown() {
+        // All apps have to quit first, and some take their time. If one of them refuses to, the Mac may sleep again.
+        let wakefulness = stayAwake("Shutting down")
+        Task {
+            try? await Task.sleep(for: .seconds(120))
+            ProcessInfo.processInfo.endActivity(wakefulness)
+        }
         let event = NSAppleEventDescriptor(
             eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEShutDown), targetDescriptor: loginWindow,
             returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID)
@@ -127,6 +146,8 @@ final class Finisher {
 
     /// - Returns: What went wrong, if anything.
     static func runShortcut(_ name: String) async -> String? {
+        let wakefulness = stayAwake("Running a shortcut")
+        defer { ProcessInfo.processInfo.endActivity(wakefulness) }
         let (output, isGood) = await run(["run", name])
         // Such as "Error: The operation couldn't be completed. Couldn't find shortcut".
         let reason = output.split(separator: /(Error: |\. )/).last.map(String.init)

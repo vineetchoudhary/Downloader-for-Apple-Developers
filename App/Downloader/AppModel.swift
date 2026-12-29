@@ -159,12 +159,19 @@ final class AppModel {
 
     /// Changes what happens once everything is done.
     func setWhenDone(_ action: WhenDone) {
+        let isNew = action != preferences.whenDone
         preferences.whenDone = action
+        if isNew, finisher.isCountingDown {
+            // Everything is done already, so this is about now. A shortcut would run without a countdown, so it waits
+            // for the next time.
+            finisher.stop()
+            if action != .runShortcut { didFinishAll() }
+        }
         guard action == .shutDown else { return }
         // Better now than in the middle of the night.
         Task {
             if await !Finisher.askToShutDown(), preferences.whenDone == .shutDown {
-                preferences.whenDone = .nothing
+                setWhenDone(.nothing)
                 Finisher.explainWhyNot()
             }
         }
