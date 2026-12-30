@@ -262,50 +262,85 @@ extension SiteList {
 /// Finds links such as "s3://bucket/folder/file.zip" and "gs://bucket/folder/". Only the commands of Amazon and Google
 /// understand those, so this returns the web address for each.
 func bucketLinks(in text: String) -> [(range: Range<String.Index>, link: URL)] {
-    let pattern = /\b(s3[an]?|gs):\/\/([a-z0-9][a-z0-9._-]{2,221})(?:\/([^\s"'<>`]*))?/.ignoresCase()
-    return text.matches(of: pattern).map { match in
-        var key = match.3 ?? "", end = match.range.upperBound
+    // The name of a bucket ends with a letter or a number, so a dot after it belongs to the text.
+    let pattern = /(s3[an]?|gs):\/\/([a-z0-9][a-z0-9._-]{1,220}[a-z0-9])(?:\/([^\s"'<>`]{0,1024}))?/.ignoresCase()
+    var links: [(range: Range<String.Index>, link: URL)] = [], place = text.startIndex
+    while let match = text[place...].firstMatch(of: pattern) {
+        place = match.range.upperBound
+        let before = text[..<match.range.lowerBound]
+        // In "logs://", it is only the end of a word.
+        if let last = before.last, last.isASCII, last.isLetter || last.isNumber { continue }
+        var key = match.3 ?? ""
         if match.3 != nil {
-            let before = text[..<match.range.lowerBound], rest = text[end...].prefix { !$0.isNewline }
-            if let quote = before.last, "\"'".contains(quote), let last = rest.firstIndex(of: quote) {
+            // No name is longer than this, so what follows can be as long as it wants.
+            let rest = text[place...].prefix(1024).prefix { !$0.isNewline }
+            if let closing = before.last.flatMap({ closingQuotes[$0] }),
+               let last = text[key.startIndex..<rest.endIndex].firstIndex(where: closing.contains) {
                 // Names can have spaces in them, and here it's clear where this one ends.
                 key = text[key.startIndex..<last]
             } else {
                 // In the middle of a line, a space can only be the end. The same goes for a command.
                 let isAlone = before.last { !$0.isWhitespace || $0.isNewline }?.isNewline ?? true
                 let isPlain = isAlone && !rest.contains("://") && !rest.contains(" -")
+                key = withoutMarks(key, after: before)
                 key = storageName(key, upTo: isPlain ? rest.endIndex : key.endIndex, in: text)
             }
-            end = key.endIndex
+            place = key.endIndex
         }
         // In a command, "folder/*" stands for all files in there.
         let start = key.prefix(upTo: key.lastIndex { $0 != "*" }.map(key.index(after:)) ?? key.startIndex)
         if start.isEmpty || start.hasSuffix("/") { key = start }
-        let place = BucketLink(
-            service: match.1.lowercased() == "gs" ? .google : .amazon(region: nil), bucket: String(match.2), key: String(key)
-        )
-        return (match.range.lowerBound..<end, place.link(to: place.key))
+        links.append((match.range.lowerBound..<place, bucketLink(match.1, bucket: match.2, key: String(key))))
     }
+    return links
 }
+
+/// The web address for a link such as "s3://bucket/my%20file.zip". Nil if it is for something else.
+func bucketLink(from link: URL) -> URL? {
+    let pattern = /(s3[an]?|gs):\/\/([a-z0-9][a-z0-9._-]{1,220}[a-z0-9])(?:\/(.*))?/.ignoresCase()
+    guard let match = link.absoluteString.wholeMatch(of: pattern) else { return nil }
+    let key = match.3.map(String.init) ?? ""
+    return bucketLink(match.1, bucket: match.2, key: key.removingPercentEncoding ?? key)
+}
+
+private func bucketLink(_ scheme: Substring, bucket: Substring, key: String) -> URL {
+    BucketLink(service: scheme.lowercased() == "gs" ? .google : .amazon(region: nil), bucket: String(bucket), key: key).link(to: key)
+}
+
+/// What closes each kind of quotes. In some languages, they are the other way round.
+private let closingQuotes: [Character: String] = [
+    "\"": "\"", "'": "'", "`": "`", "“": "”", "”": "”", "„": "“”", "‘": "’", "’": "’", "‚": "‘’", "«": "»", "»": "«»", "‹": "›", "›": "‹›",
+    "「": "」", "『": "』", "《": "》", "〈": "〉",
+]
 
 /// Finds out where a name in cloud storage ends. It takes as many words as it needs for the "/" of a folder or the ending of
 /// a file, such as "my file.zip". Without any of these, the first word is the name, and what follows is about it.
 private func storageName(_ first: Substring, upTo end: String.Index, in text: String) -> Substring {
     /// Leaves out the end of a sentence.
     func trimmed(_ name: Substring) -> Substring {
-        name.prefix(upTo: name.lastIndex { !".,;:!?)]".contains($0) }.map(name.index(after:)) ?? name.startIndex)
+        var name = name
+        while let last = name.last, ".,;:!?".contains(last) || name.endsInText { name.removeLast() }
+        return name
     }
-    func isWhole(_ name: Substring) -> Bool {
-        // The 2 in "v1.2" is no ending.
-        name.isEmpty || name.hasSuffix("/") || name.contains(/\.(?=[0-9]*[a-z])[a-z0-9]{1,12}$/.ignoresCase())
+    // The 2 in "v1.2" is no ending.
+    let ending = /\.(?=[0-9]*[a-z])[a-z0-9]{1,12}$/.ignoresCase()
+    // In "U.S. Census.csv", "E.coli genome.fasta" and "1.Introduction to it.pdf", there is a better one later.
+    let unclear = /\b[A-Z]\.[a-z]{4,}$|\.[A-Z][a-z]+$|\.[A-Za-z]$/
+    // In Chinese and Japanese, there is no space after these.
+    let stops = "，。、；：！？", all = text[first.startIndex..<end]
+    var place = all.startIndex, guess: Substring?
+    while place < all.endIndex {
+        let stop = all[place...].firstIndex { $0.isWhitespace || stops.contains($0) } ?? all.endIndex
+        let name = trimmed(all[..<stop])
+        if name.isEmpty || name.hasSuffix("/") { return name }
+        let word = name[(name.lastIndex { $0.isWhitespace || $0 == "/" }.map(name.index(after:)) ?? name.startIndex)...]
+        if word.contains(ending) {
+            if !word.contains(unclear) { return name }
+            guess = guess ?? name
+        }
+        place = all[stop...].firstIndex { !$0.isWhitespace && !stops.contains($0) } ?? all.endIndex
     }
-    var name = trimmed(first), place = first.endIndex
-    while !isWhole(name), place < end {
-        let word = text[place..<end].drop(while: \.isWhitespace).prefix { !$0.isWhitespace }
-        place = word.endIndex
-        name = trimmed(text[first.startIndex..<place])
-    }
-    return isWhole(name) ? name : trimmed(first)
+    return guess ?? trimmed(first.prefix { !stops.contains($0) })
 }
 
 extension String {

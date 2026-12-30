@@ -257,6 +257,28 @@ import Testing
         ("ftp://example.com/a.zip", []),
         ("just some words", []),
         ("", []),
+        // Phones like to begin with a capital letter.
+        ("Https://example.com/a.zip", ["https://example.com/a.zip"]),
+        ("HTTP://example.com/a.zip", ["http://example.com/a.zip"]),
+        // Without its beginning, but with letters and percent signs.
+        ("example.com/größe%20x.zip", ["https://example.com/gr%C3%B6%C3%9Fe%20x.zip"]),
+        // The way links look in Markdown and in chats.
+        ("`https://example.com/a.zip`, `https://example.com/b.zip`", ["https://example.com/a.zip", "https://example.com/b.zip"]),
+        ("Run `wget https://example.com/a.zip` now", ["https://example.com/a.zip"]),
+        ("- **https://example.com/a.zip**: 3 GB", ["https://example.com/a.zip"]),
+        ("**`https://example.com/a.zip`**", ["https://example.com/a.zip"]),
+        ("*https://example.com/a.zip.*", ["https://example.com/a.zip"]),
+        ("_https://example.com/a_b.zip_", ["https://example.com/a_b.zip"]),
+        ("__http://example.com/a.zip__", ["http://example.com/a.zip"]),
+        ("~~example.com/a.zip~~", ["https://example.com/a.zip"]),
+        ("|https://example.com/a.zip|3 GB|", ["https://example.com/a.zip"]),
+        ("«https://example.com/a.zip»", ["https://example.com/a.zip"]),
+        ("[Foo](https://example.com/Foo_(bar))", ["https://example.com/Foo_(bar)"]),
+        // An address can end with the same signs.
+        ("https://example.com/a?Signature=ab~-__", ["https://example.com/a?Signature=ab~-__"]),
+        ("*https://example.com/a?Signature=ab~-__*", ["https://example.com/a?Signature=ab~-__"]),
+        ("https://example.com/Foo_(bar)", ["https://example.com/Foo_(bar)"]),
+        ("https://example.com/a*", ["https://example.com/a*"]),
     ])
     func findsLinksInText(text: String, links: [String]) {
         #expect(webLinks(in: text).map(\.absoluteString) == links)

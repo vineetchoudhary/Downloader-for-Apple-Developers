@@ -202,8 +202,15 @@ final class AppModel {
     var chosen: Chosen { Chosen(rows: showsList ? selected : [], in: self) }
 
     /// Downloads every link in some text. Returns false if there is none.
-    func download(_ text: String) -> Bool {
-        let links = webLinks(in: text)
+    func download(_ text: String) -> Bool { add(webLinks(in: text)) }
+
+    /// Downloads links, and what files with a link in them lead to. Returns false if there are none.
+    @discardableResult
+    func download(_ things: [URL]) -> Bool {
+        add(things.compactMap { $0.isFileURL ? $0.linkInside : $0 }.compactMap(webLink))
+    }
+
+    private func add(_ links: [URL]) -> Bool {
         // The newest is on top, so the first link has to come last.
         for link in links.reversed() {
             let site = sites.site(for: link)
@@ -213,12 +220,6 @@ final class AppModel {
         if selection != .active { selection = .all }
         if preferences.notifies { notifier.askForPermission() }
         return true
-    }
-
-    /// Downloads links, and what files with a link in them lead to. Returns false if there are none.
-    @discardableResult
-    func download(_ things: [URL]) -> Bool {
-        download(things.compactMap { $0.isFileURL ? $0.linkInside : $0 }.map(\.absoluteString).joined(separator: "\n"))
     }
 
     /// Takes what someone drops on the window: links, or a file, to look at its checksum.

@@ -81,13 +81,14 @@ extension SiteList {
                 }
             }
         }
+        let canBePage = problem == nil && link.lastPathComponent == "index.html"
         do {
             let list = try await place.fileList()
             if !list.files.isEmpty || !list.folders.isEmpty { return .files(list) }
-        } catch LinkProblem.notListed where problem == nil && link.lastPathComponent == "index.html" {
-            // Then it is a web page like any other.
-            return try await follow(link, from: link, referer: referer, as: site, size: size)
+        } catch LinkProblem.notListed where canBePage {
         } catch where problem != nil {}
+        // Then it is a web page like any other. What comes after "#" can also be a place on it, and not a folder.
+        if canBePage { return try await follow(link, from: link, referer: referer, as: site, size: size) }
         if problem == .refused, link.isGoogleCloudPage { throw LinkProblem.onlyInBrowser }
         throw problem ?? .notFound
     }
@@ -152,6 +153,26 @@ extension URL {
         let address = (shortHost + path()).lowercased()
         return ["login", "log-in", "signin", "sign-in", "sign_in", "auth", "sso"].contains { address.contains($0) }
     }
+
+    /// The same link with another scheme.
+    fileprivate func with(scheme: String) -> URL? {
+        if self.scheme == scheme { return self }
+        var parts = URLComponents(url: self, resolvingAgainstBaseURL: true)
+        parts?.scheme = scheme
+        return parts?.url
+    }
+
+    /// The same link with its scheme in lower case, because phones like to write "Https". Nil if it isn't for the web.
+    fileprivate var webAddress: URL? {
+        guard let scheme = scheme?.lowercased(), ["http", "https"].contains(scheme) else { return nil }
+        return with(scheme: scheme)
+    }
+}
+
+/// The web address behind a link that isn't text, for example one that was dropped. Nil if it isn't one.
+public func webLink(from link: URL) -> URL? {
+    guard let address = link.webAddress else { return bucketLink(from: link) }
+    return address.shortHost.isEmpty ? nil : address
 }
 
 /// The web links in some text, such as what was pasted. Links to cloud storage are among them, as web addresses.
@@ -159,15 +180,49 @@ public func webLinks(in text: String) -> [URL] {
     let detector = try! NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
     let found = detector.matches(in: text, range: NSRange(text.startIndex..., in: text))
     let links = found.compactMap { match -> (range: Range<String.Index>, link: URL)? in
-        guard let link = match.url, ["http", "https"].contains(link.scheme), let range = Range(match.range, in: text)
+        guard var range = Range(match.range, in: text) else { return nil }
+        // In "__https://example.com__", the detector doesn't see where the link begins.
+        let scheme = text[..<range.lowerBound].suffix(8).firstRange(of: /https?:\/\/\z/.ignoresCase())
+        if let scheme { range = scheme.lowerBound..<range.upperBound }
+        let part = withoutMarks(text[range], after: text[..<range.lowerBound])
+        // If that isn't what the detector has found, it has to look again.
+        let place = NSRange(part.startIndex..<part.endIndex, in: text)
+        guard let match = place == match.range ? match : detector.firstMatch(in: text, range: place),
+              let range = Range(match.range, in: text), let link = match.url?.webAddress
         else { return nil }
-        // Without a scheme in the text, the detector picks http.
-        if text[range].lowercased().hasPrefix("http") { return (range, link) }
-        return (range, URL(string: "https://" + text[range]) ?? link)
+        // Without a scheme in the text, the detector picks one by itself.
+        let hasScheme = text[range].prefixMatch(of: /https?:/.ignoresCase()) != nil
+        return (range, hasScheme ? link : link.with(scheme: "https") ?? link)
     }
     let all = (links + bucketLinks(in: text)).sorted { $0.range.lowerBound < $1.range.lowerBound }
     // One can be inside of another: a bucket can have a name like a website, and a web address can have a cloud link in
     // it. The one that begins first is the whole link.
     let whole = all.reduce(into: [all.first].compactMap(\.self)) { if !$0.last!.range.overlaps($1.range) { $0.append($1) } }
-    return whole.map(\.link).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    var seen: Set<URL> = []
+    return whole.map(\.link).filter { seen.insert($0).inserted }
+}
+
+/// Leaves out signs around a link that pass for a part of it, as in `link`, **link**, |link| or «link».
+///
+/// - Parameter before: The text in front of the link.
+func withoutMarks(_ link: Substring, after before: Substring) -> Substring {
+    var link = link
+    // What is between two of these is the whole link.
+    if let mark = before.last, "`|".contains(mark), let end = link.firstIndex(of: mark) { link = link[..<end] }
+    // An address can end with one of the others. So they only count if they are in front of it, too.
+    let marks = before.reversed().prefix { "*_~`|".contains($0) }
+    while let last = link.last, "`|:".contains(last) || marks.contains(last) || link.endsInText { link.removeLast() }
+    return link
+}
+
+extension Substring {
+    /// Whether the last sign belongs to the text around a link: the end of quotes, or a bracket that was opened before.
+    var endsInText: Bool {
+        guard let last else { return false }
+        let brackets: [Character: Character] = [
+            ")": "(", "]": "[", "}": "{", "）": "（", "】": "【", "」": "「", "』": "『", "》": "《", "〉": "〈",
+        ]
+        if let open = brackets[last] { return count { $0 == open } < count { $0 == last } }
+        return !last.isASCII && last.isPunctuation
+    }
 }

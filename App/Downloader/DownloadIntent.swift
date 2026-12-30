@@ -17,7 +17,8 @@ struct DownloadLink: AppIntent {
         // The action can open the app, and may be faster than that.
         for _ in 0..<50 where AppModel.current == nil { try await Task.sleep(for: .milliseconds(100)) }
         guard let app = AppModel.current else { throw Problem.notReady }
-        guard app.download(link.absoluteString) else { throw Problem.noWebLink }
+        // Without "https://", it only looks like a link.
+        guard app.download([link]) || app.download(link.absoluteString) else { throw Problem.noWebLink }
         return .result(dialog: "The download has started.")
     }
 

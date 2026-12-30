@@ -114,9 +114,64 @@ import TestServer
         // A web address can have such a link in it.
         ("https://example.com/open?file=gs://a-bucket/a.tif", ["https://example.com/open?file=gs://a-bucket/a.tif"]),
         ("https://example.com/s3://a-bucket/a.zip s3://b-bucket/b.zip", ["https://example.com/s3://a-bucket/a.zip", "https://b-bucket.s3.amazonaws.com/b.zip"]),
+        // What comes after a link in a text is no part of it.
+        ("The data is in s3://1000genomes.", ["https://1000genomes.s3.amazonaws.com/"]),
+        ("(s3://openneuro.org).", ["https://s3.amazonaws.com/openneuro.org/"]),
+        ("数据在s3://a-bucket/a.zip、gs://b-bucket/b/。", ["https://a-bucket.s3.amazonaws.com/a.zip", "https://storage.googleapis.com/b-bucket/b/"]),
+        ("s3://a-bucket/a.zip，谢谢", ["https://a-bucket.s3.amazonaws.com/a.zip"]),
+        ("**s3://a-bucket/a.zip**", ["https://a-bucket.s3.amazonaws.com/a.zip"]),
+        ("|s3://a-bucket/a.zip|3 GB|", ["https://a-bucket.s3.amazonaws.com/a.zip"]),
+        // The same goes for what is right in front of it.
+        ("URI:s3://a-bucket/a.zip", ["https://a-bucket.s3.amazonaws.com/a.zip"]),
+        ("_s3://a-bucket/a.zip_", ["https://a-bucket.s3.amazonaws.com/a.zip"]),
+        // Quotes look different in each language.
+        ("“s3://a-bucket/my file.zip”", ["https://a-bucket.s3.amazonaws.com/my%20file.zip"]),
+        ("„s3://a-bucket/my file.zip“", ["https://a-bucket.s3.amazonaws.com/my%20file.zip"]),
+        ("‘s3://a-bucket/a b/’", ["https://a-bucket.s3.amazonaws.com/a%20b/"]),
+        ("«s3://a-bucket/a b/» »gs://b-bucket/b/«", ["https://a-bucket.s3.amazonaws.com/a%20b/", "https://storage.googleapis.com/b-bucket/b/"]),
+        ("‹s3://a-bucket/a/›", ["https://a-bucket.s3.amazonaws.com/a/"]),
+        ("「s3://a-bucket/a b.zip」と『s3://a-bucket/c/』", ["https://a-bucket.s3.amazonaws.com/a%20b.zip", "https://a-bucket.s3.amazonaws.com/c/"]),
+        ("‚s3://a-bucket/a b/‘ ”s3://a-bucket/c d/”", ["https://a-bucket.s3.amazonaws.com/a%20b/", "https://a-bucket.s3.amazonaws.com/c%20d/"]),
+        ("《s3://a-bucket/a b.zip》", ["https://a-bucket.s3.amazonaws.com/a%20b.zip"]),
+        ("`s3://a-bucket/a b/`", ["https://a-bucket.s3.amazonaws.com/a%20b/"]),
+        ("s3://a-bucket/a.zip”", ["https://a-bucket.s3.amazonaws.com/a.zip"]),
+        // Names can have the same signs in them.
+        ("s3://a-bucket/Tom’s file.zip", ["https://a-bucket.s3.amazonaws.com/Tom%E2%80%99s%20file.zip"]),
+        ("s3://a-bucket/報告（1）.pdf", ["https://a-bucket.s3.amazonaws.com/%E5%A0%B1%E5%91%8A%EF%BC%881%EF%BC%89.pdf"]),
+        ("s3://a-bucket/backup(1)", ["https://a-bucket.s3.amazonaws.com/backup%281%29"]),
+        // Not every dot is the one before the ending.
+        ("s3://a-bucket/U.S. Census data.csv", ["https://a-bucket.s3.amazonaws.com/U.S.%20Census%20data.csv"]),
+        ("s3://a-bucket/E.coli genome.fasta", ["https://a-bucket.s3.amazonaws.com/E.coli%20genome.fasta"]),
+        ("s3://a-bucket/1.Introduction to it.pdf", ["https://a-bucket.s3.amazonaws.com/1.Introduction%20to%20it.pdf"]),
+        ("s3://a-bucket/main.c has the code", ["https://a-bucket.s3.amazonaws.com/main.c"]),
+        ("s3://a-bucket/a.parquet and b.csv", ["https://a-bucket.s3.amazonaws.com/a.parquet"]),
+        ("s3://a-bucket/X.npy and labels.npy", ["https://a-bucket.s3.amazonaws.com/X.npy"]),
     ])
     func findsLinksInText(text: String, links: [String]) {
         #expect(webLinks(in: text).map(\.absoluteString) == links)
+    }
+
+    /// Someone can paste a whole book with a link in it. The app once read everything again for each word.
+    @Test func aLongTextTakesNoTime() {
+        let words = (1...16_000).map { "word\($0)" }.joined(separator: " ")
+        let time = ContinuousClock().measure { #expect(webLinks(in: "s3://a-bucket/name " + words).count == 1) }
+        #expect(time < .seconds(1), "It took \(time)")
+    }
+
+    /// Links that don't come as text are complete, and have percent signs where it takes them.
+    @Test(arguments: [
+        ("s3://a-bucket/my%20file.zip", "https://a-bucket.s3.amazonaws.com/my%20file.zip"),
+        ("S3A://a-bucket/a/b", "https://a-bucket.s3.amazonaws.com/a/b"),
+        ("s3n://with.dots/", "https://s3.amazonaws.com/with.dots/"),
+        ("gs://a_bucket", "https://storage.googleapis.com/a_bucket/"),
+        ("gs://a-bucket/a%23b%3Fc%25d+%C3%BC.", "https://storage.googleapis.com/a-bucket/a%23b%3Fc%25d%2B%C3%BC."),
+        ("s3://a-bucket/a#b?c", "https://a-bucket.s3.amazonaws.com/a%23b%3Fc"),
+        ("https://example.com/a%2Fb.?x=%20y#z)", "https://example.com/a%2Fb.?x=%20y#z)"),
+        ("Https://Example.com/A.zip", "https://Example.com/A.zip"),
+        ("s3://ab/a", nil), ("s3:///a", nil), ("ftp://example.com/a.zip", nil), ("file:///a.zip", nil), ("mailto:a@example.com", nil), ("https:///a", nil),
+    ])
+    func takesLinksThatAreNoText(link: String, address: String?) throws {
+        #expect(webLink(from: try #require(URL(string: link)))?.absoluteString == address)
     }
 
     /// What someone has pasted comes back when the app asks about it later.
@@ -292,6 +347,29 @@ import TestServer
             #expect(list.files.map(\.path) == ["a.zip"])
             await #expect(throws: LinkProblem.notFound) { _ = try await it.sites.lookUp(it.link("nothing/empty")) }
             await #expect(throws: LinkProblem.notFound) { _ = try await it.sites.lookUp(it.link("nothing/else")) }
+        }
+    }
+
+    /// What comes after "index.html#" can be a folder, but also a place on that page.
+    @Test func aPlaceOnAPageIsNoFolder() async throws {
+        try await withSetup { it in
+            it.sites.bucketLink = { [address = it.link("site/")] in
+                BucketLink(service: .other(address), bucket: "a-bucket", key: ($0.fragment() ?? "") + "/")
+            }
+            it.server.change { [empty = answer(), list = answer(files: [("data/a.zip", 1)])] in
+                $0.pages["/site/index.html"] = .init("<h1>Start</h1>", type: "text/html")
+                $0.pages["/site/?list-type=2&max-keys=1000&prefix=start%2F"] = empty
+                $0.pages["/site/?list-type=2&max-keys=1000&prefix=data%2F"] = list
+            }
+            func target(_ place: String) async throws -> LinkTarget {
+                try await it.sites.lookUp(#require(URL(string: it.link("site/index.html").absoluteString + "#" + place)))
+            }
+            #expect(try await target("start") == .webPage)
+            guard case .files(let list) = try await target("data") else {
+                Issue.record("It should be a folder")
+                return
+            }
+            #expect(list.files.map(\.path) == ["a.zip"])
         }
     }
 
