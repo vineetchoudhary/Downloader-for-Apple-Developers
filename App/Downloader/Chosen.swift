@@ -93,8 +93,11 @@ struct Chosen {
     }
 
     private func sayThatTheyAreGone() {
+        // Of Xcode, someone may only have deleted the archive.
+        let gone = finished.filter { $0.item?.exists != true }
         app.missing = .init(
-            name: finished.count == 1 ? finished[0].name : name ?? "\(finished.count) files", downloads: finished.map(\.id),
+            name: finished.count == 1 ? finished[0].name : name ?? "\(finished.count) files", downloads: gone.map(\.id),
+            contents: gone.isEmpty && finished.count == 1 ? finished[0].item?.lastPathComponent : nil,
             disk: finished.lazy.compactMap(\.missingDisk).first
         )
     }

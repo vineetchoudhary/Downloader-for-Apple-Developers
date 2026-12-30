@@ -30,16 +30,20 @@ struct MainView: View {
     }
 
     /// Something that has just been done, such as copying. It goes away by itself.
-    private func hintLabel(_ hint: String) -> some View {
-        Label(hint, systemImage: "checkmark.circle.fill")
-            .padding(.horizontal, 18)
-            .padding(.vertical, 11)
-            .background(.regularMaterial, in: .capsule)
-            .overlay { Capsule().strokeBorder(.separator) }
-            .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
-            .padding(.bottom, 24)
-            .transition(.opacity)
-            .allowsHitTesting(false)
+    private func hintLabel(_ hint: AppModel.Hint) -> some View {
+        Label {
+            Text(hint.text)
+        } icon: {
+            if hint.isBusy { ProgressView().controlSize(.small) } else { Image(systemName: "checkmark.circle.fill") }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 11)
+        .background(.regularMaterial, in: .capsule)
+        .overlay { Capsule().strokeBorder(.separator) }
+        .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
+        .padding(.bottom, 24)
+        .transition(.opacity)
+        .allowsHitTesting(false)
     }
 }
 

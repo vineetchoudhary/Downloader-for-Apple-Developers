@@ -35,7 +35,10 @@ final class AppModel {
     /// Files that aren't where they were saved.
     struct Missing {
         let name: String
+        /// Those that aren't there in any form, so that someone may want them again.
         let downloads: [Download.ID]
+        /// What was in the archive, if only that is still there.
+        var contents: String?
         /// The disk they were saved on, if only that isn't connected.
         let disk: String?
     }
@@ -43,6 +46,12 @@ final class AppModel {
     /// Something that didn't work, and why.
     struct Notice {
         let title, text: String
+    }
+
+    /// Something that has just been done, or is being done, and can't be seen anywhere else.
+    struct Hint: Equatable {
+        let text: String
+        var isBusy = false
     }
 
     /// A file to compare with a checksum. Without the file, the download is still on its way.
@@ -87,8 +96,8 @@ final class AppModel {
     var check: Check?
     /// A command for the Terminal that has someone's sign-in in it, so the app asks before it copies that.
     var command: CurlCommand?
-    /// Something that has just been done and can't be seen anywhere else. It goes away by itself.
-    private(set) var hint: String?
+    /// It goes away by itself.
+    private(set) var hint: Hint?
     /// The file that Quick Look shows, and those that someone can go on to.
     var preview: URL?
     var previews: [URL] = []
@@ -184,7 +193,11 @@ final class AppModel {
 
     /// Copies a command that gets a file in the Terminal, or on another computer.
     func copyCommand(for download: Download) {
+        // The site may take its time, and until then the clipboard has something else on it.
+        let busy = Hint(text: "Preparing the command…", isBusy: true)
+        show(busy)
         Task {
+            defer { if hint == busy { hint = nil } }
             do {
                 let command = try await downloads.curlCommand(for: download.id)
                 if command.hasSignIn { self.command = command } else { copy(command) }
@@ -203,10 +216,13 @@ final class AppModel {
     }
 
     /// Shows something for a moment.
-    func say(_ hint: String) {
+    func say(_ text: String) { show(Hint(text: text)) }
+
+    private func show(_ hint: Hint) {
         self.hint = hint
-        AccessibilityNotification.Announcement(hint).post()
+        AccessibilityNotification.Announcement(hint.text).post()
         hiding?.cancel()
+        if hint.isBusy { return }
         hiding = Task {
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled { self.hint = nil }

@@ -98,7 +98,7 @@ struct DownloadRow: View {
                 } else if download.hasOnlyContents {
                     Text("·")
                     Text("Unpacked")
-                } else if app.sites.site(withID: download.siteID)?.versions == .macOS, size != .small {
+                } else if app.sites.site(withID: download.siteID)?.versions == .macOS, download.name.lowercased().hasSuffix(".pkg"), size != .small {
                     // What Apple offers is a package, and all it does is to bring this app.
                     Text("·")
                     Text("Open it for the installer app").lineLimit(1)

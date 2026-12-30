@@ -211,11 +211,15 @@ private struct Questions: ViewModifier {
             }
             .alert("“\(app.missing?.name ?? "")” isn't where it was saved.", isPresented: isSet(\.missing), presenting: app.missing) { missing in
                 Button("OK") {}
-                if missing.disk == nil {
+                if missing.disk == nil, !missing.downloads.isEmpty {
                     Button("Download Again") { app.downloads.downloadAgain(missing.downloads) }
                 }
             } message: { missing in
-                Text(missing.disk.map { "The disk “\($0)” isn't connected." } ?? "It was moved, renamed or deleted.")
+                if let disk = missing.disk {
+                    Text("The disk “\(disk)” isn't connected.")
+                } else {
+                    Text("It was moved, renamed or deleted." + (missing.contents.map { " “\($0)”, which was in it, is still there." } ?? ""))
+                }
             }
             .alert(app.notice?.title ?? "", isPresented: isSet(\.notice), presenting: app.notice) { _ in
             } message: { notice in
