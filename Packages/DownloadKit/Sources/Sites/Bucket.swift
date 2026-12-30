@@ -265,17 +265,18 @@ func bucketLinks(in text: String) -> [(range: Range<String.Index>, link: URL)] {
     let pattern = /\b(s3[an]?|gs):\/\/([a-z0-9][a-z0-9._-]{2,221})(?:\/([^\s"'<>`]*))?/.ignoresCase()
     return text.matches(of: pattern).map { match in
         var key = match.3 ?? "", end = match.range.upperBound
-        let before = text[..<match.range.lowerBound], rest = text[end...].prefix { !$0.isNewline }
-        let quote = before.last.flatMap { rest.contains($0) && "\"'".contains($0) ? $0 : nil }
-        // Names can have spaces in them. That is clear in quotes, or if there is nothing else on the line.
-        let isAlone = before.last { !$0.isWhitespace || $0.isNewline }?.isNewline ?? true
-            && !rest.contains("://") && !rest.contains(" -")
-        if match.3 != nil, quote != nil || isAlone {
-            end = quote.flatMap { rest.firstIndex(of: $0) } ?? rest.lastIndex { !$0.isWhitespace }.map(text.index(after:)) ?? end
-            key = text[key.startIndex..<end]
-        } else {
-            // The end of a sentence.
-            while let last = key.last, ".,;:!?)]".contains(last) { key.removeLast() }
+        if match.3 != nil {
+            let before = text[..<match.range.lowerBound], rest = text[end...].prefix { !$0.isNewline }
+            if let quote = before.last, "\"'".contains(quote), let last = rest.firstIndex(of: quote) {
+                // Names can have spaces in them, and here it's clear where this one ends.
+                key = text[key.startIndex..<last]
+            } else {
+                // In the middle of a line, a space can only be the end. The same goes for a command.
+                let isAlone = before.last { !$0.isWhitespace || $0.isNewline }?.isNewline ?? true
+                let isPlain = isAlone && !rest.contains("://") && !rest.contains(" -")
+                key = storageName(key, upTo: isPlain ? rest.endIndex : key.endIndex, in: text)
+            }
+            end = key.endIndex
         }
         // In a command, "folder/*" stands for all files in there.
         let start = key.prefix(upTo: key.lastIndex { $0 != "*" }.map(key.index(after:)) ?? key.startIndex)
@@ -285,6 +286,26 @@ func bucketLinks(in text: String) -> [(range: Range<String.Index>, link: URL)] {
         )
         return (match.range.lowerBound..<end, place.link(to: place.key))
     }
+}
+
+/// Finds out where a name in cloud storage ends. It takes as many words as it needs for the "/" of a folder or the ending of
+/// a file, such as "my file.zip". Without any of these, the first word is the name, and what follows is about it.
+private func storageName(_ first: Substring, upTo end: String.Index, in text: String) -> Substring {
+    /// Leaves out the end of a sentence.
+    func trimmed(_ name: Substring) -> Substring {
+        name.prefix(upTo: name.lastIndex { !".,;:!?)]".contains($0) }.map(name.index(after:)) ?? name.startIndex)
+    }
+    func isWhole(_ name: Substring) -> Bool {
+        // The 2 in "v1.2" is no ending.
+        name.isEmpty || name.hasSuffix("/") || name.contains(/\.(?=[0-9]*[a-z])[a-z0-9]{1,12}$/.ignoresCase())
+    }
+    var name = trimmed(first), place = first.endIndex
+    while !isWhole(name), place < end {
+        let word = text[place..<end].drop(while: \.isWhitespace).prefix { !$0.isWhitespace }
+        place = word.endIndex
+        name = trimmed(text[first.startIndex..<place])
+    }
+    return isWhole(name) ? name : trimmed(first)
 }
 
 extension String {

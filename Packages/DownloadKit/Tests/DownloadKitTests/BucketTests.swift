@@ -101,6 +101,19 @@ import TestServer
          ["https://example.com/1.zip", "https://a-bucket.s3.amazonaws.com/2.zip", "https://example.com/3.zip"]),
         ("s3://a-bucket/1.zip\ns3://a-bucket/2.zip\ns3://a-bucket/1.zip", ["https://a-bucket.s3.amazonaws.com/1.zip", "https://a-bucket.s3.amazonaws.com/2.zip"]),
         ("s3://", []), ("s3://ab", []), ("logs://a-bucket/a", []),
+        // What follows on the same line is mostly not a part of the name.
+        ("s3://a-bucket/2026/01/ has everything", ["https://a-bucket.s3.amazonaws.com/2026/01/"]),
+        ("s3://a-bucket/2026/01/.", ["https://a-bucket.s3.amazonaws.com/2026/01/"]),
+        ("gs://a-bucket/model.zip (3 GB)", ["https://storage.googleapis.com/a-bucket/model.zip"]),
+        ("s3://a-bucket/data is open to everyone.", ["https://a-bucket.s3.amazonaws.com/data"]),
+        // But names can have spaces in them.
+        ("s3://a-bucket/my file.zip, and more", ["https://a-bucket.s3.amazonaws.com/my%20file.zip"]),
+        ("s3://a-bucket/my data/v1.2 final/", ["https://a-bucket.s3.amazonaws.com/my%20data/v1.2%20final/"]),
+        ("s3://a-bucket/file (1).zip (3 GB)", ["https://a-bucket.s3.amazonaws.com/file%20%281%29.zip"]),
+        ("cp 's3://a-bucket/what now?' .", ["https://a-bucket.s3.amazonaws.com/what%20now%3F"]),
+        // A web address can have such a link in it.
+        ("https://example.com/open?file=gs://a-bucket/a.tif", ["https://example.com/open?file=gs://a-bucket/a.tif"]),
+        ("https://example.com/s3://a-bucket/a.zip s3://b-bucket/b.zip", ["https://example.com/s3://a-bucket/a.zip", "https://b-bucket.s3.amazonaws.com/b.zip"]),
     ])
     func findsLinksInText(text: String, links: [String]) {
         #expect(webLinks(in: text).map(\.absoluteString) == links)

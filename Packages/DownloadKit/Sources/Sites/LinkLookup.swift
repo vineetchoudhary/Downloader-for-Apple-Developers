@@ -157,16 +157,17 @@ extension URL {
 /// The web links in some text, such as what was pasted. Links to cloud storage are among them, as web addresses.
 public func webLinks(in text: String) -> [URL] {
     let detector = try! NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
-    let bucketLinks = bucketLinks(in: text), found = detector.matches(in: text, range: NSRange(text.startIndex..., in: text))
+    let found = detector.matches(in: text, range: NSRange(text.startIndex..., in: text))
     let links = found.compactMap { match -> (range: Range<String.Index>, link: URL)? in
-        guard let link = match.url, ["http", "https"].contains(link.scheme), let range = Range(match.range, in: text),
-              // A bucket can have a name like a website.
-              !bucketLinks.contains(where: { $0.range.overlaps(range) })
+        guard let link = match.url, ["http", "https"].contains(link.scheme), let range = Range(match.range, in: text)
         else { return nil }
         // Without a scheme in the text, the detector picks http.
         if text[range].lowercased().hasPrefix("http") { return (range, link) }
         return (range, URL(string: "https://" + text[range]) ?? link)
     }
-    return (links + bucketLinks).sorted { $0.range.lowerBound < $1.range.lowerBound }.map(\.link)
-        .reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    let all = (links + bucketLinks(in: text)).sorted { $0.range.lowerBound < $1.range.lowerBound }
+    // One can be inside of another: a bucket can have a name like a website, and a web address can have a cloud link in
+    // it. The one that begins first is the whole link.
+    let whole = all.reduce(into: [all.first].compactMap(\.self)) { if !$0.last!.range.overlaps($1.range) { $0.append($1) } }
+    return whole.map(\.link).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
 }
