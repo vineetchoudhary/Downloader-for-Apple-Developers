@@ -64,7 +64,16 @@ struct BatchRow: View {
             HStack(spacing: 6) {
                 Text("\(filesText(downloads.count))  ·  \(sizeText(done))")
                 let verified = downloads.count { $0.state == .finished(isVerified: true) }
-                if verified > 0 {
+                let warnings = downloads.count { $0.remark != nil }
+                if warnings > 0 {
+                    // The rows of the files say which one, and why.
+                    Text("·")
+                    Label(
+                        warnings == 1 ? "1 file has a warning" : "\(warnings.formatted()) files have a warning",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .colored(.orange)
+                } else if verified > 0 {
                     // Small files usually have none.
                     let text = switch verified {
                     case 1: downloads.count == 1 ? "Checksum verified" : "1 checksum verified"
@@ -76,8 +85,12 @@ struct BatchRow: View {
                 }
             }
         } else if active.isEmpty, signIn != nil {
-            Label("Your sign-in expired. Progress is saved.", systemImage: "person.crop.circle.badge.exclamationmark")
-                .colored(.orange)
+            let hasStarted = downloads.contains { $0.state == .needsSignIn && $0.bytesDone > 0 }
+            Label(
+                hasStarted ? "Your sign-in expired. Progress is saved." : "Sign in to download these files.",
+                systemImage: "person.crop.circle.badge.exclamationmark"
+            )
+            .colored(.orange)
         } else if active.isEmpty, failures > 0 {
             Label(failures == 1 ? "One file failed." : "\(failures.formatted()) files failed.", systemImage: "exclamationmark.triangle.fill")
                 .colored(.red)

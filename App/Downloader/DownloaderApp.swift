@@ -136,6 +136,8 @@ private struct DownloadCommands: Commands {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        // For a click on a notification, which has no window to begin with.
+        let _ = app.openWindow = openWindow.main
         CommandGroup(after: .appInfo) {
             Button("Check for Updates…") { updater.check() }
                 .disabled(!updater.canCheck)

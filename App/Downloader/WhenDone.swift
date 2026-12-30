@@ -199,7 +199,8 @@ private struct CountdownView: View {
                 .accessibilityHidden(true)
             VStack(spacing: 6) {
                 Text("All downloads are done.").font(.headline)
-                Text("Your Mac \(state.action == .sleep ? "goes to sleep" : "shuts down") in \(state.seconds) seconds.")
+                let time = state.seconds == 1 ? "1 second" : "\(state.seconds) seconds"
+                Text("Your Mac \(state.action == .sleep ? "goes to sleep" : "shuts down") in \(time).")
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }

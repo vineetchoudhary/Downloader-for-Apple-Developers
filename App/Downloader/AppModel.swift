@@ -124,7 +124,11 @@ final class AppModel {
     @ObservationIgnored private var nextPages: [Site.ID: URL] = [:]
     /// The download that a site's page was opened for. What is chosen there takes its place.
     @ObservationIgnored private var waiting: (download: Download.ID, site: Site.ID)?
+    /// Downloads whose files someone wants to choose again, while the app gets the list of them once more.
+    @ObservationIgnored private var choosingAgain: Set<Download.ID> = []
     @ObservationIgnored private var hiding: Task<Void, Never>?
+    /// Brings the window to the front, even if it was closed. Only views and menus can do that, so the menus lend this.
+    @ObservationIgnored var openWindow: () -> Void = {}
 
     init() {
         let folder = UserDefaults.standard.dataFolder
@@ -287,7 +291,9 @@ final class AppModel {
     }
 
     private func didStop(_ download: Download) {
-        if download.state == .hasFiles, choice == nil, NSApp.isActive { chooseFiles(for: download, isNew: true) }
+        if download.state == .hasFiles, choice == nil, NSApp.isActive {
+            chooseFiles(for: download, isNew: choosingAgain.remove(download.id) == nil)
+        }
         if preferences.notifies { notifier.notify(about: download, in: downloads) }
     }
 
@@ -332,10 +338,11 @@ final class AppModel {
     private func open(fromNotification id: Download.ID) {
         NSApp.activate()
         guard let download = downloads[id] else { return }
-        if let file = download.unpackedItem ?? download.file, download.batch == nil {
+        if let file = download.item, file.exists, download.batch == nil {
             NSWorkspace.shared.activateFileViewerSelecting([file])
         } else {
             selection = .all
+            openWindow()
         }
     }
 
@@ -347,6 +354,7 @@ final class AppModel {
             choice = Choice(list: list, site: sites.site(withID: download.siteID), download: download.id, isNew: isNew)
         } else {
             // It was forgotten when the app quit. The sheet opens as soon as it is here again.
+            choosingAgain.insert(download.id)
             downloads.resume(download.id)
         }
     }
@@ -401,7 +409,15 @@ final class AppModel {
     }
 
     func openFolder(for site: Site? = nil) {
-        NSWorkspace.shared.open(folder(for: site))
+        let folder = folder(for: site)
+        if NSWorkspace.shared.open(folder) { return }
+        notice = Notice(
+            title: "The folder “\(folder.lastPathComponent)” isn't there.",
+            text: "If it's on another disk, connect that first. Otherwise, the next download makes it again."
+        )
+        // This can come from the menu bar.
+        showDownloads()
+        openWindow()
     }
 
     // MARK: Sites

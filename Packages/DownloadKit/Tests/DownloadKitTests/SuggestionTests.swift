@@ -89,6 +89,14 @@ import Testing
         #expect(!Suggestion.isForTheNight(timeLeft: nil, at: date, in: calendar))
     }
 
+    /// In the morning, the question about sleeping goes away.
+    @Test(arguments: [(19, false), (20, true), (23, true), (0, true), (4, true), (5, false), (12, false)])
+    func knowsWhenTheNightIsOver(hour: Int, expected: Bool) throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let date = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: hour, minute: 59)))
+        #expect(Suggestion.isNight(at: date, in: calendar) == expected)
+    }
+
     /// In minutes: when the app last saved its list, when someone logged in, and when the app was opened.
     @Test(arguments: [
         (0, 10, 60, true), (0, 10, 11, false), (20, 10, 60, false),
@@ -114,6 +122,18 @@ import Testing
 
         answers.note(.never, to: .unpacking, at: start + 8 * day)
         #expect(!answers.allow(.unpacking, at: start + 5000 * day) && answers.allow(.sorting, at: start + 10 * day))
+    }
+
+    @Test func countsTheDayFromTheQuestion() {
+        let start = Date.now, day = 86_400.0
+        var answers = Suggestion.Answers()
+        answers.noteSuggestion(at: start)
+        #expect(Suggestion.allCases.allSatisfy { !answers.allow($0, at: start + day / 2) }, "Nobody has answered yet")
+        #expect(Suggestion.allCases.allSatisfy { answers.allow($0, at: start + day) })
+
+        // It has waited for three days. The next one shouldn't come right after the answer.
+        answers.note(.never, to: .unpacking, at: start + 3 * day)
+        #expect(!answers.allow(.sorting, at: start + 3.5 * day) && answers.allow(.sorting, at: start + 4 * day))
     }
 
     /// Whoever turns a setting off again after that has made up their mind.

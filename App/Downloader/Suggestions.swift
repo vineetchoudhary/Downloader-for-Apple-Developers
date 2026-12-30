@@ -5,7 +5,7 @@ import SwiftUI
 /// A setting that could help right now, and what has led to that.
 struct Suggested: Equatable {
     let setting: Suggestion
-    /// The archives that have started since.
+    /// The archives that have started since, or the downloads that take until late at night.
     var downloads: [Download.ID] = []
     /// Whose files could get a folder.
     var site: Site?
@@ -22,7 +22,9 @@ extension AppModel {
         case .siteFolder: canHaveFolder(suggested.site) && !preferences.sortsByKind
         case .sorting: !preferences.sortsByKind
         case .openingAtLogin: !loginItem.isOn
-        case .sleeping: preferences.whenDone == .nothing && !downloads.active.isEmpty
+        // It's only about these downloads, and only for this night.
+        case .sleeping:
+            preferences.whenDone == .nothing && Suggestion.isNight() && suggested.downloads.contains { downloads[$0]?.isActive == true }
         }
     }
 
@@ -35,6 +37,7 @@ extension AppModel {
     private func suggest(_ new: Suggested) {
         guard suggestion == nil, isNeeded(new), preferences.answers.allow(new.setting) else { return }
         suggested = new
+        preferences.answers.noteSuggestion()
         AccessibilityNotification.Announcement(new.question).post()
     }
 
@@ -68,7 +71,9 @@ extension AppModel {
             repeat {
                 // At first, nobody knows how fast they are.
                 try? await Task.sleep(for: .seconds(60))
-                if Suggestion.isForTheNight(timeLeft: downloads.timeLeft) { suggest(Suggested(setting: .sleeping)) }
+                if Suggestion.isForTheNight(timeLeft: downloads.timeLeft) {
+                    suggest(Suggested(setting: .sleeping, downloads: downloads.active.map(\.id)))
+                }
             } while !downloads.active.isEmpty
             clock = nil
         }

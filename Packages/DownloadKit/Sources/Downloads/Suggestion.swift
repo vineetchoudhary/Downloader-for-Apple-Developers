@@ -41,8 +41,13 @@ public enum Suggestion: String, CaseIterable, Sendable {
     ///
     /// - Parameter timeLeft: How long everything will take, in seconds. Nil if nobody knows.
     public static func isForTheNight(timeLeft: TimeInterval?, at now: Date = .now, in calendar: Calendar = .current) -> Bool {
+        isNight(at: now, in: calendar) && (timeLeft ?? 0) >= 3600
+    }
+
+    /// Whether most people are in bed, or soon will be.
+    public static func isNight(at now: Date = .now, in calendar: Calendar = .current) -> Bool {
         let hour = calendar.component(.hour, from: now)
-        return (hour >= 20 || hour < 5) && (timeLeft ?? 0) >= 3600
+        return hour >= 20 || hour < 5
     }
 
     /// Whether unfinished downloads had to wait until someone opened the app, because the Mac has restarted.
@@ -64,6 +69,7 @@ public enum Suggestion: String, CaseIterable, Sendable {
         public private(set) var dates: [String: Date]
         /// The name for all of them together.
         private static let any = "any"
+        private static let day: TimeInterval = 24 * 60 * 60
 
         public init(dates: [String: Date] = [:]) { self.dates = dates }
 
@@ -71,16 +77,18 @@ public enum Suggestion: String, CaseIterable, Sendable {
             [Self.any, suggestion.rawValue].allSatisfy { dates[$0].map { $0 <= now } ?? true }
         }
 
+        /// Remembers that the app has suggested something. One a day is enough, even if nobody answers.
+        public mutating func noteSuggestion(at now: Date = .now) { dates[Self.any] = now + Self.day }
+
         public mutating func note(_ answer: Answer, to suggestion: Suggestion, at now: Date = .now) {
-            let day: TimeInterval = 24 * 60 * 60
-            // One a day is enough.
-            dates[Self.any] = now + day
+            // The question can have waited for days.
+            noteSuggestion(at: now)
             dates[suggestion.rawValue] = switch answer {
             // This is only for the moment, so it can be right another time.
-            case .yes where suggestion == .sleeping: now + day
+            case .yes where suggestion == .sleeping: now + Self.day
             // Whoever turns it off again after that has made up their mind.
             case .yes, .never: .distantFuture
-            case .notNow: now + 7 * day
+            case .notNow: now + 7 * Self.day
             }
         }
     }

@@ -85,7 +85,8 @@ struct ChooseFilesView: View {
         }
         .frame(width: 580, height: hasFolders ? 560 : min(560, 250 + Double(choice.list.files.count) * 30))
         .onExitCommand { app.cancel(choice) }
-        .onChange(of: folder, initial: true) { present = Set(files.filter(isHere).map(\.link)) }
+        // Each folder that someone opens brings more files.
+        .task(id: [folder.absoluteString, String(opened.count)]) { await lookForFiles() }
         // Going back or on ends this by itself.
         .task(id: path.last?.id) {
             query = ""
@@ -126,7 +127,6 @@ struct ChooseFilesView: View {
         do {
             let list = try await app.sites.open(folder)
             opened.append((folder.id, list))
-            present.formUnion(list.files.filter(isHere).map(\.link))
             AccessibilityNotification.Announcement(contents).post()
         } catch {
             if !Task.isCancelled { problem = error.localizedDescription }
@@ -228,14 +228,28 @@ struct ChooseFilesView: View {
         return ownFolder.map { folder.appending(component: $0, directoryHint: .isDirectory) } ?? folder
     }
 
-    private func isHere(_ file: FileList.File) -> Bool {
-        guard let size = file.size else { return false }
-        var places = [file.place(in: folder)]
-        // If someone chose it alone the last time, it can be with the others of its kind.
-        let name = places[0].lastPathComponent
-        if app.isSorted(choice), let kind = FileKind(ofFileNamed: name), let sorted = app.downloads.settings.kindFolders[kind] {
-            places.append(sorted.appending(component: name))
-        }
-        return places.contains { (try? $0.resourceValues(forKeys: [.fileSizeKey]))?.fileSize.map(Int64.init) == size }
+    /// Finds those that are here already. Nobody can choose them any more, even if they were ticked before.
+    private func lookForFiles() async {
+        let found = await files.present(in: folder, or: app.isSorted(choice) ? app.downloads.settings.kindFolders : [:])
+        if Task.isCancelled { return }
+        present = found
+        chosen.subtract(found)
+    }
+}
+
+extension [FileList.File] {
+    /// The links of those that an earlier download brought already. A disk on the network can take its time, so this must not
+    /// hold up the window.
+    ///
+    /// - Parameter sorted: Where each kind of file goes, if they are sorted.
+    @concurrent nonisolated fileprivate func present(in folder: URL, or sorted: [FileKind: URL]) async -> Set<URL> {
+        Set(filter { file in
+            guard !Task.isCancelled, let size = file.size else { return false }
+            var places = [file.place(in: folder)]
+            // If someone chose it alone the last time, it can be with the others of its kind.
+            let name = places[0].lastPathComponent
+            if let folder = FileKind(ofFileNamed: name).flatMap({ sorted[$0] }) { places.append(folder.appending(component: name)) }
+            return places.contains { (try? $0.resourceValues(forKeys: [.fileSizeKey]))?.fileSize.map(Int64.init) == size }
+        }.map(\.link))
     }
 }

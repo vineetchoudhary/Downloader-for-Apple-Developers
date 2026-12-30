@@ -188,7 +188,7 @@ struct VersionsView: View {
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .controlSize(.large)
-            .accessibilityLabel("Download \(version.name)")
+            .accessibilityLabel(isUnderWay ? "In the List: \(version.name)" : "Download \(version.name)")
         }
         .padding(.vertical, 12)
     }
