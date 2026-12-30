@@ -46,7 +46,7 @@ struct BrowserView: View {
                 BrowserPage(view: browser.view)
                     // After a new address, this is another browser with a view of its own.
                     .id(ObjectIdentifier(browser))
-                if browser.address == nil { ProgressView() }
+                if browser.address == nil, browser.view.isLoading { ProgressView() }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -58,7 +58,7 @@ struct BrowserView: View {
         }
         .navigationTitle(site.name)
         // Always show whose page this is, because people type passwords here.
-        .navigationSubtitle(browser?.address?.host() ?? "")
+        .navigationSubtitle(browser?.address?.hostEnd ?? "")
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 Button("Back", systemImage: "chevron.backward") { browser?.view.goBack() }
@@ -82,8 +82,11 @@ struct BrowserView: View {
                     .help("Choose from all files on this page")
                 Button("Start Page", systemImage: "house") { browser?.open(site.homePage) }
                     .help("Go to the start page")
-                Button("Reload", systemImage: "arrow.clockwise") { browser?.view.reload() }
-                    .help("Reload this page")
+                Button("Reload", systemImage: "arrow.clockwise") {
+                    // If the first page never came, there is nothing to reload.
+                    if browser?.address == nil { browser = app.browser(for: site) } else { browser?.view.reload() }
+                }
+                .help("Reload this page")
             }
         }
         .sheet(item: popup) { PopupView(browser: $0) }
@@ -130,6 +133,8 @@ private struct PopupView: View {
                 // Always show whose page this is, because people type passwords here.
                 Label(browser.address?.host() ?? "Loading…", systemImage: browser.address?.scheme == "https" ? "lock.fill" : "globe")
                     .lineLimit(1)
+                    // The end says whose it is. Before that, anyone can put something like "accounts.google.com".
+                    .truncationMode(.head)
                 Spacer()
                 Button("Close") { dismiss() }
                     .keyboardShortcut(.cancelAction)
@@ -139,6 +144,14 @@ private struct PopupView: View {
             BrowserPage(view: browser.view)
         }
         .frame(width: 520, height: 640)
+    }
+}
+
+extension URL {
+    /// The host, or only the end of a long one. The title of a window would cut that off, but only the end says whose page it is.
+    fileprivate var hostEnd: String {
+        let host = host() ?? ""
+        return host.count > 28 ? "…" + host.suffix(27) : host
     }
 }
 

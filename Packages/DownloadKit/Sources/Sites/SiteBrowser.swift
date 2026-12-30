@@ -23,8 +23,10 @@ public final class SiteBrowser: NSObject, Identifiable {
     @ObservationIgnored private let sites: SiteList
     @ObservationIgnored private let download: (RemoteFile, BrowserDownload?) -> Void
     @ObservationIgnored private weak var opener: SiteBrowser?
-    /// Whether the app has opened the link to a file here because that needs a sign-in.
+    /// Whether the app has opened the link to a file here because that needs a sign-in, and someone is still at that.
     @ObservationIgnored private var isToSignIn = false
+    /// Whether a page has come up since then. Someone who is signed in already gets the file right away.
+    @ObservationIgnored private var hasLedToPage = false
     /// The steps since the last click, one for each place the site sent us on to.
     @ObservationIgnored private var trail: [WKNavigationAction] = []
     @ObservationIgnored private var lastStepInFrame: WKNavigationAction?
@@ -59,6 +61,7 @@ public final class SiteBrowser: NSObject, Identifiable {
     /// - Parameter isToSignIn: Whether this is the link to a file that needs a sign-in, and not a page to look at.
     public func open(_ page: URL, toSignIn isToSignIn: Bool = false) {
         self.isToSignIn = isToSignIn
+        hasLedToPage = false
         view.load(URLRequest(url: page))
     }
 
@@ -97,7 +100,7 @@ public final class SiteBrowser: NSObject, Identifiable {
         guard let link = response.url else { return nil }
         // Whoever has clicked on a link is on a page to choose from, whatever that is called.
         isUsedUp = opener == nil && steps.first?.navigationType != .linkActivated
-            && (isToSignIn || address?.looksLikeSignIn ?? true)
+            && (isToSignIn && hasLedToPage || address?.looksLikeSignIn ?? true)
         // That page still asks for a sign-in, but by now someone has done that.
         if isUsedUp { Task { [sites, site] in await sites.didOpen(nil, of: site) } }
         let requests = steps.map(\.request)
@@ -165,6 +168,9 @@ extension SiteBrowser: WKNavigationDelegate, WKUIDelegate {
     public func webView(_ view: WKWebView, didCommit navigation: WKNavigation?) {
         address = view.url
         isUsedUp = false
+        // A normal page after the one for signing in is where someone wanted to go.
+        if hasLedToPage, address?.looksLikeSignIn != true { isToSignIn = false }
+        hasLedToPage = true
         canGoBack = view.canGoBack
         canGoForward = view.canGoForward
         problem = nil

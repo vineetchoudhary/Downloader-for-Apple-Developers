@@ -345,4 +345,29 @@ import Testing
         #expect(try owner("https://files.example.com/a.zip") == files)
         #expect(try owner("https://a.example.com/a.zip") == example)
     }
+
+    // MARK: Pages for signing in
+
+    @Test(arguments: [
+        "https://example.com/login", "https://example.com/account/Login?next=/a", "https://example.com/signin", "https://example.com/users/sign_in",
+        "https://example.com/sign-in", "https://example.com/LogIn", "https://example.com/log-on", "https://example.com/auth", "https://example.com/sso",
+        "https://example.com/oauth2/v2.0/authorize", "https://example.com/idp/SSOService.php", "https://example.com/wp-login.php",
+        "https://example.com/loginpage", "https://example.com/ssoredirect", "https://login.example.com/", "https://weblogin.example.edu/a",
+        "https://example.auth0.com/a", "https://accounts.example.com/a", "https://idmsa.apple.com/IDMSWebAuth/signin",
+        "https://developer.apple.com/unauthorized/",
+    ])
+    func knowsWherePeopleSignIn(link: String) throws {
+        #expect(try #require(URL(string: link)).looksLikeSignIn)
+    }
+
+    /// A part of a word says nothing.
+    @Test(arguments: [
+        "https://example.com/lessons/5", "https://example.com/authors", "https://example.com/authentic", "https://example.com/crossover",
+        "https://example.com/designing-interfaces", "https://example.com/code-signing", "https://example.com/bloginfo",
+        "https://example.com/blog-in-german", "https://authors.example.com/", "https://example.com/accounts/settings",
+        "https://example.com/download?next=/login", "https://example.com/logout",
+    ])
+    func doesNotTakeOtherPagesForThat(link: String) throws {
+        #expect(try #require(URL(string: link)).looksLikeSignIn == false)
+    }
 }

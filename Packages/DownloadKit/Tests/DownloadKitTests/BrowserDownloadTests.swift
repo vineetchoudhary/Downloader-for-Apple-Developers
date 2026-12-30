@@ -122,6 +122,56 @@ import TestServer
         }
     }
 
+    /// After signing in, a normal page can come up, and someone may want to choose more there.
+    @Test func aPageWhereSomeoneChoosesStays() async throws {
+        try await withSetup { it in
+            it.server.change {
+                $0.pages["/account"] = .init(
+                    "<form method=post action='/login?next=/files'></form><script>document.forms[0].submit()</script>", type: "text/html"
+                )
+                $0.pages["/files"] = .init("<button onclick=\"location = '/public'\">Get</button>", type: "text/html")
+            }
+            var hasFile = false
+            let browser = SiteBrowser(site: it.site, in: it.sites) { _, _ in hasFile = true }
+            browser.open(it.link("account"), toSignIn: true)
+            try await wait(for: "the page") { browser.address?.path() == "/files" && !browser.view.isLoading }
+            try await browser.view.evaluateJavaScript("document.querySelector('button').click()")
+            try await wait(for: "the file") { hasFile }
+            #expect(!browser.isUsedUp)
+        }
+    }
+
+    /// Whoever is signed in already gets the file right away. The page that was open before has nothing to do with it.
+    @Test func aPageFromBeforeStays() async throws {
+        try await withSetup { it in
+            var hasFile = false
+            let browser = SiteBrowser(site: it.site, in: it.sites) { _, _ in hasFile = true }
+            browser.open(it.link("page"))
+            try await wait(for: "the page") { browser.address?.path() == "/page" && !browser.view.isLoading }
+            browser.open(it.link("public"), toSignIn: true)
+            try await wait(for: "the file") { hasFile }
+            #expect(!browser.isUsedUp)
+            #expect(browser.address == it.link("page"))
+        }
+    }
+
+    @Test func signingInCanTakeSeveralPages() async throws {
+        try await withSetup { it in
+            it.server.change {
+                $0.pages["/account"] = .init("<script>location = '/auth/code'</script>", type: "text/html")
+                $0.pages["/auth/code"] = .init(
+                    "<form method=post action='/login?next=/private'></form><script>document.forms[0].submit()</script>", type: "text/html"
+                )
+            }
+            var hasFile = false
+            let browser = SiteBrowser(site: it.site, in: it.sites) { _, _ in hasFile = true }
+            browser.open(it.link("account"), toSignIn: true)
+            try await wait(for: "the file") { hasFile }
+            #expect(browser.address?.path() == "/auth/code")
+            #expect(browser.isUsedUp)
+        }
+    }
+
     @Test func listsTheFilesOnAPage() async throws {
         try await withSetup { it in
             it.server.change {

@@ -149,9 +149,19 @@ extension SiteList {
 }
 
 extension URL {
+    /// Whether people sign in at this address, going by the words in it. "Lessons" and "authors" only have a part of one.
     var looksLikeSignIn: Bool {
-        let address = (shortHost + path()).lowercased()
-        return ["login", "log-in", "signin", "sign-in", "sign_in", "auth", "sso"].contains { address.contains($0) }
+        if shortHost.hasPrefix("accounts.") { return true }
+        let places = shortHost.split(separator: ".") + path(percentEncoded: false).split(separator: "/")
+        return places.contains { place in
+            // "ServiceLogin" has two words, and so do "sign-in" and "log_in".
+            let words = place.matches(of: /[A-Z]+(?![a-z])|[A-Z]?[a-z]+/).map { $0.0.lowercased() }
+            return zip(words, words.dropFirst()).contains { ["login", "logon", "signin", "signon"].contains($0 + $1) }
+                || words.contains { word in
+                    signInWords.contains(word) || ["login", "logon", "sso", "oauth"].contains(where: word.hasPrefix)
+                        || ["login", "logon", "signin", "signon", "auth"].contains(where: word.hasSuffix)
+                }
+        }
     }
 
     /// The same link with another scheme.
@@ -168,6 +178,11 @@ extension URL {
         return with(scheme: scheme)
     }
 }
+
+/// More words that sites have in the addresses of pages for signing in.
+private let signInWords: Set = [
+    "saml", "openid", "authn", "authenticate", "authentication", "authorize", "authorise", "unauthorized", "unauthorised",
+]
 
 /// The web address behind a link that isn't text, for example one that was dropped. Nil if it isn't one.
 public func webLink(from link: URL) -> URL? {

@@ -413,7 +413,13 @@ final class AppModel {
     @discardableResult
     func browser(for site: Site, startingAt page: URL? = nil, toSignIn: Bool = false) -> SiteBrowser {
         if let browser = browsers[site.id] {
-            if let page { browser.open(page, toSignIn: toSignIn) }
+            if let page {
+                browser.open(page, toSignIn: toSignIn)
+            } else if browser.address == nil, !browser.view.isLoading {
+                // The first page never came, for example because this Mac was offline.
+                let download = waiting.flatMap { $0.site == site.id ? downloads[$0.download] : nil }
+                browser.open(download?.link ?? nextPages[site.id] ?? site.homePage, toSignIn: download?.state == .needsSignIn)
+            }
             return browser
         }
         let browser = SiteBrowser(site: site, in: sites) { [weak self] in self?.start($0, startedAs: $1, from: site) }
@@ -489,7 +495,8 @@ final class AppModel {
     func signOut(of site: Site) {
         Task {
             await sites.signOut(of: site)
-            // The open page may still show what is in the account.
+            // The open page may still show what is in the account, and so may the one for the next visit.
+            nextPages[site.id] = nil
             browsers[site.id]?.open(site.homePage)
         }
     }
