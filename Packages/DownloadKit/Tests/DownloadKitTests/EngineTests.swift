@@ -11,6 +11,50 @@ import Testing
         try await wait(for: "aria2 to end") { kill(id, 0) == -1 }
     }
 
+    /// Whoever asks about one of the old downloads has to know that it doesn't go on by itself.
+    @Test func aNewOneDoesNotKnowTheOldDownloads() async throws {
+        try await withTemporaryFolder { folder in
+            let engine = DownloadEngine(program: aria2)
+            _ = try await engine.start()
+            let link = try #require(URL(string: "http://127.0.0.1:1/a"))
+            let old = try await engine.add(link, named: "a", in: folder)
+            _ = try await engine.status(of: old)
+            await engine.stop()
+            _ = try await engine.start()
+            await #expect(throws: EngineError.stopped) { _ = try await engine.status(of: old) }
+            await engine.stop()
+        }
+    }
+
+    @Test func startingItOnceMoreDoesNoHarm() async throws {
+        let engine = DownloadEngine(program: aria2)
+        _ = try await engine.start()
+        let id = await engine.processID
+        #expect(try await engine.start() == "1.37.0")
+        #expect(await engine.processID == id)
+        await engine.stop()
+    }
+
+    /// It may be waiting for a disk that doesn't answer. Nobody should have to wait for that when the app quits.
+    @Test(.timeLimit(.minutes(1))) func endsOneThatDoesNotReact() async throws {
+        let engine = DownloadEngine(program: aria2)
+        _ = try await engine.start()
+        let id = try #require(await engine.processID)
+        kill(id, SIGSTOP)
+        defer { kill(id, SIGKILL) }
+        await engine.stop()
+        try await wait(for: "aria2 to end") { kill(id, 0) == -1 }
+    }
+
+    @Test func waitsOnlyAsLongAsItShould() async {
+        let long = Task { _ = try? await Task.sleep(for: .seconds(60)) }
+        let time = await ContinuousClock().measure { await long.wait(atMost: .milliseconds(200)) }
+        #expect(time > .milliseconds(150) && time < .seconds(20))
+        long.cancel()
+        let short = await ContinuousClock().measure { await long.wait(atMost: .seconds(60)) }
+        #expect(short < .seconds(20))
+    }
+
     @Test func hidesItsSecretFromOtherPrograms() async throws {
         let engine = DownloadEngine(program: aria2)
         _ = try await engine.start()

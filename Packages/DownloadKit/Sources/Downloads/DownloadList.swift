@@ -671,7 +671,7 @@ public final class DownloadList {
     private func mayPass(_ error: any Error) -> Bool {
         switch error {
         case DownloadProblem.engine(.refused), DownloadProblem.engine(.busy), DownloadProblem.engine(.cannotContinue),
-             DownloadProblem.engine(.noConnection), DownloadProblem.engine(.other):
+             DownloadProblem.engine(.noConnection), DownloadProblem.engine(.other), EngineError.stopped:
             true
         case LinkProblem.siteError(let status): status >= 500 || status == 408 || status == 429
         // A name that nobody knows is more likely a typing error.

@@ -34,8 +34,12 @@ public actor DownloadEngine {
     }
 
     private func launch() async throws -> String {
-        // After a crash, the last one may not be cleared away yet.
-        if let connection, await connection.isClosed { await stop() }
+        if let connection {
+            // Another download may have started it just now.
+            guard await connection.isClosed else { return try await version(from: connection) }
+            // After a crash, the last one may not be cleared away yet.
+            await stop()
+        }
         guard process == nil else { throw EngineError.alreadyRunning }
         let port = try unusedPort()
         let secret = (0..<32).map { _ in String(format: "%02x", UInt8.random(in: .min ... .max)) }.joined()
@@ -69,28 +73,36 @@ public actor DownloadEngine {
         defer { deadline.cancel() }
         do {
             try await withCheckedThrowingContinuation { listening = $0 }
-            struct Version: Decodable { let version: String }
             let connection = Connection(port: port, secret: secret)
             self.connection = connection
             await connection.open()
-            let answer: Version = try await connection.call("getVersion")
-            return answer.version
+            return try await version(from: connection)
         } catch {
             await stop()
             throw error
         }
     }
 
+    private func version(from connection: Connection) async throws -> String {
+        struct Version: Decodable { let version: String }
+        let answer: Version = try await connection.call("getVersion")
+        return answer.version
+    }
+
     /// Stops aria2. It saves the progress of unfinished downloads first.
     public func stop() async {
         guard let process else { return }
         process.interrupt()
-        let deadline = Task {
-            try await Task.sleep(for: .seconds(3))
-            self.process?.terminate()
-        }
-        await output?.value
-        deadline.cancel()
+        // Without a question, it can take a second until it notices.
+        if let connection { Task { try? await version(from: connection) } }
+        await output?.wait(atMost: .seconds(3))
+        if self.process == nil { return }
+        process.terminate()
+        await output?.wait(atMost: .seconds(2))
+        if self.process == nil { return }
+        // While a disk doesn't answer, not even this helps. Someone may be waiting to quit.
+        kill(process.processIdentifier, SIGKILL)
+        await output?.wait(atMost: .seconds(1))
     }
 
     /// Limits the speed of all downloads together, at once.
@@ -156,7 +168,12 @@ public actor DownloadEngine {
     }
 
     public func status(of id: Transfer.ID) async throws -> Transfer {
-        try await call("tellStatus", .text(id), .list(Transfer.keys))
+        do {
+            return try await call("tellStatus", .text(id), .list(Transfer.keys))
+        } catch EngineError.refused {
+            // After a crash, the new aria2 doesn't know the downloads of the old one.
+            throw EngineError.stopped
+        }
     }
 
     /// Stops a download and waits until aria2 has let go of its files. An unfinished one can be continued later.
@@ -225,6 +242,24 @@ public actor DownloadEngine {
         enable-color=false
 
         """
+    }
+}
+
+extension Task<Void, Never> {
+    /// Waits for the end of it, but not longer than this. A task group can't do that, because it always waits for all of
+    /// its tasks.
+    package func wait(atMost limit: Duration) async {
+        let (ends, end) = AsyncStream.makeStream(of: Void.self)
+        Task {
+            await value
+            end.finish()
+        }
+        let deadline = Task {
+            try? await Task<Never, Never>.sleep(for: limit)
+            end.finish()
+        }
+        for await _ in ends {}
+        deadline.cancel()
     }
 }
 

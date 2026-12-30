@@ -3,6 +3,7 @@ import Foundation
 import Testing
 import TestServer
 @testable import Downloads
+@testable import Engine
 @testable import Sites
 
 @MainActor @Suite struct TryingAgainTests {
@@ -132,6 +133,24 @@ import TestServer
             it.list.add(it.link("pub/other.zip"), to: it.folder)
             try await wait(for: "the other to finish") { it.list.downloads[0].isFinished }
             #expect(it.list.downloads[1].isRetrying)
+        }
+    }
+
+    @Test func triesAgainIfTheEngineCrashesTwice() async throws {
+        try await withSetup(triesAgain: true) { it in
+            it.list.breaks = [.milliseconds(300), .milliseconds(300), .seconds(20)]
+            // So nothing has arrived by the time of the crash.
+            it.server.change { $0.delay = .milliseconds(500) }
+            it.list.add(it.link("public"), to: it.folder)
+            func questions() -> Int { it.server.requests.count { $0.headers["want-digest"] != nil } }
+            for _ in 1...2 {
+                let before = questions()
+                try await wait(for: "aria2 to ask for the file") { questions() > before }
+                kill(try #require(await it.engine.processID), SIGKILL)
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            it.server.change { $0.delay = nil }
+            try await it.expectFile()
         }
     }
 

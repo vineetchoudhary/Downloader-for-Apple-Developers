@@ -442,6 +442,20 @@ import TestServer
         }
     }
 
+    /// Only the first one to notice starts aria2 again. The others then ask that one about downloads that it doesn't know.
+    @Test func allOfThemCarryOnAfterAnEngineCrash() async throws {
+        try await withSetup { it in
+            it.server.change { $0.bytesPerSecond = 64 << 10 }
+            for name in ["a", "b", "c"] { it.list.add(it.link("pub/\(name)"), to: it.folder) }
+            try await wait(for: "all to start") { it.list.downloads.allSatisfy { $0.bytesDone > 0 } }
+            kill(try #require(await it.engine.processID), SIGKILL)
+            let deadline = ContinuousClock.now + .seconds(20)
+            while (try? await it.engine.start()) == nil, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+            it.server.change { $0.bytesPerSecond = nil }
+            try await wait(for: "all to finish") { it.list.downloads.allSatisfy(\.isFinished) }
+        }
+    }
+
     @Test func removingAnUnfinishedDownloadDeletesItsFiles() async throws {
         try await withSetup { it in
             it.server.change { $0.bytesPerSecond = 64 << 10 }
