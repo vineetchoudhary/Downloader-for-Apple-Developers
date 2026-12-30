@@ -77,8 +77,6 @@ You can also drag finished files into a folder or another app. The app gives awa
 
 While something is downloading, there is an arrow in the menu bar. The line below it fills up as the files arrive. Click it to see each download, to pause, or to paste another link. As long as something is paused, the arrow stays, so that you can resume there.
 
-The turtle turns your speed limit on and off. To choose another limit, click the three dots.
-
 In the [settings](settings.md#general), you can keep the arrow there all the time, or never show it.
 
 ## Suggestions
@@ -93,7 +91,6 @@ Now and then, the app suggests a setting that fits what you are doing. The quest
 | You download a ZIP, 7z or tar file | [Unpack archives](settings.md#general) when they arrive. That includes the one you are downloading. |
 | You download from the same site for the third time | [A folder](settings.md#folders) for the files from this site |
 | There are files of three different types in the list | [Folders by type](settings.md#folders) |
-| You pause everything while it's fast | [Limit the speed](settings.md#general) instead, and go on |
 | Your Mac has restarted, and downloads waited until you opened the app | [Open the app at login](settings.md#general) |
 | It's after 8 PM, and everything will take another hour or more | [Let the Mac sleep](settings.md#when-all-downloads-are-done) when all downloads are done |
 
@@ -150,7 +147,7 @@ The app fetches each file over up to 16 connections. That helps a lot when a sit
 
 A few sites refuse many connections at once. The app notices that and gets by with fewer. For Wikimedia, it never uses more than the three that are allowed there.
 
-To leave room for something else, such as a video call, [limit the speed](settings.md#general) of all downloads together, or let the [schedule](settings.md#schedule) do that at certain hours. While there is a limit, a turtle next to the total speed shows it, at the top of the window. Click it to choose another limit, or none. A limit from your schedule ends by itself.
+To leave room for other things, such as video calls, your [schedule](settings.md#schedule) can limit the speed of all downloads together at certain hours. During these hours, a turtle next to the total speed shows the limit, at the top of the window. Click it to change your schedule. When the hours are over, your downloads get full speed again.
 
 ## Notifications, Shortcuts and Spotlight
 

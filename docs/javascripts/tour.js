@@ -562,22 +562,16 @@ function sorter(place) {
 // MARK: In the menu bar
 
 function menuBar(place) {
-  const opener = one("[aria-expanded]", place), panel = one(".panel", place), everything = one(".all", place), speed = one(".ends small", place), line = one(".arrow .line", place), limiter = one(".limit", place), limit = 10e6;
+  const opener = one("[aria-expanded]", place), panel = one(".panel", place), everything = one(".all", place), speed = one(".ends small", place), line = one(".arrow .line", place);
   const [macOS, model] = all(".row", place);
   const press = row => { turn(row, row.download.state === "paused"); show(); };
   const rows = [
     new Row(macOS, {state: "downloading", size: 18.4e9, done: 7.5e9, speed: 46e6, proof: "Checksum verified"}, press),
     new Row(model, {state: "downloading", files: 3, isSmall: true, size: 3.09e9, done: .9e9, speed: 29e6, proof: "1 checksum verified"}, press),
   ];
-  rows.forEach(({download}) => { download.full = download.speed; });
   const active = () => rows.filter(({download}) => download.state === "downloading");
   function turn(row, isOn) {
     if (["downloading", "paused"].includes(row.download.state)) row.show({state: isOn ? "downloading" : "paused"});
-  }
-  /** Those that are running share the limit. */
-  function share() {
-    const all = active().reduce((sum, {download}) => sum + download.full, 0), part = limiter.ariaPressed === "true" ? Math.min(1, limit / all) : 1;
-    active().forEach(({download}) => { download.usual = download.full * part; });
   }
   function show() {
     const sum = key => rows.reduce((sum, {download}) => sum + download[key], 0), isOn = active().length > 0;
@@ -595,13 +589,7 @@ function menuBar(place) {
     rows.forEach(row => turn(row, isOn));
     show();
   });
-  limiter.addEventListener("click", () => {
-    const isOn = limiter.ariaPressed !== "true";
-    limiter.ariaPressed = isOn;
-    limiter.title = isOn ? "Limited to 10 MB/s. Click for full speed." : "Limit the speed to 10 MB/s";
-  });
   tickWhileVisible(place, seconds => {
-    share();
     rows.forEach(row => row.tick(seconds));
     show();
   });

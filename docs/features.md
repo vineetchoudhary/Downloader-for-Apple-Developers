@@ -135,7 +135,7 @@ Two big downloads, one evening, and a few things that go wrong. Scroll, and watc
 
 Both downloads share 2 MB/s, so your video call doesn't stutter.
 
-[Set a limit](settings.md#general){ .go }
+[Set a limit](settings.md#schedule){ .go }
 
 </section>
 <section data-time="18:01" markdown>
@@ -343,11 +343,7 @@ Xcode can go to another disk, and AI models somewhere else.
 The line below the arrow fills up as your files arrive. Click the arrow to see them, to pause, or to paste the next link.
 { .lead }
 
-### Limit the speed with one click { #limit-switch .feature }
-
-The turtle leaves room for a video call. Click it again, and your files get full speed. {new 3.3.0}
-
-Try it here: click the arrow, the turtle, or pause something.
+Try it here: click the arrow, or pause something.
 
 [In the menu bar](usage.md#in-the-menu-bar){ .go }
 
@@ -405,7 +401,7 @@ The list knows where each file came from, and [downloads it again](usage.md#down
 
 ### The right setting at the right time { #suggestions .feature }
 
-When you download a ZIP file, the app offers to unpack them from now on. [Five more](usage.md#suggestions) come up when they help. {new 3.3.0}
+When you download a ZIP file, the app offers to unpack them from now on. [Four more](usage.md#suggestions) come up when they help. {new 3.3.0}
 
 </div>
 </div>

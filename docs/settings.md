@@ -17,7 +17,6 @@ Click **Settings** at the bottom of the sidebar, or press ⌘,.
 | Unpack archives | ZIP, 7z and tar files, after the download. The archive then goes to the Trash. Files that you [choose together](usage.md#several-files-at-once) stay as they are. | Off |
 | Downloads at once | More than that wait for their turn | 5 |
 | Connections per file | Up to 16. When that helps is explained under [Speed](usage.md#speed) | 16 |
-| Limit the speed | In megabytes per second, for all downloads together. The **Downloads** menu and the turtle [in the menu bar](usage.md#in-the-menu-bar) turn it on and off, too. While there is a limit, [the window shows it](usage.md#speed). | Off |
 | Open at login | The app starts in the background, and unfinished downloads continue | Off |
 | Icon in the menu bar | [An arrow](usage.md#in-the-menu-bar) that shows the progress: always, while downloading, or never | While downloading |
 | Look for new versions | [Once a day](installation.md#updates), on GitHub | On |
@@ -42,8 +41,10 @@ Downloads can hold back at certain hours, on every day or only on weekdays.
 ![The schedule: from 8:00 AM to 6:00 PM on weekdays, limit the speed to 2 MB/s. When all downloads are done, sleep](images/schedule-light.webp#gh-light-mode-only)
 ![The schedule: from 8:00 AM to 6:00 PM on weekdays, limit the speed to 2 MB/s. When all downloads are done, sleep](images/schedule-dark.webp#gh-dark-mode-only)
 
-- **Limit the Speed** keeps your connection free for other things, such as video calls.
+- **Limit the Speed** keeps your connection free for other things, such as video calls. You choose what all downloads together may take, in megabytes per second. To limit the speed all day, choose 12:00 AM to 11:59 PM.
 - **Pause All Downloads** makes them wait until these hours are over. To download only at night, set the hours of the day. The arrow at the end of a row starts that one right away.
+
+During these hours, a small badge at the top of the window shows the limit, or says **Paused**. Click it to change your schedule.
 
 The app has to be open, and the Mac awake. While downloads wait, the app keeps your Mac awake, unless you turned that off under **General**. A MacBook with a closed lid sleeps anyway.
 

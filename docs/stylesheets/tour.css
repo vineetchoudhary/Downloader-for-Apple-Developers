@@ -417,8 +417,6 @@
 .mac button.sort::before, .panel .round::before { inset: -.75em; }
 .panel .all { min-width: 7.2em; }
 .md-typeset .panel .ends svg { width: 1.2em; height: 1.2em; }
-.md-typeset .panel .limit svg { width: 1.7em; height: 1.7em; }
-.panel .limit[aria-pressed=true] { background: var(--blue); color: #fff; }
 
 /* only words */
 .md-typeset .talks > p:first-child { margin-bottom: .8rem; font-size: .72rem; }

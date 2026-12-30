@@ -24,7 +24,7 @@ This guide shows how to do the same things with a free Mac app, what that app ca
 | Schedule | Starts and stops downloads at set times | [Pauses or slows downloads](settings.md#schedule) at hours you choose |
 | When everything is done | Can shut down the computer | Can [shut down the Mac](settings.md#when-all-downloads-are-done), or let it sleep |
 | Folders | By type of file, or by site | [By type of file, or by site](settings.md#folders) |
-| Speed limit | For each download | For [all downloads together](settings.md#general), with one click in the menu bar |
+| Speed limit | For each download | For [all downloads together](settings.md#schedule), at hours you choose |
 | Price | Free for 30 days, then paid | Free |
 
 The facts about IDM come from its own website, as of December 2026.

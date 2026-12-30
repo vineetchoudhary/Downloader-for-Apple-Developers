@@ -28,7 +28,7 @@ PAGES = {
         "Sign in to Apple Developer, GitHub, Hugging Face or a site you add, and pick a version of Xcode, macOS, iOS, Linux or Android Studio from a list."),
     "settings.md": (
         "Settings and aria2 options",
-        "Folders for each site and type of file, a schedule, sleep when everything is done, connections per file, a speed limit, and any other option of aria2."),
+        "Folders for each site and type of file, a schedule that limits the speed, sleep when everything is done, connections per file, and any other option of aria2."),
     "troubleshooting.md": (
         "When something doesn't work",
         "What to do when a site refuses a download, a sign-in doesn't work, or the app can't save, open or update."),
