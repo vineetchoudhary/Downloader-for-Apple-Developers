@@ -1,5 +1,7 @@
+import CryptoKit
 import Foundation
 import Testing
+import TestServer
 @testable import Downloads
 @testable import Engine
 @testable import Sites
@@ -124,6 +126,39 @@ import Testing
             #expect(list.downloads[0].remark == nil)
             let names = try contents(of: files)
             #expect(names == [unpacks ? "Photos" : "Photos.zip"])
+        }
+    }
+
+    /// Apple's list of checksums only comes with a connection.
+    @Test func comparesAnInstallerOnceThereIsAConnection() async throws {
+        try await withTemporaryFolder { folder in
+            let server = try await TestServer(fileSize: 100_000), saved = folder.appending(path: "Downloads.json")
+            func bytes(_ number: some FixedWidthInteger) -> Data { withUnsafeBytes(of: number.littleEndian) { Data($0) } }
+            let start = Data("CNKL".utf8) + bytes(UInt32(36)) + Data([1, 1, 2, 0]) + bytes(UInt64(1)) + bytes(UInt64(36)) + bytes(UInt64(72))
+            let list = start + bytes(UInt32(server.file.count)) + Data(SHA256.hash(data: server.file))
+            server.change {
+                $0.pages["/pub/a.pkg.integrityDataV1"] = .init(list)
+                $0.isDown = true
+            }
+            let site = testSite(at: server, checksums: .inPieces)
+            try server.file.write(to: folder.appending(path: "a.pkg"))
+            var download = Download(link: server.address.appending(path: "pub/a.pkg"), siteID: site.id, folder: folder)
+            download.fileName = "a.pkg"
+            download.state = .unpacking
+            download.restarts = 1
+            try JSONEncoder().encode([download]).write(to: saved)
+            let downloads = DownloadList(
+                engine: DownloadEngine(program: aria2), sites: SiteList(builtIn: [site], savedAt: nil), savedAt: saved, retryDelay: .milliseconds(200)
+            )
+            await downloads.startEngine()
+            // Waiting is no reason to give up after the next start.
+            try await wait(for: "it to notice") { downloads.downloads[0].restarts == nil }
+            #expect(downloads.downloads[0].state == .comparing)
+            server.change { $0.isDown = false }
+            try await wait(for: "the comparison") { downloads.downloads[0].isFinished }
+            #expect(downloads.downloads[0].state == .finished(isVerified: true))
+            #expect(downloads.downloads[0].remark == nil)
+            await downloads.stopEngine()
         }
     }
 

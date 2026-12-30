@@ -370,4 +370,37 @@ import Testing
     func doesNotTakeOtherPagesForThat(link: String) throws {
         #expect(try #require(URL(string: link)).looksLikeSignIn == false)
     }
+
+    // MARK: Names and checksums
+
+    /// Many servers say "plain text" about every kind of file that they don't know, and then the system adds ".txt".
+    @Test(arguments: [
+        ("https://example.com/config.yaml", nil, "config.yaml"), ("https://example.com/a%20b.tar.gz?x=1", nil, "a b.tar.gz"),
+        ("https://example.com/LICENSE", nil, "LICENSE"), ("https://example.com/SHA256SUMS", nil, "SHA256SUMS"),
+        ("https://example.com/.gitignore", nil, "gitignore"), ("https://example.com/config.yaml", "attachment", "config.yaml"),
+        // Here it helps, or someone wants it.
+        ("https://example.com/notes", nil, "notes.txt"), ("https://example.com/notes.txt", nil, "notes.txt"), ("https://example.com/", nil, "example.com.txt"),
+        ("https://example.com/config.yaml", "attachment; filename=\"config.yaml.txt\"", "config.yaml.txt"),
+    ])
+    func addsNoEndingToAName(link: String, disposition: String?, name: String) throws {
+        let link = try #require(URL(string: link))
+        let headers = ["Content-Type": "text/plain; charset=utf-8", "Content-Disposition": disposition].compactMapValues(\.self)
+        let response = try #require(HTTPURLResponse(url: link, statusCode: 200, httpVersion: nil, headerFields: headers))
+        #expect(RemoteFile(response, at: link, from: link, headers: [:]).name == name)
+        // The browser asks the system for a name, too, if the page has none.
+        #expect(RemoteFile(response, at: link, from: link, named: response.suggestedFilename, headers: [:]).name == name)
+        #expect(RemoteFile(response, at: link, from: link, named: "from the page.txt", headers: [:]).name == "from the page.txt")
+    }
+
+    /// 1 and 2 stand for two checksums.
+    @Test(arguments: [
+        ("1  arm64/boot.iso\n2  boot.iso", "2"), ("1 *arm64/boot.iso\n2 *./boot.iso", "2"), ("1\n2  boot.iso", "2"),
+        ("1  arm64/boot.iso\n2  x86/boot.iso", nil), ("1  out/boot.iso", "1"), ("1  out/boot.iso\n1  copy/boot.iso", "1"),
+    ])
+    func aFileInAnotherFolderIsAnotherFile(list: String, checksum: String?) {
+        func long(_ text: String) -> String {
+            ["1", "2"].reduce(text) { $0.replacing($1, with: String(repeating: $1, count: 64)) }
+        }
+        #expect(sha256(of: "boot.iso", in: long(list)) == checksum.map(long))
+    }
 }

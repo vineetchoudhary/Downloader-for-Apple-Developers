@@ -36,10 +36,12 @@ public struct RemoteFile: Sendable, Equatable {
         // A compressed response has a different length from the file.
         let isCompressed = http?.value(forHTTPHeaderField: "Content-Encoding").map { $0 != "identity" } ?? false
         let size = response.expectedContentLength
+        // Without a name on the page, the browser asks the system for one, too.
+        let name = name == response.suggestedFilename ? nil : name
         self.init(
             source: source,
             link: link,
-            name: name ?? response.suggestedFilename.map(repaired) ?? link.lastPathComponent,
+            name: name ?? response.fileName ?? link.lastPathComponent,
             size: size > 0 && !isCompressed ? size : nil,
             isResumable: http?.value(forHTTPHeaderField: "Accept-Ranges")?.lowercased() == "bytes",
             marks: Set(["ETag", "Last-Modified"].compactMap { http?.value(forHTTPHeaderField: $0) }),
@@ -83,11 +85,22 @@ private func repaired(_ name: String) -> String {
 }
 
 extension URLResponse {
+    /// What the file is called. Without a name from the server, that is the last part of its link.
+    fileprivate var fileName: String? {
+        guard let name = suggestedFilename.map(repaired), let last = url?.lastPathComponent else { return nil }
+        // Many servers say "plain text" about every kind of file that they don't know, and then the system adds ".txt". Names
+        // such as LICENSE and Makefile have no ending on purpose.
+        let isAdded = name.hasSuffix(".txt") && !last.lowercased().hasSuffix(".txt") && !disposition.contains("filename")
+        return isAdded && (last.contains(".") || last.first?.isUppercase == true) ? String(name.dropLast(4)) : name
+    }
+
     var isWebPage: Bool { ["text/html", "application/xhtml+xml"].contains(mimeType) && !isAttachment }
 
     /// Whether the server asks for this to be saved, whatever it is.
-    var isAttachment: Bool {
-        let disposition = (self as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
-        return disposition.lowercased().hasPrefix("attachment")
+    var isAttachment: Bool { disposition.hasPrefix("attachment") }
+
+    /// What the server says about saving this, in lower case.
+    private var disposition: String {
+        (self as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased() ?? ""
     }
 }

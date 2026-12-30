@@ -187,6 +187,8 @@ public final class TestServer: Sendable {
                 : Response(status: "403 Forbidden", headers: [("Content-Type", "application/xml")], body: Data("<Expired/>".utf8))
         case (_, "/resolve"):
             return .redirect("/public", headers: [("X-Linked-Etag", state.withLock { $0.behavior.checksum })])
+        case (_, "/moved"):
+            return .redirect("/resolve")
         case (_, "/elsewhere"):
             return .redirect("http://localhost:\(address.port!)/public")
         case ("GET", "/page"):

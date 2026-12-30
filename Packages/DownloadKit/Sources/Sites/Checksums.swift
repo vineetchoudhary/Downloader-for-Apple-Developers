@@ -35,9 +35,10 @@ extension SiteList {
             else { return nil }
             return release.sha256(in: data)
         case .inRedirect:
-            var request = URLRequest(url: file.source)
+            // The page about a file doesn't say it.
+            var request = URLRequest(url: fileLink(for: file.source, on: site))
             request.httpMethod = "HEAD"
-            guard let (_, response) = try? await session.data(for: request, delegate: StaysPut()) else { return nil }
+            guard let (_, response) = try? await session.data(for: request, delegate: StopsAtChecksum()) else { return nil }
             return (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "X-Linked-Etag").flatMap(sha256(from:))
         case .byDevice(let api):
             guard let address = Firmware.address(for: file.link, at: api),
@@ -99,17 +100,20 @@ func checksumPlaces(for links: [URL]) -> [(address: URL, name: String)] {
 ///     9f86d0… *folder/name.iso
 ///     SHA256 (name.iso) = 9f86d0…
 ///
-/// A line with nothing but the checksum counts as well. A checksum for another name doesn't.
+/// A line with nothing but the checksum counts as well. A checksum for another name doesn't. Files in several folders can have
+/// the same name, so with a folder in front, it only counts if there is no other.
 func sha256(of name: String, in list: String) -> String? {
+    var others: Set<String> = []
     for line in list.split(whereSeparator: \.isNewline) {
         guard let match = line.firstMatch(of: /\b[0-9a-fA-F]{64}\b/) else { continue }
         let hash = match.0.lowercased()
         let rest = (line[..<match.range.lowerBound] + line[match.range.upperBound...]).trimmingCharacters(in: .whitespaces)
-        if rest.isEmpty || rest.contains("(\(name))") { return hash }
+        if rest.contains("(\(name))") { return hash }
         let listed = rest.hasPrefix("*") ? String(rest.dropFirst()) : rest
-        if listed == name || listed.hasSuffix("/" + name) { return hash }
+        if listed == name || listed == "./" + name { return hash }
+        if rest.isEmpty || listed.hasSuffix("/" + name) { others.insert(hash) }
     }
-    return nil
+    return others.count == 1 ? others.first : nil
 }
 
 /// The release that a GitHub download link points into.
@@ -147,12 +151,16 @@ func sha256(from text: String) -> String? {
     return hash.count == 64 && hash.allSatisfy(\.isHexDigit) ? hash : nil
 }
 
-/// Doesn't let a session follow redirects.
-private final class StaysPut: NSObject, URLSessionTaskDelegate {
+/// Lets a session follow a site to the new place of something, such as a model with another name by now. It stops at the answer
+/// with the checksum, which leads on to the file itself.
+private final class StopsAtChecksum: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest
-    ) async -> URLRequest? { nil }
+    ) async -> URLRequest? {
+        let hasChecksum = response.value(forHTTPHeaderField: "X-Linked-Etag") != nil
+        return hasChecksum || request.url?.host() != response.url?.host() ? nil : request
+    }
 }
 
 extension URLSession {

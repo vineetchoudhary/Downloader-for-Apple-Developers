@@ -37,7 +37,8 @@ extension SiteList {
         // Most files don't need any cookies, even if someone is signed in. Then nothing private is in the command, and
         // it works for as long as the link does.
         let plain = RemoteFile(
-            source: file.source, link: sharedFile(file.source) ?? file.source, name: file.name, size: file.size,
+            source: file.source, link: sharedFile(file.source) ?? site.map { fileLink(for: file.source, on: $0) } ?? file.source,
+            name: file.name, size: file.size,
             // Some sites send curl away.
             marks: file.marks, headers: ["User-Agent": "curl/8.7.1"]
         )

@@ -85,6 +85,8 @@ public final class DownloadList {
     @ObservationIgnored private var cleaning: [Download.ID: Task<Void, Never>] = [:]
     /// Those that are on their way right now, and still need room on their disk.
     @ObservationIgnored private var arriving: Set<Download.ID> = []
+    /// Complete files that can only be checked once there is a connection.
+    @ObservationIgnored private var waitingForConnection: Set<Download.ID> = []
     @ObservationIgnored private var launch: Task<Void, any Error>?
     @ObservationIgnored private var wakefulness: (any NSObjectProtocol)?
     /// Whether the list has changed since `takeStock` last looked at it.
@@ -1018,7 +1020,7 @@ public final class DownloadList {
                 $0.state = isRight ? stateAfterCheck(of: $0) : .finished(isVerified: false)
             }
         }
-        let isRight = try? await sites.match(file, from: download.link)
+        let isRight = await matchesPieces(file, of: download)
         guard !Task.isCancelled else { return }
         if isRight == false {
             try? FileManager.default.removeItem(at: file)
@@ -1032,6 +1034,31 @@ public final class DownloadList {
                 $0.state = .finished(isVerified: isRight == true)
             }
         }
+    }
+
+    /// Compares a complete file with Apple's list of its pieces, as soon as there is a connection. Nil if there is no list.
+    private func matchesPieces(_ file: URL, of download: Download) async -> Bool? {
+        var isConnected = false
+        while !Task.isCancelled {
+            let isRight = try? await sites.match(file, from: download.link)
+            if isRight != nil || isConnected { return isRight }
+            do {
+                _ = try await lookUp(download, on: sites.site(withID: download.siteID))
+                isConnected = true
+            } catch let error as URLError where error.isAboutConnection {
+                // This can take days, and it isn't what made the app quit.
+                update(download.id) { $0.restarts = nil }
+                save()
+                waitingForConnection.insert(download.id)
+                updateWakefulness()
+                try? await Task.sleep(for: retryDelay)
+                waitingForConnection.remove(download.id)
+                updateWakefulness()
+            } catch {
+                isConnected = true
+            }
+        }
+        return nil
     }
 
     /// Accepts a file that doesn't match its checksum, because lists can be wrong too.
@@ -1266,7 +1293,8 @@ public final class DownloadList {
 
     /// A Mac that goes to sleep stops downloading.
     private func updateWakefulness() {
-        let isBusy = settings.keepsMacAwake && downloads.contains { $0.isActive && $0.state != .offline }
+        let isBusy = settings.keepsMacAwake
+            && downloads.contains { $0.isActive && $0.state != .offline && !waitingForConnection.contains($0.id) }
         if isBusy, wakefulness == nil {
             wakefulness = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Downloading files")
         } else if !isBusy, let wakefulness {
