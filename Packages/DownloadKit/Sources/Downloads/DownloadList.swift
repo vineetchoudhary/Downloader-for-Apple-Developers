@@ -70,6 +70,8 @@ public final class DownloadList {
     @ObservationIgnored var breaks: [Duration] = [.seconds(60), .seconds(300), .seconds(900)] + Array(repeating: .seconds(1800), count: 7)
     /// Throws if the disk has no Trash.
     @ObservationIgnored var discard: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+    /// How much room is left on the disk of a folder. Nil if it doesn't say.
+    @ObservationIgnored var freeSpace: (URL) -> Int64? = \.freeSpace
     @ObservationIgnored private var engineOptions = EngineOptions()
     @ObservationIgnored private var turns: Turns!
     /// How many connections each host put up with, if it refused more.
@@ -81,6 +83,8 @@ public final class DownloadList {
     @ObservationIgnored private var tasks: [Download.ID: Task<Void, Never>] = [:]
     /// What still clears up after downloads that someone has taken off the list.
     @ObservationIgnored private var cleaning: [Download.ID: Task<Void, Never>] = [:]
+    /// Those that are on their way right now, and still need room on their disk.
+    @ObservationIgnored private var arriving: Set<Download.ID> = []
     @ObservationIgnored private var launch: Task<Void, any Error>?
     @ObservationIgnored private var wakefulness: (any NSObjectProtocol)?
     /// Whether the list has changed since `takeStock` last looked at it.
@@ -776,6 +780,8 @@ public final class DownloadList {
         try Task.checkCancellation()
         guard let download = try prepare(id, for: file) else { return }
         try makeRoom(for: download)
+        arriving.insert(id)
+        defer { arriving.remove(id) }
         let transfer = try await engine.add(
             file.link, named: download.unfinishedFile.lastPathComponent, in: download.folder,
             headers: file.headers, sha256: sha256?.value, connections: settings.connectionsPerFile, options: engineOptions,
@@ -877,13 +883,18 @@ public final class DownloadList {
         } catch {
             throw DownloadProblem.noFolder(download.folder)
         }
-        let keys: Set<URLResourceKey> = [.volumeAvailableCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
-        guard let total = download.bytesTotal, let volume = try? download.folder.resourceValues(forKeys: keys)
-        else { return }
-        // The second counts what macOS can clear away, but some external disks report zero.
-        let free = max(Int64(volume.volumeAvailableCapacity ?? 0), volume.volumeAvailableCapacityForImportantUsage ?? 0)
-        let needed = total - download.bytesDone
-        if needed > free { throw DownloadProblem.noSpace(needed: needed, free: free) }
+        guard download.bytesTotal != nil, let free = freeSpace(download.folder) else { return }
+        // The others on this disk have the room only once their bytes arrive. One that was paused just now brings no more.
+        let others = arriving.compactMap { self[$0] }
+            .filter { $0.id != download.id && $0.isActive && $0.folder.disk == download.folder.disk }
+        let left = max(0, others.reduce(free) { $0 - roomNeeded(by: $1) }), needed = roomNeeded(by: download)
+        if needed > left { throw DownloadProblem.noSpace(needed: needed, free: left) }
+    }
+
+    /// How much more of the disk a download is going to take. On some disks, a file has all of its room from the start.
+    private func roomNeeded(by download: Download) -> Int64 {
+        let taken = (try? download.unfinishedFile.resourceValues(forKeys: [.fileAllocatedSizeKey]))?.fileAllocatedSize ?? 0
+        return max(0, (download.bytesTotal ?? 0) - max(download.bytesDone, Int64(taken)))
     }
 
     /// Gives a complete file its real name.
@@ -1023,6 +1034,8 @@ public final class DownloadList {
             }
             guard let download = self[id] else { throw CancellationError() }
             try makeRoom(for: download)
+            arriving.insert(id)
+            defer { arriving.remove(id) }
             own.save(to: download.unfinishedFile)
             let interval = Duration.milliseconds(250)
             while own.state == .running {
@@ -1260,6 +1273,16 @@ extension [Download] {
 
 extension URL {
     var exists: Bool { FileManager.default.fileExists(atPath: path(percentEncoded: false)) }
+
+    /// Where the disk of a folder begins.
+    fileprivate var disk: URL? { (try? resourceValues(forKeys: [.volumeURLKey]))?.volume }
+
+    fileprivate var freeSpace: Int64? {
+        let keys: Set<URLResourceKey> = [.volumeAvailableCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
+        guard let disk = try? resourceValues(forKeys: keys) else { return nil }
+        // The second counts what macOS can clear away, but some external disks report zero.
+        return max(Int64(disk.volumeAvailableCapacity ?? 0), disk.volumeAvailableCapacityForImportantUsage ?? 0)
+    }
 }
 
 extension URLError {
@@ -1317,7 +1340,7 @@ private enum DownloadProblem: LocalizedError {
             "The folder “\(folder.lastPathComponent)” isn't there. If it's on another disk, connect that and try again."
         case .noSpace(let needed, let free):
             "This needs \(needed.formatted(.byteCount(style: .file))), but the disk has only "
-                + "\(free.formatted(.byteCount(style: .file))) free."
+                + "\(free.formatted(.byteCount(style: .file))) left for it."
         case .engine(.refused): "The site refused to send this file."
         case .engine(.busy): "The site has too much to do right now. Try again later."
         case .engine(.cannotContinue): "The site didn't continue where this download stopped. Try again later."

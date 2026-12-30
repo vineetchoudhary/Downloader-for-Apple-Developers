@@ -219,6 +219,8 @@ public actor DownloadEngine {
 
     /// Reserving the space for a file first, or turning off the 16 MB cache, makes aria2 several times slower
     /// than a fast connection. Neither is needed: aria2 writes everything to disk before it saves its progress.
+    /// With "trunc", a file has its full size from the start, but takes up only as much room as what is in it. Without
+    /// that, macOS fills the gaps between the connections with zeros.
     ///
     /// With a retry-wait, a connection that a busy server turns away tries again. Leave always-resume on:
     /// without it, aria2 1.37 starts files over by itself when a server can't continue them, and then crashes.
@@ -232,7 +234,7 @@ public actor DownloadEngine {
         stop-with-process=\(ProcessInfo.processInfo.processIdentifier)
         max-concurrent-downloads=100
         min-split-size=1M
-        file-allocation=none
+        file-allocation=trunc
         auto-save-interval=10
         retry-wait=2
         auto-file-renaming=false

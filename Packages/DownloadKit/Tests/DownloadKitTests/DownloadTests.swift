@@ -723,6 +723,59 @@ extension Setup {
         }
     }
 
+    private func size(of file: URL) throws -> (whole: Int, onDisk: Int) {
+        let values = try file.resourceValues(forKeys: [.fileSizeKey, .fileAllocatedSizeKey])
+        return (try #require(values.fileSize), try #require(values.fileAllocatedSize))
+    }
+
+    /// Otherwise, macOS fills the gaps between the connections with zeros.
+    @Test func aFileTakesUpOnlyAsMuchRoomAsHasArrived() async throws {
+        try await withSetup(fileSize: 24 << 20) { it in
+            it.server.change { $0.bytesPerSecond = 64 << 10 }
+            it.list.add(it.link("public"), to: it.folder)
+            try await it.waitForProgress()
+            let size = try size(of: it.download.unfinishedFile)
+            #expect(size.whole == it.server.file.count)
+            #expect(size.onDisk < it.server.file.count / 2)
+        }
+    }
+
+    /// Version 3.2.0 didn't give a file its full size at the start.
+    @Test func goesOnWithAFileThatHasNotItsFullSize() async throws {
+        try await withSetup(fileSize: 24 << 20) { it in
+            it.server.change { $0.bytesPerSecond = 256 << 10 }
+            it.list.settings.engineOptions = "file-allocation=none"
+            try await Task.sleep(for: .milliseconds(200))
+            it.list.add(it.link("public"), to: it.folder)
+            try await it.waitForProgress()
+            it.list.pause(try it.download.id)
+            #expect(try size(of: it.download.unfinishedFile).whole < it.server.file.count)
+            it.list.settings.engineOptions = ""
+            it.server.change { $0.bytesPerSecond = realisticSpeed }
+            try await Task.sleep(for: .milliseconds(200))
+            it.list.resume(try it.download.id)
+            try await it.expectFile()
+            #expect(it.server.bytesSent < it.server.file.count * 5 / 4, "It should not start over")
+        }
+    }
+
+    @Test func leavesRoomForWhatIsOnItsWay() async throws {
+        try await withSetup { it in
+            it.list.freeSpace = { _ in 10_000_000 }
+            it.server.change { $0.bytesPerSecond = 16 << 10 }
+            it.list.add(it.link("public"), to: it.folder)
+            try await it.waitForProgress(1)
+            it.list.add(it.link("signed"), to: it.folder)
+            try await wait(for: "the second to fail") { !it.list.downloads[0].isActive }
+            guard case .failed(let reason) = it.list.downloads[0].state else { throw CocoaError(.featureUnsupported) }
+            #expect(reason.hasPrefix("This needs 8.4 MB, but the disk has only ") && reason.hasSuffix(" MB left for it."))
+            // One that is paused doesn't take up any more.
+            it.list.pause(it.list.downloads[1].id)
+            it.list.resume(it.list.downloads[0].id)
+            try await wait(for: "the second to start") { it.list.downloads[0].bytesDone > 0 }
+        }
+    }
+
     @Test func makesAFolderThatIsMissing() async throws {
         try await withSetup { it in
             let folder = it.folder.appending(path: "new/folder")
