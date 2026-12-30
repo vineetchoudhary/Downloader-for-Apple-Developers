@@ -6,6 +6,18 @@ import TestServer
 @testable import Engine
 @testable import Sites
 
+extension Setup {
+    /// After a pause, aria2 takes a moment to hang up. Its notes alone don't say that, because it also saves them every ten
+    /// seconds.
+    fileprivate func waitForSilence(in folder: URL) async throws {
+        var sent = server.bytesSent, silentSince = ContinuousClock.now
+        try await wait(for: "aria2 to let go") {
+            if server.bytesSent != sent { (sent, silentSince) = (server.bytesSent, .now) }
+            return try silentSince.duration(to: .now) > .milliseconds(500) && contents(of: folder).contains { $0.hasSuffix(".aria2") }
+        }
+    }
+}
+
 @MainActor @Suite struct PastedLinkTests {
     @Test func savesTheFile() async throws {
         try await withSetup { it in
@@ -353,12 +365,71 @@ import TestServer
         }
     }
 
+    /// By then, aria2 has deleted its notes about the file. The app looks only twice a second, so someone can be faster.
+    @Test(arguments: [true, false]) func aPauseAfterTheLastByteLosesNothing(hasChecksum: Bool) async throws {
+        try await withSetup { it in
+            it.list.add(it.link("public"), to: it.folder)
+            let id = try it.download.id
+            if hasChecksum { it.list.expect(Checksum(kind: .sha256, value: sha256Text(of: it.server.file)), for: id) }
+            try await wait(for: "the last byte") { it.server.bytesSent >= it.server.file.count }
+            try await Task.sleep(for: .milliseconds(100))
+            // On a busy Mac, the pause can come too late for this, or too early. Then aria2 keeps its notes.
+            if try !it.download.isComplete { it.list.pause(id) }
+            try await wait(for: "aria2 to let go") { try it.download.isFinished || it.files.contains { $0.hasSuffix(".aria2") } }
+            it.list.resume(id)
+            try await wait(for: "the end") { try it.download.isFinished }
+            try await it.expectFile(isVerified: hasChecksum)
+            // At this speed, some of it is always on its way for nothing.
+            #expect(it.server.bytesSent < it.server.file.count * 7 / 4, "It should not start over")
+        }
+    }
+
+    @Test func quittingAfterTheLastByteLosesNothing() async throws {
+        try await withSetup { it in
+            let saved = it.folder.appending(path: "list.json"), files = it.folder.appending(path: "files")
+            let first = DownloadList(engine: DownloadEngine(program: aria2), sites: it.sites, savedAt: saved)
+            await first.startEngine()
+            first.add(it.link("public"), to: files)
+            try await wait(for: "the last byte") { it.server.bytesSent >= it.server.file.count }
+            try await Task.sleep(for: .milliseconds(100))
+            await first.stopEngine()
+
+            // What has happened while it was quitting has to be in the saved list, too.
+            let second = DownloadList(engine: DownloadEngine(program: aria2), sites: it.sites, savedAt: saved)
+            #expect(second.downloads[0].isFinished == first.downloads[0].isFinished)
+            await second.startEngine()
+            try await wait(for: "the end") { second.downloads[0].isFinished }
+            let names = try contents(of: files)
+            #expect(names == [TestServer.fileName])
+            #expect(it.server.bytesSent < it.server.file.count * 7 / 4, "It should not start over")
+            await second.stopEngine()
+        }
+    }
+
+    /// An archive can be unpacked just then, or the last byte arrives.
+    @Test func whatHappensWhileQuittingIsSaved() async throws {
+        try await withSetup { it in
+            let saved = it.folder.appending(path: "list.json"), checksum = Checksum(kind: .md5, value: String(repeating: "a", count: 32))
+            it.server.change { $0.delay = .milliseconds(300) }
+            // Without the engine, it is over in no time.
+            let list = DownloadList(engine: DownloadEngine(program: aria2), sites: it.sites, savedAt: saved)
+            list.add(it.link("public"), to: it.folder)
+            let quitting = Task { await list.stopEngine() }
+            await Task.yield()
+            list.expect(checksum, for: list.downloads[0].id)
+            await quitting.value
+            let read = try JSONDecoder().decode([Download].self, from: Data(contentsOf: saved))
+            #expect(read.map(\.wanted) == [checksum])
+        }
+    }
+
     @Test func startsOverWhenTheFileHasChanged() async throws {
         try await withSetup { it in
-            it.server.change { $0.bytesPerSecond = 256 << 10 }
+            it.server.change { $0.bytesPerSecond = 32 << 10 }
             it.list.add(it.link("public"), to: it.folder)
             try await it.waitForProgress()
             it.list.pause(try it.download.id)
+            try await it.waitForSilence(in: it.folder)
             it.server.replaceFile()
             it.server.change { $0.bytesPerSecond = nil }
             it.list.resume(try it.download.id)
@@ -453,6 +524,17 @@ import TestServer
             while (try? await it.engine.start()) == nil, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
             it.server.change { $0.bytesPerSecond = nil }
             try await wait(for: "all to finish") { it.list.downloads.allSatisfy(\.isFinished) }
+        }
+    }
+
+    @Test func cancellingAndQuittingRightAfterThatLeavesNothingBehind() async throws {
+        try await withSetup { it in
+            it.server.change { $0.bytesPerSecond = 64 << 10 }
+            it.list.add(it.link("public"), to: it.folder)
+            try await it.waitForProgress(1)
+            it.list.remove(try it.download.id)
+            await it.list.stopEngine()
+            #expect(it.files.isEmpty)
         }
     }
 

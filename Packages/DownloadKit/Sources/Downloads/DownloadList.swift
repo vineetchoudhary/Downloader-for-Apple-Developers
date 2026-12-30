@@ -79,6 +79,8 @@ public final class DownloadList {
     /// Hosts that can't be reached right now, and the download that keeps trying.
     @ObservationIgnored private var unreachable: [String: Download.ID] = [:]
     @ObservationIgnored private var tasks: [Download.ID: Task<Void, Never>] = [:]
+    /// What still clears up after downloads that someone has taken off the list.
+    @ObservationIgnored private var cleaning: [Download.ID: Task<Void, Never>] = [:]
     @ObservationIgnored private var launch: Task<Void, any Error>?
     @ObservationIgnored private var wakefulness: (any NSObjectProtocol)?
     /// Whether the list has changed since `takeStock` last looked at it.
@@ -138,7 +140,7 @@ public final class DownloadList {
             saveNow()
             listDidChange()
         }
-        for download in complete { tasks[download.id] = Task { await takeFinalSteps(download.id) } }
+        for download in complete { startFinalSteps(download.id) }
         // The app may have been closed while it was still clearing up. What is under way does that itself.
         let others = downloads.filter { $0.isFinished && ($0.isArchive || AppleArchive.isArchive($0.name)) }
         if others.isEmpty { return }
@@ -186,16 +188,14 @@ public final class DownloadList {
     /// Stops everything. Whatever was under way continues at the next start.
     public func stopEngine() async {
         saveNow()
-        let tasks = Array(tasks.values)
+        let tasks = Array(tasks.values), all = tasks + cleaning.values
         for task in tasks { task.cancel() }
+        // Someone may be waiting to quit. But aria2 has to say first which files are complete by now, and a half unpacked
+        // Xcode shouldn't stay behind.
+        await Task { for task in all { await task.value } }.wait(atMost: .seconds(2))
         await engine.stop()
-        // Someone may be waiting to quit. But a half unpacked Xcode shouldn't stay behind.
-        await withTaskGroup { group in
-            group.addTask { for task in tasks { await task.value } }
-            group.addTask { try? await Task.sleep(for: .seconds(2)) }
-            await group.next()
-            group.cancelAll()
-        }
+        // Something may have arrived in the last moment.
+        saveNow()
         engineState = .stopped
     }
 
@@ -340,6 +340,8 @@ public final class DownloadList {
             $0.isPreferred = nil
         }
         someoneIsThere = true
+        // The last bytes may arrive just now, and then there can be more to do.
+        startFinalSteps(id)
     }
 
     /// Leaves out those that would have to start over.
@@ -386,7 +388,7 @@ public final class DownloadList {
                 $0.isRight = $0.state == .finished(isVerified: true)
                 $0.state = .unpacking
             }
-            tasks[id] = Task { await takeFinalSteps(id) }
+            startFinalSteps(id)
         }
     }
 
@@ -515,11 +517,17 @@ public final class DownloadList {
         for download in removed {
             let task = tasks.removeValue(forKey: download.id)
             task?.cancel()
-            guard !download.isFinished, download.fileName != nil else { continue }
-            Task {
+            let isArchive = download.isArchive || AppleArchive.isArchive(download.name)
+            guard download.fileName != nil, !download.isFinished || isArchive else { continue }
+            cleaning[download.id] = Task {
                 await task?.value
-                deleteUnfinishedFiles(of: download)
-                if let batch = download.batch { deleteEmptyFolders(from: download.folder, upTo: batch.folder) }
+                if !download.isFinished {
+                    deleteUnfinishedFiles(of: download)
+                    if let batch = download.batch { deleteEmptyFolders(from: download.folder, upTo: batch.folder) }
+                }
+                // After a crash, something hidden may still be there. Later, nobody would look for it any more.
+                if isArchive { await Workshop.clear(leftBehindAs: download.workshopName, in: download.folder) }
+                cleaning[download.id] = nil
             }
         }
     }
@@ -540,9 +548,12 @@ public final class DownloadList {
             $0.differsFromList = nil
         }
         tasks[id] = Task {
-            // After a pause, the engine may still be letting go of the file.
+            // After a pause, the engine may still be letting go of the file. And by then, all of it may be here.
             await previous?.value
-            if let file, let own {
+            if self[id]?.isComplete == true {
+                await own?.cancel()
+                await takeFinalSteps(id)
+            } else if let file, let own {
                 await follow(own, of: file, for: id)
             } else {
                 await follow(id, startingWith: file)
@@ -657,8 +668,18 @@ public final class DownloadList {
         }
     }
 
+    /// Takes the final steps in a task of their own, after whatever is still under way.
+    private func startFinalSteps(_ id: Download.ID) {
+        let previous = tasks[id]
+        tasks[id] = Task {
+            await previous?.value
+            await takeFinalSteps(id)
+        }
+    }
+
     /// What comes after everything has arrived.
     private func takeFinalSteps(_ id: Download.ID) async {
+        guard !Task.isCancelled else { return }
         await compare(id)
         await unpack(id)
         if !Task.isCancelled, self[id]?.restarts != nil {
@@ -766,8 +787,18 @@ public final class DownloadList {
             }
         } catch {
             // In a task of its own, because this one may have been cancelled by a pause.
-            await Task { try? await engine.remove(transfer) }.value
+            let last = await Task {
+                try? await engine.remove(transfer)
+                return try? await engine.status(of: transfer)
+            }.value
+            let isHere = last?.state == .finished && (file.size == nil || last?.bytesDone == file.size)
             switch error {
+            // The last bytes can arrive at the same moment. aria2 keeps no notes about a complete file, so it would start over.
+            case is CancellationError where isHere, DownloadProblem.heldBack where isHere:
+                if let last { update(id) { $0.follow(last) } }
+                try finish(id, isVerified: sha256 != nil)
+                // After a pause, the rest gets a task of its own.
+                if !Task.isCancelled { return }
             case DownloadProblem.notTheFile where download.bytesDone > 0: break
             // Nothing that arrived is of any use.
             case DownloadProblem.notTheFile: startOver(id)
@@ -951,7 +982,7 @@ public final class DownloadList {
         do {
             try finish(id, isVerified: false)
             update(id) { $0.remark = "Doesn't match its checksum" }
-            tasks[id] = Task { await takeFinalSteps(id) }
+            startFinalSteps(id)
         } catch {
             update(id) { $0.state = .failed(error.localizedDescription) }
         }

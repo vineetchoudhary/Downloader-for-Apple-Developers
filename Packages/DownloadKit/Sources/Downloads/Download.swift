@@ -124,6 +124,9 @@ public struct Download: Identifiable, Sendable, Codable {
     /// Whether everything is here already, and the app is only looking after the file.
     public var isInFinalStep: Bool { state == .unpacking || state == .comparing }
 
+    /// Whether nothing is left to download.
+    var isComplete: Bool { isFinished || isInFinalStep }
+
     /// Whether it waits before it tries again.
     public var isRetrying: Bool {
         if case .retrying = state { true } else { false }
