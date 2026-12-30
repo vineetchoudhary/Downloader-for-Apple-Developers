@@ -58,7 +58,8 @@ public final class DownloadList {
     @ObservationIgnored var publishedLimit: (String) -> Int? = publishedConnectionLimit(of:)
     /// How long to leave a site in peace before trying again: longer each time, and no more after about four hours.
     @ObservationIgnored var breaks: [Duration] = [.seconds(60), .seconds(300), .seconds(900)] + Array(repeating: .seconds(1800), count: 7)
-    @ObservationIgnored var discard: (URL) -> Void = { try? FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+    /// Throws if the disk has no Trash.
+    @ObservationIgnored var discard: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     @ObservationIgnored private var engineOptions = EngineOptions()
     @ObservationIgnored private var turns: Turns!
     /// How many connections each host put up with, if it refused more.
@@ -322,6 +323,8 @@ public final class DownloadList {
                 $0.fileName = nil
                 $0.unpackedName = nil
                 $0.isSignedByApple = nil
+                $0.isRight = nil
+                $0.keepsArchive = nil
             }
             run(download.id)
         }
@@ -789,29 +792,36 @@ public final class DownloadList {
         guard let download = self[id], download.state == .unpacking else { return }
         let file = download.folder.appending(path: download.name)
         do {
-            let name: String?
             if download.isArchive {
-                name = try await Archive(file: file).unpack()
-                discard(file)
+                let name = try await Archive(file: file).unpack()
+                let isGone = (try? discard(file)) != nil
+                update(id) {
+                    $0.unpackedName = name
+                    if !isGone {
+                        $0.keepsArchive = true
+                        $0.remark = $0.remark ?? Download.Remark.archiveStays
+                    }
+                    $0.state = .finished(isVerified: $0.isRight == true)
+                }
             } else {
-                name = try await AppleArchive(file: file, testRoot: testRoot).unpack().first
-            }
-            update(id) {
-                if !$0.isArchive { $0.isSignedByApple = true }
-                $0.unpackedName = name
-                $0.state = .finished(isVerified: $0.isRight == true)
+                let names = try await AppleArchive(file: file, testRoot: testRoot).unpack()
+                update(id) {
+                    $0.isSignedByApple = true
+                    $0.unpackedName = names.first
+                    $0.state = .finished(isVerified: $0.isRight == true)
+                }
             }
         } catch {
             guard !Task.isCancelled else { return }
             if error as? AppleArchive.Problem == .notFromApple {
-                discard(file)
+                let isGone = (try? discard(file)) != nil
                 update(id) {
                     $0.bytesDone = 0
-                    $0.state = .failed(error.localizedDescription)
+                    $0.state = .failed((isGone ? error : DownloadProblem.fakeStays).localizedDescription)
                 }
             } else {
                 update(id) {
-                    $0.remark = "Not unpacked: \(error.localizedDescription)"
+                    $0.remark = Download.Remark.notUnpacked(error.localizedDescription)
                     $0.state = .finished(isVerified: $0.isRight == true)
                 }
             }
@@ -823,11 +833,11 @@ public final class DownloadList {
         guard let download = self[id], download.state == .comparing else { return }
         let file = download.folder.appending(path: download.name)
         if let wanted = download.wanted {
-            let isRight = (try? await Checksum(wanted.kind, of: file)) == wanted
+            let found = try? await Checksum(wanted.kind, of: file), isRight = found == wanted
             guard !Task.isCancelled else { return }
             // The file stays, because the checksum may be the one that is wrong.
             return update(id) {
-                $0.remark = isRight ? nil : "Doesn't match the checksum you have for it"
+                $0.remark = isRight ? nil : found == nil ? Download.Remark.notCompared : Download.Remark.differs
                 $0.isRight = isRight
                 $0.state = isRight ? stateAfterCheck(of: $0) : .finished(isVerified: false)
             }
@@ -841,7 +851,10 @@ public final class DownloadList {
                 $0.state = .failed(DownloadProblem.engine(.damaged).localizedDescription)
             }
         } else {
-            update(id) { $0.state = .finished(isVerified: isRight == true) }
+            update(id) {
+                if isRight == nil { $0.remark = Download.Remark.notComparedByApple }
+                $0.state = .finished(isVerified: isRight == true)
+            }
         }
     }
 
@@ -1111,6 +1124,8 @@ private enum DownloadProblem: LocalizedError {
     case engine(Transfer.Failure)
     /// Doesn't match a checksum that may be out of date.
     case differsFromList
+    /// Not from Apple, and on a disk without a Trash.
+    case fakeStays
     case browser(String)
 
     var errorDescription: String? {
@@ -1118,6 +1133,7 @@ private enum DownloadProblem: LocalizedError {
         case .needsSignIn, .webPage, .severalFiles, .notTheFile, .heldBack:
             "The site sent something else instead of this file."
         case .differsFromList: "The file doesn't match the checksum next to it on the site. One of them may be out of date."
+        case .fakeStays: "This archive isn't the way Apple signed it. Don't open it, and delete it."
         case .browser(let reason): "The download failed. \(reason)"
         case .noFolder(let folder):
             "The folder “\(folder.lastPathComponent)” isn't there. If it's on another disk, connect that and try again."

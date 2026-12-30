@@ -81,6 +81,8 @@ public struct Download: Identifiable, Sendable, Codable {
     var isRight: Bool?
     /// Whether everything has arrived, but doesn't match a checksum from a list next to the file.
     var differsFromList: Bool?
+    /// Whether the archive is still there after it was unpacked, because its disk has no Trash.
+    var keepsArchive: Bool?
     /// Whether the file has no link of its own, so someone has to choose it on the page once more.
     var needsPage: Bool?
 
@@ -154,7 +156,7 @@ public struct Download: Identifiable, Sendable, Codable {
     }
 
     /// Whether the archive went to the Trash after it was unpacked. Those that Apple has signed stay.
-    public var hasOnlyContents: Bool { unpackedName != nil && isSignedByApple != true }
+    public var hasOnlyContents: Bool { unpackedName != nil && isSignedByApple != true && keepsArchive != true }
 
     var unfinishedFile: URL { folder.appending(path: name + unfinishedSuffix) }
     /// Where aria2 keeps track of which parts it has.
@@ -170,6 +172,15 @@ public struct Download: Identifiable, Sendable, Codable {
     private enum CodingKeys: String, CodingKey {
         case id, link, siteID, folder, batch, state, bytesDone, bytesTotal, isSignedByApple, remark
         case fileName, originalName, unpackedName, sha256, referer, marks, isSorted, ignoresQuietHours, needsPage
-        case differsFromList, isPreferred, wanted, isRight
+        case differsFromList, isPreferred, wanted, isRight, keepsArchive
+    }
+
+    /// Some of what `remark` can say.
+    enum Remark {
+        static let differs = "Doesn't match the checksum you have for it"
+        static let notCompared = "Couldn't be compared with the checksum you have for it"
+        static let notComparedByApple = "Couldn't be compared with Apple's checksums"
+        static let archiveStays = "The archive couldn't be moved to the Trash"
+        static func notUnpacked(_ reason: String) -> String { "Not unpacked: \(reason)" }
     }
 }

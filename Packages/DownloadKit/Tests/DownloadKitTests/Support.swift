@@ -146,3 +146,20 @@ func testSite(
 }
 
 func sha256Text(of data: Data) -> String { SHA256.hash(data: data).hex }
+
+/// A ZIP file with a folder in it. What is in there is random, so that it doesn't get any smaller.
+func archiveOfPhotos() async throws -> Data {
+    try await withTemporaryFolder { folder in
+        let inside = folder.appending(path: "Photos")
+        try FileManager.default.createDirectory(at: inside, withIntermediateDirectories: true)
+        for name in ["one.jpg", "two.jpg"] {
+            try Data((0..<1_000_000).map { _ in .random(in: 0...255) }).write(to: inside.appending(path: name))
+        }
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/ditto")
+        process.arguments = ["-c", "-k", "--keepParent", inside.path(percentEncoded: false), folder.appending(path: "a.zip").path(percentEncoded: false)]
+        try process.run()
+        process.waitUntilExit()
+        return try Data(contentsOf: folder.appending(path: "a.zip"))
+    }
+}

@@ -6,23 +6,6 @@ import TestServer
 @testable import Sites
 
 @MainActor @Suite struct UnpackingTests {
-    /// A ZIP file with a folder in it. What is in there is random, so that it doesn't get any smaller.
-    private func archive() async throws -> Data {
-        try await withTemporaryFolder { folder in
-            let inside = folder.appending(path: "Photos")
-            try FileManager.default.createDirectory(at: inside, withIntermediateDirectories: true)
-            for name in ["one.jpg", "two.jpg"] {
-                try Data((0..<1_000_000).map { _ in .random(in: 0...255) }).write(to: inside.appending(path: name))
-            }
-            let process = Process()
-            process.executableURL = URL(filePath: "/usr/bin/ditto")
-            process.arguments = ["-c", "-k", "--keepParent", inside.path(percentEncoded: false), folder.appending(path: "a.zip").path(percentEncoded: false)]
-            try process.run()
-            process.waitUntilExit()
-            return try Data(contentsOf: folder.appending(path: "a.zip"))
-        }
-    }
-
     /// Only those archives that went to the Trash.
     private func watchTrash(of list: DownloadList) -> () -> [String] {
         let names = Names()
@@ -36,7 +19,7 @@ import TestServer
     @MainActor private final class Names { var all: [String] = [] }
 
     @Test func leavesWhatWasInAZIPAndNothingElse() async throws {
-        try await withSetup(file: try await archive()) { it in
+        try await withSetup(file: try await archiveOfPhotos()) { it in
             it.list.settings.unpacksArchives = true
             let trash = watchTrash(of: it.list)
             it.list.add(it.link("public"), to: it.folder)
@@ -54,7 +37,7 @@ import TestServer
     @Test func leavesWhatWasInATarFile() async throws {
         let archive = try await withTemporaryFolder { folder in
             let unpacked = folder.appending(path: "Photos.zip"), place = folder.appending(path: "a.tar.gz")
-            try await self.archive().write(to: unpacked)
+            try await archiveOfPhotos().write(to: unpacked)
             _ = try await Archive(file: unpacked).unpack()
             let result = try await run([["/usr/bin/bsdtar", "-czf", place.path(percentEncoded: false), "Photos"]], in: folder)
             #expect(result.statuses == [0])
@@ -73,7 +56,7 @@ import TestServer
     }
 
     @Test func comparesTheChecksumFirst() async throws {
-        try await withSetup(file: try await archive()) { it in
+        try await withSetup(file: try await archiveOfPhotos()) { it in
             it.list.settings.unpacksArchives = true
             _ = watchTrash(of: it.list)
             it.server.change { $0.bytesPerSecond = 1 << 20 }
@@ -86,7 +69,7 @@ import TestServer
     }
 
     @Test func leavesAZIPThatIsNotTheRightOne() async throws {
-        try await withSetup(file: try await archive()) { it in
+        try await withSetup(file: try await archiveOfPhotos()) { it in
             it.list.settings.unpacksArchives = true
             let trash = watchTrash(of: it.list)
             it.server.change { $0.bytesPerSecond = 1 << 20 }
@@ -109,9 +92,24 @@ import TestServer
         }
     }
 
+    /// Disks on the network have no Trash.
+    @Test func saysIfTheArchiveStays() async throws {
+        try await withSetup(file: try await archiveOfPhotos()) { it in
+            it.list.settings.unpacksArchives = true
+            it.list.discard = { _ in throw CocoaError(.featureUnsupported) }
+            it.list.add(it.link("public"), to: it.folder)
+            let end = try await it.waitForEnd()
+            #expect(end == .finished(isVerified: false))
+            #expect(it.files == [TestServer.fileName, "Photos"])
+            #expect(try it.download.remark == "The archive couldn't be moved to the Trash")
+            #expect(try !it.download.hasOnlyContents, "The archive is still there")
+            #expect(try it.download.unpackedItem?.lastPathComponent == "Photos")
+        }
+    }
+
     /// They may be parts of something, such as an old backup.
     @Test func leavesThoseThatWereChosenTogether() async throws {
-        try await withSetup(file: try await archive()) { it in
+        try await withSetup(file: try await archiveOfPhotos()) { it in
             it.list.settings.unpacksArchives = true
             let trash = watchTrash(of: it.list)
             let files = ["a.zip", "b.zip"].map { FileList.File(path: $0, link: it.link("pub/\($0)")) }
@@ -123,7 +121,7 @@ import TestServer
     }
 
     @Test func leavesThemUnlessSomeoneWantsIt() async throws {
-        try await withSetup(file: try await archive()) { it in
+        try await withSetup(file: try await archiveOfPhotos()) { it in
             it.list.add(it.link("public"), to: it.folder)
             try await it.expectFile()
         }

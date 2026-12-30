@@ -31,20 +31,32 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             // One for all of them, when the last one is done.
             let files = list.downloads.filter { $0.batch == batch }
             guard !files.contains(where: \.isActive) else { return }
-            let done = files.count(where: \.isFinished)
+            let done = files.count(where: \.isFinished), withRemark = files.count { $0.isFinished && $0.remark != nil }
             content.title = batch.name
             content.body = done == files.count ? "All \(files.count) files are here." : "\(done) of \(files.count) files are here. The others need you."
+            if withRemark > 0 { content.body += withRemark == 1 ? " One of them has a warning." : " \(withRemark) of them have a warning." }
         } else {
+            guard let text = text(about: download) else { return }
             content.title = download.name
-            switch download.state {
-            case .finished: content.body = download.unpackedItem == nil ? "The download is complete." : "The download is complete and unpacked."
-            case .needsSignIn: content.body = "Sign in to continue this download."
-            case .needsChoice, .hasFiles: content.body = "Choose which file to download."
-            case .failed(let reason): content.body = reason
-            default: return
-            }
+            content.body = text
         }
         center.add(UNNotificationRequest(identifier: (download.batch?.id ?? download.id).uuidString, content: content, trigger: nil))
+    }
+
+    /// Nil if there is nothing to say.
+    func text(about download: Download) -> String? {
+        switch download.state {
+        case .finished:
+            guard let remark = download.remark else {
+                return download.unpackedItem == nil ? "The download is complete." : "The download is complete and unpacked."
+            }
+            // Such as "Doesn't match the checksum you have for it".
+            return "The download is complete, but " + remark.prefix(1).lowercased() + remark.dropFirst() + (remark.hasSuffix(".") ? "" : ".")
+        case .needsSignIn: return "Sign in to continue this download."
+        case .needsChoice, .hasFiles: return "Choose which file to download."
+        case .failed(let reason): return reason
+        default: return nil
+        }
     }
 
     /// For anything that isn't about a download.

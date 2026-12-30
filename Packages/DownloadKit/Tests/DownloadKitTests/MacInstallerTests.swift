@@ -99,6 +99,8 @@ import TestServer
                 #expect(try it.download.bytesDone == 0)
             } else {
                 try await it.expectFile(isVerified: isRight == true)
+                let remark = isRight == true ? nil : "Couldn't be compared with Apple's checksums"
+                #expect(try it.download.remark == remark)
             }
         }
     }

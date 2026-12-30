@@ -156,6 +156,16 @@ private func shell(_ script: String, in folder: URL) throws {
         }
     }
 
+    @Test func warnsOfAFakeXcodeThatStays() async throws {
+        try await withSetup(checksums: .signedInstead) { it in
+            it.list.discard = { _ in throw CocoaError(.featureUnsupported) }
+            it.list.add([FileList.File(path: "Xcode.xip", link: it.link("pub/Xcode.xip"))], from: FileList(title: "Xcode", files: []), to: it.folder)
+            let reason = try await it.waitForFailure()
+            #expect(reason == "This archive isn't the way Apple signed it. Don't open it, and delete it.")
+            #expect(it.files == ["Xcode.xip"])
+        }
+    }
+
     @Test func throwsAwayAFakeXcode() async throws {
         try await withSetup(checksums: .signedInstead) { it in
             var discarded: [String] = []
