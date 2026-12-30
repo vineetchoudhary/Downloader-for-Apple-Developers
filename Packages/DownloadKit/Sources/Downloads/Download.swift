@@ -142,6 +142,9 @@ public struct Download: Identifiable, Sendable, Codable {
     /// Whether the app could unpack it. Those that Apple has signed don't count.
     public var isArchive: Bool { Archive.isArchive(name) }
 
+    /// Files that were chosen together may be parts of something, and have a folder already.
+    var isLooseArchive: Bool { isArchive && batch == nil }
+
     /// Whether someone can decide that the file is good in spite of its checksum.
     public var canKeepAnyway: Bool {
         if case .failed = state { differsFromList == true } else { false }

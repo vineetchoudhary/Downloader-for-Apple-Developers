@@ -120,6 +120,46 @@ import TestServer
         }
     }
 
+    /// Someone can turn it on when the archive is here already.
+    @Test(arguments: [true, false]) func unpacksWhatIsHereAlready(isVerified: Bool) async throws {
+        try await withSetup(file: try await archiveOfPhotos()) { it in
+            let trash = watchTrash(of: it.list)
+            it.list.add(it.link("public"), to: it.folder)
+            try await it.expectFile()
+            let id = try it.download.id
+            if isVerified { it.list.markVerified(id, by: Checksum(kind: .sha256, value: sha256Text(of: it.server.file))) }
+            it.list.unpack([id, UUID()])
+            #expect(try it.download.state == .unpacking)
+            #expect(try await it.waitForEnd() == .finished(isVerified: isVerified))
+            #expect(it.files == ["Photos"])
+            #expect(trash() == [TestServer.fileName])
+            // There is nothing left to do.
+            it.list.unpack([id])
+            #expect(try it.download.isFinished)
+        }
+    }
+
+    @Test func leavesFilesWithAWarningAndThoseThatAreGone() async throws {
+        try await withSetup(file: try await archiveOfPhotos()) { it in
+            it.server.change { $0.bytesPerSecond = 1 << 20 }
+            it.list.add(it.link("public"), to: it.folder)
+            try await it.waitForProgress(1 << 16)
+            let id = try it.download.id
+            // It isn't here yet.
+            it.list.unpack([id])
+            #expect(try it.download.state != .unpacking)
+            it.list.expect(Checksum(kind: .sha256, value: String(repeating: "0", count: 64)), for: id)
+            try await it.expectFile()
+            it.list.unpack([id])
+            #expect(try it.download.isFinished && it.files == [TestServer.fileName], "It isn't the right file")
+
+            it.list.expect(nil, for: id)
+            try FileManager.default.removeItem(at: it.folder.appending(path: TestServer.fileName))
+            it.list.unpack([id])
+            #expect(try it.download.isFinished && it.download.remark == nil)
+        }
+    }
+
     @Test func leavesThemUnlessSomeoneWantsIt() async throws {
         try await withSetup(file: try await archiveOfPhotos()) { it in
             it.list.add(it.link("public"), to: it.folder)

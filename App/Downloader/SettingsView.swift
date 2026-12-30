@@ -102,6 +102,12 @@ private struct GeneralSettings: View {
                 }
                 Toggle("Look for new versions", isOn: $updater.checksAutomatically)
                     .help("Once a day, on the project's GitHub page")
+                Toggle("Suggest settings that could help", isOn: Binding { app.preferences.suggests } set: {
+                    app.preferences.suggests = $0
+                    // That is the way back to those that someone didn't want to see again.
+                    if $0 { app.preferences.answers = Suggestion.Answers() }
+                })
+                .help("At most one a day, above the list of downloads. To hear about all of them again, turn this off and on.")
             }
         }
         .modifier(Page())

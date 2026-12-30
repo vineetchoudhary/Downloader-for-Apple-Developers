@@ -85,7 +85,7 @@ struct MenuBarPanel: View {
                 if app.downloads.active.isEmpty && app.canResume {
                     Button("Resume All", systemImage: "play.fill") { app.downloads.resumeAll() }
                 } else {
-                    Button("Pause All", systemImage: "pause.fill") { app.downloads.pauseAll() }
+                    Button("Pause All", systemImage: "pause.fill") { app.pauseAll() }
                         .disabled(!app.downloads.active.contains(where: \.canPause))
                 }
                 limitSwitch

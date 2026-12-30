@@ -138,7 +138,11 @@ struct Chosen {
     }
     var canStopFinalStep: Bool { downloads.contains(where: \.isInFinalStep) }
 
-    func pause() { for download in downloads where download.canPause { app.downloads.pause(download.id) } }
+    func pause() {
+        let running = downloads.filter(\.canPause)
+        if running.count == app.downloads.active.count(where: \.canPause) { return app.pauseAll() }
+        for download in running { app.downloads.pause(download.id) }
+    }
     func resume() { app.downloads.resume(downloads.filter { $0.state == .paused }.map(\.id)) }
     func startNow() { for download in downloads where download.state == .scheduled { app.downloads.startNow(download.id) } }
     func tryAgain() { app.downloads.resume(downloads.filter { $0.isRetrying || $0.hasFailed }.map(\.id)) }

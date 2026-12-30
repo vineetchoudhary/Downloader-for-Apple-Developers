@@ -5,7 +5,7 @@ import Sites
 let unfinishedSuffix = ".part"
 
 /// Turns whatever a server sent into a name that is safe to use for a file.
-func safeFileName(_ name: String) -> String {
+public func safeFileName(_ name: String) -> String {
     let unsafe = CharacterSet(charactersIn: "/:").union(.controlCharacters)
     var name = name.components(separatedBy: unsafe).joined(separator: "-")
         .trimmingCharacters(in: .whitespaces)

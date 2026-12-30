@@ -15,7 +15,9 @@ struct DownloadsView: View {
                 VStack(spacing: 12) {
                     LinkField()
                     engineProblem
+                    if let suggestion = app.suggestion { SuggestionCard(suggestion: suggestion) }
                 }
+                .animation(.default, value: app.suggestion)
                 .padding(.horizontal, 24)
                 .padding(.top, 18)
                 .padding(.bottom, 14)
@@ -29,7 +31,7 @@ struct DownloadsView: View {
                         Button("Resume All", systemImage: "play") { app.downloads.resumeAll() }
                             .help("Resume all downloads")
                     } else {
-                        Button("Pause All", systemImage: "pause") { app.downloads.pauseAll() }
+                        Button("Pause All", systemImage: "pause") { app.pauseAll() }
                             .disabled(app.downloads.active.isEmpty)
                             .help("Pause all downloads")
                     }

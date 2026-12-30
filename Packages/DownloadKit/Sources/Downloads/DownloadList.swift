@@ -34,6 +34,8 @@ public final class DownloadList {
     /// When the quiet hours end. Nil outside of them.
     public private(set) var quietUntil: Date?
 
+    /// Called when a download starts for the first time. By then, it is clear what the file is called.
+    @ObservationIgnored public var didStart: ((Download) -> Void)?
     /// Called when a download comes to an end, or needs someone. Not after a pause.
     @ObservationIgnored public var didStop: ((Download) -> Void)?
     /// Called when a new link has turned out to be for a download that had stopped, and that one goes on with it.
@@ -44,6 +46,12 @@ public final class DownloadList {
 
     public var active: [Download] { downloads.filter(\.isActive) }
     public var bytesPerSecond: Int64 { active.reduce(0) { $0 + $1.bytesPerSecond } }
+    /// How long everything will take at this speed, in seconds. Nil if nobody knows.
+    public var timeLeft: TimeInterval? {
+        let active = active, speed = active.reduce(0) { $0 + $1.bytesPerSecond }
+        let bytes = active.reduce(0) { $0 + max(0, ($1.bytesTotal ?? 0) - $1.bytesDone) }
+        return speed > 0 && bytes > 0 ? Double(bytes) / Double(speed) : nil
+    }
 
     @ObservationIgnored private let engine: DownloadEngine
     @ObservationIgnored private let sites: SiteList
@@ -361,6 +369,21 @@ public final class DownloadList {
                 $0.restarts = nil
             }
             run(download.id)
+        }
+    }
+
+    /// Unpacks archives that are here already, for those who only decide then that they want that.
+    public func unpack(_ ids: some Sequence<Download.ID>) {
+        for id in ids {
+            // If there is a remark, someone should have a look at the file first.
+            guard let download = self[id], download.isFinished, download.isLooseArchive, download.unpackedName == nil,
+                  download.remark == nil, download.file?.exists == true
+            else { continue }
+            update(id) {
+                $0.isRight = $0.state == .finished(isVerified: true)
+                $0.state = .unpacking
+            }
+            tasks[id] = Task { await takeFinalSteps(id) }
         }
     }
 
@@ -757,7 +780,8 @@ public final class DownloadList {
     /// Settles what the file is called, and starts over if the site has another version of it by now.
     private func prepare(_ id: Download.ID, for file: RemoteFile) -> Download? {
         guard let download = self[id] else { return nil }
-        if download.fileName == nil {
+        let isNew = download.fileName == nil
+        if isNew {
             let wanted = download.originalName ?? safeFileName(file.name)
             let kind = download.isSorted == true ? FileKind(ofFileNamed: wanted) : nil
             let folder = kind.flatMap { settings.kindFolders[$0] } ?? download.folder
@@ -778,6 +802,7 @@ public final class DownloadList {
             $0.referer = file.headers["Referer"]
         }
         save()
+        if isNew { self[id].map { didStart?($0) } }
         return self[id]
     }
 
@@ -834,9 +859,7 @@ public final class DownloadList {
     /// What comes when it has been compared with its checksum, too.
     private func stateAfterCheck(of download: Download) -> Download.State {
         let isXcode = sites.site(withID: download.siteID)?.isApples == true && AppleArchive.isArchive(download.name)
-        // Files that were chosen together may be parts of something, and have a folder already.
-        let isLooseArchive = download.isArchive && download.batch == nil
-        return isXcode && settings.unpacksXcode || isLooseArchive && settings.unpacksArchives
+        return isXcode && settings.unpacksXcode || download.isLooseArchive && settings.unpacksArchives
             ? .unpacking : .finished(isVerified: download.isRight == true)
     }
 

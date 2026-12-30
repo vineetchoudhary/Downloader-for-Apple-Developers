@@ -24,7 +24,7 @@ struct DownloaderApp: App {
             SettingsView()
                 .environment(delegate.model)
                 .environment(delegate.updater)
-                .environment(delegate.loginItem)
+                .environment(delegate.model.loginItem)
         }
     }
 
@@ -40,7 +40,6 @@ struct DownloaderApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
     let updater = Updater()
-    let loginItem = LoginItem()
     private var dockProgress: DockProgress?
     private var isAskingToQuit = false
 
@@ -55,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.servicesProvider = self
         Task {
             await model.downloads.startEngine()
+            model.didOpen()
             #if DEBUG
             // Runs the action for Shortcuts the way it is run from there: -testAction https://example.com/file.zip
             if let link = UserDefaults.standard.string(forKey: "testAction").flatMap(URL.init) {
@@ -132,7 +132,7 @@ private struct DownloadCommands: Commands {
         CommandMenu("Downloads") {
             SelectionCommands(chosen: app.chosen)
             Divider()
-            Button("Pause All") { app.downloads.pauseAll() }
+            Button("Pause All") { app.pauseAll() }
                 .disabled(app.downloads.active.isEmpty)
             Button("Resume All") { app.downloads.resumeAll() }
                 .disabled(!app.canResume)

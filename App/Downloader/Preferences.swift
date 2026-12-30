@@ -27,6 +27,10 @@ struct Preferences: Equatable {
     var siteOrder = SiteList.Order.name
     /// For sites whose files go somewhere else, by the site's ID.
     var siteFolders: [String: String] = [:]
+    /// Whether the app suggests settings that could help.
+    var suggests = true
+    /// What someone has said to that so far.
+    var answers = Suggestion.Answers()
     /// Whether other files go to a folder for their kind.
     var sortsByKind = false
     /// Where those are, if someone chose another one than the usual. Empty for kinds that aren't sorted.
@@ -63,6 +67,8 @@ struct Preferences: Equatable {
         aria2Options = defaults.string(forKey: "aria2Options") ?? ""
         siteOrder = defaults.string(forKey: "siteOrder").flatMap(SiteList.Order.init) ?? siteOrder
         siteFolders = defaults.dictionary(forKey: "siteFolders") as? [String: String] ?? [:]
+        if isSet("suggests") { suggests = defaults.bool(forKey: "suggests") }
+        answers = Suggestion.Answers(dates: defaults.dictionary(forKey: "suggestions") as? [String: Date] ?? [:])
         sortsByKind = defaults.bool(forKey: "sortsByKind")
         kindFolders = defaults.dictionary(forKey: "kindFolders") as? [String: String] ?? [:]
         whenDone = defaults.string(forKey: "whenDone").flatMap(WhenDone.init) ?? whenDone
@@ -93,6 +99,8 @@ struct Preferences: Equatable {
         if aria2Options != old.aria2Options { defaults.set(aria2Options, forKey: "aria2Options") }
         if siteOrder != old.siteOrder { defaults.set(siteOrder.rawValue, forKey: "siteOrder") }
         if siteFolders != old.siteFolders { defaults.set(siteFolders, forKey: "siteFolders") }
+        if suggests != old.suggests { defaults.set(suggests, forKey: "suggests") }
+        if answers != old.answers { defaults.set(answers.dates, forKey: "suggestions") }
         if sortsByKind != old.sortsByKind { defaults.set(sortsByKind, forKey: "sortsByKind") }
         if kindFolders != old.kindFolders { defaults.set(kindFolders, forKey: "kindFolders") }
         if whenDone != old.whenDone { defaults.set(whenDone.rawValue, forKey: "whenDone") }

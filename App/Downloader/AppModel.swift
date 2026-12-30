@@ -82,6 +82,7 @@ final class AppModel {
     let downloads: DownloadList
     let progress: OverallProgress
     let finisher = Finisher()
+    let loginItem = LoginItem()
     let lists: SavedLists
     /// What the sheet shows, if it is open.
     var choice: Choice?
@@ -98,6 +99,11 @@ final class AppModel {
     var command: CurlCommand?
     /// It goes away by itself.
     private(set) var hint: Hint?
+    /// The last setting that the app has suggested. What becomes of it is in Suggestions.swift.
+    var suggested: Suggested?
+    /// Whether downloads had to wait after a restart until someone opened the app.
+    let hadToWait: Bool
+    @ObservationIgnored var clock: Task<Void, Never>?
     /// The file that Quick Look shows, and those that someone can go on to.
     var preview: URL?
     var previews: [URL] = []
@@ -121,12 +127,17 @@ final class AppModel {
         self.preferences = preferences
         sites = SiteList(builtIn: Site.builtIn + Site.forTesting, savedAt: folder.appending(path: "Sites.json"))
         lists = SavedLists(in: folder.appending(path: "Lists", directoryHint: .isDirectory))
+        let file = folder.appending(path: "Downloads.json")
+        // The app saves the list again in a moment.
+        let lastSaved = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
         downloads = DownloadList(
             engine: DownloadEngine(program: Bundle.main.bundleURL.appending(path: "Contents/Helpers/aria2c")),
-            sites: sites, settings: preferences.downloadSettings, savedAt: folder.appending(path: "Downloads.json")
+            sites: sites, settings: preferences.downloadSettings, savedAt: file
         )
+        hadToWait = !downloads.active.isEmpty && Suggestion.hasWaited(since: lastSaved, login: LoginItem.date)
         progress = OverallProgress(of: downloads)
         if let site = Site.forTesting.first { selection = .site(site.id) }
+        downloads.didStart = { [weak self] in self?.didStart($0) }
         downloads.didStop = { [weak self] in self?.didStop($0) }
         downloads.didContinue = { [weak self] in self?.say("“\($0.name)” continues with this link.") }
         downloads.didFinishAll = { [weak self] in self?.didFinishAll() }

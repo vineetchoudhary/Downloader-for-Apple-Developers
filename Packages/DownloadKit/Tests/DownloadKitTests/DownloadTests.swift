@@ -174,6 +174,28 @@ import TestServer
         }
     }
 
+    /// By then, the app knows what the file is called. Going on after a pause is no new start.
+    @Test func saysWhenADownloadStarts() async throws {
+        try await withSetup { it in
+            var names: [String] = []
+            it.list.didStart = { names.append($0.name) }
+            it.server.change { $0.bytesPerSecond = 256 << 10 }
+            it.list.add(it.link("public"), to: it.folder)
+            // At first, there is no speed yet.
+            try await wait(for: "a speed") { it.list.timeLeft != nil }
+            #expect(names == [TestServer.fileName])
+            #expect(it.list.timeLeft.map { (0.01...120).contains($0) } == true)
+            let id = try it.download.id
+            it.list.pause(id)
+            #expect(it.list.timeLeft == nil)
+            it.server.change { $0.bytesPerSecond = nil }
+            it.list.resume(id)
+            try await it.expectFile()
+            #expect(names.count == 1)
+            #expect(it.list.timeLeft == nil)
+        }
+    }
+
     /// Someone who comes back to the site would get the same file again and again, and never see a page.
     @Test func aPageForSigningInIsNoneToComeBackTo() async throws {
         try await withSetup(signInCookies: ["session"]) { it in
