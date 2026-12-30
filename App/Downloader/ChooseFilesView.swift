@@ -74,9 +74,11 @@ struct ChooseFilesView: View {
                     Spacer()
                     Button("Cancel", role: .cancel) { app.cancel(choice) }
                         .keyboardShortcut(.cancelAction)
-                    Button("Download") { app.add(files.filter { chosen.contains($0.link) }, from: choice, in: folder) }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(chosen.isEmpty)
+                    Button("Download") {
+                        app.add(files.filter { chosen.contains($0.link) }, from: choice, in: folder, isOwnFolder: ownFolder != nil)
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(chosen.isEmpty)
                 }
             }
             .padding(20)
@@ -218,10 +220,12 @@ struct ChooseFilesView: View {
         return sizes.count == files.count ? "\(count)  ·  \(sizeText(sizes.reduce(0, +)))" : count
     }
 
+    /// What the folder that is only for these files is called. Nil if they go to the others.
+    private var ownFolder: String? { usesFolder ? choice.list.safeFolder : nil }
+
     private var folder: URL {
         let folder = app.folder(for: choice.site)
-        guard usesFolder, let name = choice.list.safeFolder else { return folder }
-        return folder.appending(component: name, directoryHint: .isDirectory)
+        return ownFolder.map { folder.appending(component: $0, directoryHint: .isDirectory) } ?? folder
     }
 
     private func isHere(_ file: FileList.File) -> Bool {

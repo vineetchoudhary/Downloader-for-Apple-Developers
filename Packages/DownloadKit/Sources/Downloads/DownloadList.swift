@@ -281,14 +281,15 @@ public final class DownloadList {
     /// - Parameters:
     ///   - site: Whose sign-in the files need, if any.
     ///   - folder: Gets the files, with any folders that they belong in.
+    ///   - isOwnFolder: Whether that folder is only for these files.
     ///   - isSorted: Whether the folder for its kind of file comes first, if there is only one file.
     ///   - waiting: The download that turned out to be this list, if any. The files take its place.
     public func add(
-        _ files: [FileList.File], from list: FileList, on site: Site? = nil, to folder: URL, isSorted: Bool = false,
-        for waiting: Download.ID? = nil
+        _ files: [FileList.File], from list: FileList, on site: Site? = nil, to folder: URL, isOwnFolder: Bool = false,
+        isSorted: Bool = false, for waiting: Download.ID? = nil
     ) {
         if let waiting { remove(waiting) }
-        let batch = files.count > 1 ? Download.Batch(id: UUID(), name: list.title, folder: folder) : nil
+        let batch = files.count > 1 ? Download.Batch(id: UUID(), name: list.title, folder: folder, isOwnFolder: isOwnFolder) : nil
         let known = Set(downloads.filter { !$0.isFinished }.map(\.link))
         let new = files.filter { !known.contains($0.link) }.map { file in
             let names = file.safeNames

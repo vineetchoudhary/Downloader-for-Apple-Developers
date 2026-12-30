@@ -164,4 +164,10 @@ struct Preferences: Equatable {
         }
     }
 
+    /// Whether downloads of all sorts go to this place: the usual folder, the one of a site, or the one for a kind of file.
+    func isForDownloads(_ place: URL) -> Bool {
+        let folders = [.downloadsDirectory, downloadFolder] + siteFolders.values.map { URL(filePath: $0) }
+            + FileKind.allCases.compactMap(folder)
+        return folders.contains { $0.standardizedFileURL.pathComponents == place.standardizedFileURL.pathComponents }
+    }
 }

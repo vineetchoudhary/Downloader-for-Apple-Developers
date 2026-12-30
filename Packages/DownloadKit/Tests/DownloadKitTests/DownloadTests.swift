@@ -605,6 +605,21 @@ import TestServer
 }
 
 @MainActor @Suite struct SavedListTests {
+    /// Up to 3.2.0, a list didn't say whether files got a folder of their own.
+    @Test func knowsWhichFolderIsOnlyForItsFiles() async throws {
+        try await withSetup { it in
+            let files = ["a", "b"].map { FileList.File(path: $0, link: it.link("pub/\($0)")) }
+            it.list.add(files, from: FileList(title: "Both", files: files), to: it.folder.appending(path: "Both"), isOwnFolder: true)
+            #expect(it.list.downloads.map(\.batch?.isOwnFolder) == [true, true])
+            let text = String(decoding: try JSONEncoder().encode(it.list.downloads), as: UTF8.self)
+            let old = text.replacing(/,?"isOwnFolder":true/, with: "")
+            #expect(old != text)
+            let read = try JSONDecoder().decode([Download].self, from: Data(old.replacing("{,", with: "{").utf8))
+            #expect(read.map(\.batch?.name) == ["Both", "Both"])
+            #expect(read.map(\.batch?.isOwnFolder) == [nil, nil])
+        }
+    }
+
     @Test func continuesAfterARelaunch() async throws {
         try await withSetup { it in
             let saved = it.folder.appending(path: "list/Downloads.json")

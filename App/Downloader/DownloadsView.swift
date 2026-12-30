@@ -7,9 +7,9 @@ struct DownloadsView: View {
     @Environment(AppModel.self) private var app
     /// Batches that show their files.
     @State private var open: Set<Download.Batch.ID> = []
-    @State private var query = ""
 
     var body: some View {
+        @Bindable var app = app
         let effect = effect
         list
             .safeAreaBar(edge: .top, spacing: 0) {
@@ -23,7 +23,7 @@ struct DownloadsView: View {
                 .padding(.top, 18)
                 .padding(.bottom, 14)
             }
-            .searchable(text: $query, prompt: "Search downloads")
+            .searchable(text: $app.query, prompt: "Search downloads")
             .navigationTitle(title)
             .navigationSubtitle(status)
             .toolbar(removing: effect == nil ? nil : .title)
@@ -50,6 +50,12 @@ struct DownloadsView: View {
                 }
             }
             .modifier(Questions())
+            .onAppear { app.showsList = true }
+            // The next time, the list shows everything again.
+            .onDisappear {
+                app.showsList = false
+                app.query = ""
+            }
     }
 
     /// A table with a single column. A `List` builds all rows that are selected, which takes 40 seconds for 5,000 files.
@@ -70,8 +76,8 @@ struct DownloadsView: View {
         .tableStyle(.inset(alternatesRowBackgrounds: false))
         .tableColumnHeaders(.hidden)
         .animation(.default, value: rows.map(\.id))
-        // What nobody can see any more should not be deleted, either.
-        .onChange(of: rows.map(\.id)) { _, visible in
+        // What nobody can see any more should not be deleted, either. After a look at a site, all groups are closed again.
+        .onChange(of: rows.map(\.id), initial: true) { _, visible in
             let left = app.selected.intersection(visible)
             if left != app.selected { app.selected = left }
         }
@@ -131,26 +137,12 @@ struct DownloadsView: View {
 
     private var rows: [Row] {
         ListItem.items(of: app.listed).flatMap { item -> [Row] in
-            switch item {
-            case .single(let download): return isWanted([download.name] + places(of: download)) ? [.item(item)] : []
-            case .batch(let batch, let downloads):
-                let isWhole = isWanted([batch.name] + (downloads.first.map(places) ?? []))
-                let parts = isWhole ? downloads : downloads.filter { isWanted([$0.name]) }
-                if parts.isEmpty { return [] }
-                // What was found inside has to be visible.
-                let isOpen = open.contains(batch.id) || !isWhole
-                return [.item(item, isOpen: isOpen)] + (isOpen ? parts.map(Row.part) : [])
-            }
+            guard case .batch(let batch, let parts) = item else { return [.item(item)] }
+            // What was found inside has to be visible.
+            let isOpen = open.contains(batch.id) || !app.isWanted(batch, from: parts[0])
+            return [.item(item, isOpen: isOpen)] + (isOpen ? parts.map(Row.part) : [])
         }
     }
-
-    /// Whether the search is for one of these.
-    private func isWanted(_ texts: [String]) -> Bool {
-        query.isEmpty || texts.contains { $0.localizedStandardContains(query) }
-    }
-
-    /// Where a download is from.
-    private func places(of download: Download) -> [String] { [app.source(of: download), download.link.shortHost] }
 
     /// For a double-click, or the Return key.
     private func act(on rows: Set<UUID>) {
@@ -196,14 +188,14 @@ struct DownloadsView: View {
     }
 
     @ViewBuilder private var emptyList: some View {
-        if query.isEmpty {
+        if app.query.isEmpty {
             ContentUnavailableView {
                 Label("No \(title == "Downloads" ? "" : title + " ")Downloads", systemImage: "arrow.down.circle")
             } description: {
                 Text("Paste a link above, or choose a site to sign in and pick a file there.")
             }
         } else {
-            ContentUnavailableView.search(text: query)
+            ContentUnavailableView.search(text: app.query)
         }
     }
 

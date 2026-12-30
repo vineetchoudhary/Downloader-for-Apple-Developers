@@ -27,10 +27,13 @@ enum ListItem: Identifiable {
 /// Some downloads, and what can be done with all of them together.
 struct Chosen {
     let downloads: [Download]
+    /// Groups that someone chose by their own row, and not file by file.
+    private let groups: Set<Download.Batch.ID>
     private let app: AppModel
 
-    init(_ downloads: [Download], in app: AppModel) {
+    init(_ downloads: [Download], groups: Set<Download.Batch.ID> = [], in app: AppModel) {
         self.downloads = downloads
+        self.groups = groups
         self.app = app
     }
 
@@ -38,7 +41,7 @@ struct Chosen {
     init(rows: Set<UUID>, in app: AppModel) {
         self.init(rows.isEmpty ? [] : app.listed.filter { download in
             rows.contains(download.id) || download.batch.map { rows.contains($0.id) } == true
-        }, in: app)
+        }, groups: rows, in: app)
     }
 
     var isEmpty: Bool { downloads.isEmpty }
@@ -47,17 +50,25 @@ struct Chosen {
 
     fileprivate var finished: [Download] { downloads.filter(\.isFinished) }
     var hasFiles: Bool { downloads.contains(where: \.isFinished) }
-    /// Opening a hundred files by accident would be no fun. A group opens as one folder.
+    /// What opens. A group opens as one folder, even while some of its files are still on their way.
+    private var openable: (folders: [URL], files: [Download]) {
+        let whole = Set(finished.compactMap(\.batch)).filter { groups.contains($0.id) && $0.hasOwnFolder(in: app) }
+        return (whole.map(\.folder), finished.filter { $0.batch.map(whole.contains) != true })
+    }
+
+    /// Opening a hundred files by accident would be no fun.
     var canOpen: Bool {
-        hasFiles && (downloads.count <= 10 || downloads[0].batch?.hasOwnFolder == true && downloads.allSatisfy { $0.batch == downloads[0].batch })
+        let (folders, files) = openable
+        return hasFiles && folders.count + files.count <= 10
     }
 
     func open() {
-        withFiles { for file in $0 { NSWorkspace.shared.open(file) } }
+        let (folders, files) = openable
+        act(on: folders + files.compactMap(\.item)) { for file in $0 { NSWorkspace.shared.open(file) } }
     }
 
     func showInFinder() {
-        withFiles { NSWorkspace.shared.activateFileViewerSelecting($0) }
+        act(on: items(from: finished)) { NSWorkspace.shared.activateFileViewerSelecting($0) }
     }
 
     func preview() {
@@ -87,8 +98,8 @@ struct Chosen {
         }
     }
 
-    private func withFiles(_ action: ([URL]) -> Void) {
-        let files = items(from: finished).filter(\.exists)
+    private func act(on files: [URL], _ action: ([URL]) -> Void) {
+        let files = files.filter(\.exists)
         if files.isEmpty { sayThatTheyAreGone() } else { action(files) }
     }
 
@@ -116,7 +127,7 @@ struct Chosen {
         let batches = Dictionary(grouping: downloads, by: \.batch)
         return batches.flatMap { batch, part in
             let files = part.compactMap { $0[keyPath: file] }
-            guard let batch, batch.hasOwnFolder, app.downloads.downloads.count(where: { $0.batch == batch }) == part.count,
+            guard let batch, batch.hasOwnFolder(in: app), app.downloads.downloads.count(where: { $0.batch == batch }) == part.count,
                   !sparesOthers || batch.folder.contains(only: files)
             else { return files }
             return [batch.folder]
@@ -264,8 +275,14 @@ extension [Download] {
 }
 
 extension Download.Batch {
-    /// Whether the files got a folder with the name of what they are, such as "whisper-large-v3".
-    fileprivate var hasOwnFolder: Bool { folder.lastPathComponent == name.split(separator: "/").last.map(String.init) }
+    /// Whether the files got a folder of their own, such as "whisper-large-v3".
+    fileprivate func hasOwnFolder(in app: AppModel) -> Bool {
+        if let isOwnFolder { return isOwnFolder }
+        // Up to 3.2.0, the list didn't remember that. Such a folder has the name of the group. But many web pages are called
+        // "Downloads", and that is the name of a folder for everything, too.
+        let isSameName = folder.lastPathComponent == name.split(separator: "/").last.map(String.init)
+        return isSameName && !app.preferences.isForDownloads(folder)
+    }
 }
 
 extension URL {

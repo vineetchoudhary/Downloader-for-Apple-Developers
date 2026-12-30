@@ -72,6 +72,10 @@ final class AppModel {
     }
     /// The selected rows of the list, which are downloads and batches.
     var selected: Set<UUID> = []
+    /// What someone searches for in the list.
+    var query = ""
+    /// Whether the window shows the list. It can also show a site, or be closed.
+    var showsList = false
     var preferences: Preferences {
         didSet {
             preferences.save(replacing: oldValue)
@@ -159,14 +163,35 @@ final class AppModel {
         }
     }
 
-    /// Those that the list shows, going by what is selected in the sidebar.
+    /// Those that the list shows, going by what is selected in the sidebar and what someone searches for.
     var listed: [Download] {
-        switch selection {
+        let all = switch selection {
         case .active: downloads.active
         case .finished: downloads.downloads.filter(\.isFinished)
         default: downloads.downloads
         }
+        if query.isEmpty { return all }
+        var isFound: [Download.Batch.ID: Bool] = [:]
+        return all.filter { download in
+            guard let batch = download.batch else { return isWanted([download.name] + places(of: download)) }
+            if isFound[batch.id] == nil { isFound[batch.id] = isWanted(batch, from: download) }
+            // Of all other groups, only the files that fit are in the list.
+            return isFound[batch.id] == true || isWanted([download.name])
+        }
     }
+
+    /// Whether the search is for a group as a whole.
+    ///
+    /// - Parameter download: One of its files.
+    func isWanted(_ batch: Download.Batch, from download: Download) -> Bool { isWanted([batch.name] + places(of: download)) }
+
+    /// Whether the search is for one of these.
+    private func isWanted(_ texts: [String]) -> Bool {
+        query.isEmpty || texts.contains { $0.localizedStandardContains(query) }
+    }
+
+    /// Where a download is from.
+    private func places(of download: Download) -> [String] { [source(of: download), download.link.shortHost] }
 
     /// For whatever the list has to ask or say. It can't while the window shows a site.
     func showDownloads() {
@@ -174,9 +199,7 @@ final class AppModel {
     }
 
     /// The downloads in the selected rows, as long as the list is what the window shows.
-    var chosen: Chosen {
-        if case .site = selection { Chosen([], in: self) } else { Chosen(rows: selected, in: self) }
-    }
+    var chosen: Chosen { Chosen(rows: showsList ? selected : [], in: self) }
 
     /// Downloads every link in some text. Returns false if there is none.
     func download(_ text: String) -> Bool {
@@ -338,8 +361,11 @@ final class AppModel {
     /// Whether a single file goes to the others of its kind. It doesn't if it belongs in a folder with other files.
     func isSorted(_ choice: Choice) -> Bool { choice.list.folder == nil && !hasOwnFolder(choice.site) }
 
-    func add(_ files: [FileList.File], from choice: Choice, in folder: URL) {
-        downloads.add(files, from: choice.list, on: choice.site, to: folder, isSorted: isSorted(choice), for: choice.download)
+    /// - Parameter isOwnFolder: Whether the folder is only for these files.
+    func add(_ files: [FileList.File], from choice: Choice, in folder: URL, isOwnFolder: Bool) {
+        downloads.add(
+            files, from: choice.list, on: choice.site, to: folder, isOwnFolder: isOwnFolder, isSorted: isSorted(choice), for: choice.download
+        )
         self.choice = nil
         selection = .all
         if preferences.notifies { notifier.askForPermission() }

@@ -38,6 +38,15 @@ public struct Download: Identifiable, Sendable, Codable {
         public let id: UUID
         public let name: String
         public let folder: URL
+        /// Whether the folder was made for these files. Nil for those from before 3.3.0.
+        public let isOwnFolder: Bool?
+
+        init(id: UUID, name: String, folder: URL, isOwnFolder: Bool? = nil) {
+            self.id = id
+            self.name = name
+            self.folder = folder
+            self.isOwnFolder = isOwnFolder
+        }
     }
 
     public let id: UUID

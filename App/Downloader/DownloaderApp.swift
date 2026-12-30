@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dockProgress = DockProgress(model.progress)
         if LoginItem.hasOpenedApp { NSApp.hide(nil) }
         NSApp.servicesProvider = self
+        leaveDeletingToTexts()
         Task {
             await model.downloads.startEngine()
             model.didOpen()
@@ -63,6 +64,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 _ = try? await action.perform()
             }
             #endif
+        }
+    }
+
+    /// While someone types, ⌘⌫ deletes everything up to the beginning of the line. The menu would get the key first, and move the
+    /// selected files to the Trash.
+    private func leaveDeletingToTexts() {
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.specialKey == .delete, event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
+                  let text = (event.window ?? NSApp.keyWindow)?.firstResponder as? NSText
+            else { return event }
+            text.deleteToBeginningOfLine(nil)
+            return nil
         }
     }
 
