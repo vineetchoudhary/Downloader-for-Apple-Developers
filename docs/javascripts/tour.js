@@ -643,6 +643,27 @@ const sites = {
     file: (title, build) => `${title} (${build}).pkg`, last: {step: "checking", takes: 2, proof: "Checksum verified", isInstaller: true},
     hint: `The full installers, from Apple's own list. <a href="download-macos-installer/">What to do with one</a>`,
   },
+  Linux: {
+    about: "For virtual machines", search: "Search versions", symbol: "console",
+    versions: [
+      "Ubuntu", ["Ubuntu 26.10", "", "", 4.6], ["Ubuntu 26.04.1 LTS", "", "", 4.2], ["Ubuntu Server 26.04.1 LTS", "", "", 3.1, "Without a desktop"],
+      "Debian", ["Debian 13.8 DVD", "", "", 4.0, "Complete, also installs without internet"],
+      "Fedora", ["Fedora Workstation 45", "", "", 3.0, "With the GNOME desktop"], ["Fedora KDE Plasma Desktop 45", "", "", 3.5],
+      "Kali", ["Kali Linux 2026.4", "", "", 3.8],
+    ],
+    file: title => `${title.toLowerCase().replace(" lts", "").replaceAll(" ", "-")}-arm64.iso`, last: {step: "checking", takes: 2, proof: "Checksum verified"},
+    hint: `For a virtual machine on your Mac. <a href="sites/#linux">More about these systems</a>`,
+  },
+  "Android Studio": {
+    about: "From Google", search: "Search versions", symbol: "tools",
+    versions: [
+      ["Android Studio Stingray 2 | 2026.3.2 Canary 2", "2026.3.2.2", "Dec 28, 2026", 1.5], ["Android Studio Rabbit 3 | 2026.2.3 Patch 1", "2026.2.3.7", "Dec 17, 2026", 1.5],
+      ["Android Studio Stingray 1 | 2026.3.1 RC 1", "2026.3.1.7", "Dec 15, 2026", 1.5], ["Android Studio Stingray 1 | 2026.3.1 Canary 6", "2026.3.1.6", "Dec 10, 2026", 1.5],
+      ["Android Studio Rabbit 3 | 2026.2.3", "2026.2.3.6", "Dec 7, 2026", 1.5], ["Android Studio Rabbit 2 | 2026.2.2 Patch 3", "2026.2.2.11", "Nov 25, 2026", 1.5],
+    ],
+    file: (title, build) => `android-studio-${build}-mac_arm.dmg`, last: {step: "checking", takes: 2, proof: "Checksum verified"},
+    hint: `Every version for Apple silicon, from Google. <a href="sites/#android-studio">More about the list</a>`,
+  },
 };
 const examples = [
   {name: "ubuntu-26.04-desktop-arm64.iso", source: "cdimage.ubuntu.com", kind: "ISO", size: 4.161e9, proof: "Checksum verified"},
@@ -737,10 +758,12 @@ function tryOut(app) {
           line.textContent = version;
           return line;
         }
-        const [title, build, date, size, remark] = version, file = site.file(title, build), isBeta = title.includes("beta");
+        const [title, build, date, size, remark] = version, file = site.file(title, build);
+        // Those that aren't final are purple.
+        const badge = title.includes("beta") ? "Beta" : title.includes("Canary") ? "Canary" : "", isEarly = badge || title.includes(" RC ");
         const isUnderWay = rows.some(({download, element}) => one(".name b", element).textContent === file && download.state !== "finished");
-        line.className = `version${isBeta ? " beta" : ""}${isOld ? " old" : ""}`;
-        line.innerHTML = `${icon(site.symbol)}<div class="about"><div class="name"><b>${title}</b>${isBeta ? "<mark>Beta</mark>" : ""}</div><div class="detail"><span>${[build, date, `${size.toFixed(1)} GB`, remark].filter(Boolean).join("  ·  ")}</span></div></div><button type="button" class="plain" aria-label="Download ${title}">${isUnderWay ? "In the List" : "Download"}</button>`;
+        line.className = `version${isEarly ? " beta" : ""}${isOld ? " old" : ""}`;
+        line.innerHTML = `${icon(site.symbol)}<div class="about"><div class="name"><b>${title}</b>${badge && `<mark>${badge}</mark>`}</div><div class="detail"><span>${[build, date, `${size.toFixed(1)} GB`, remark].filter(Boolean).join("  ·  ")}</span></div></div><button type="button" class="plain" aria-label="Download ${title}">${isUnderWay ? "In the List" : "Download"}</button>`;
         one("button", line).addEventListener("click", () => isUnderWay ? select("All") : add({
           name: file, source: name, kind: kindOf(file), size: size * 1e9, ...site.last, ...(name === "Apple Developer" && !isSignedIn && {state: "needsSignIn", done: 0})}));
         return line;

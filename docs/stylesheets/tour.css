@@ -79,13 +79,18 @@
 .mac .lights i { width: .95em; height: .95em; border-radius: 50%; background: #ff5f57; }
 .mac .lights i + i { background: #febc2e; }
 .mac .lights i + i + i { background: #28c840; }
-.mac .side { display: grid; align-content: start; gap: .1em; padding: 1em .75em; background: var(--side); border-right: 1px solid var(--rim); }
+.mac .side { display: flex; flex-direction: column; gap: .1em; min-height: 0; padding: 1em .75em; background: var(--side); border-right: 1px solid var(--rim); overflow: hidden; }
+.mac .side > * { flex: none; }
 .mac .side small { padding: 1.9em .7em .4em; font-weight: 600; }
 .mac .entry { display: flex; align-items: center; gap: .65em; padding: .42em .65em; border-radius: .7em; text-align: left; white-space: nowrap; }
 .mac .entry i { margin-left: auto; color: var(--soft); font-size: .85em; font-style: normal; }
 .mac .side svg { color: var(--blue); }
 .mac .side .on, .mac .side .on :is(svg, i) { background: var(--blue); color: #fff; }
 .mac .side .add { color: var(--soft); }
+.mac .side a.entry { color: inherit; }
+/* These stay in sight when there isn't enough room for the list. */
+.mac .side .foot { position: sticky; z-index: 1; bottom: -.4em; height: 2.3em; border-radius: 0; background: var(--side); box-shadow: 0 .7em 0 var(--side); }
+.mac .side .entry:not(.foot) + .foot { bottom: 2em; margin-top: auto; box-shadow: 0 -1px 0 var(--rim), 0 .3em 0 var(--side); }
 .mac .toolbar { display: flex; align-items: center; gap: .7em; padding: .95em 1.2em .5em 1.7em; }
 .mac .toolbar .lights { display: none; }
 .mac .title { flex: 1; min-width: 0; line-height: 1.25; }
@@ -133,7 +138,7 @@
 .paper[data-kind=""]::before { inset: .35em 0 .3em; border-radius: .3em; clip-path: polygon(0 0, 40% 0, 50% 14%, 100% 14%, 100% 100%, 0 100%); background: linear-gradient(#4aa9ee 26%, #6cc2f8 27%); }
 
 /* what happens to a link */
-#links .window { grid-template-columns: 15.4em minmax(0, 1fr); width: min(100%, 72em); height: 34em; margin-inline: auto; }
+#links .window { grid-template: minmax(0, 1fr) / 15.4em minmax(0, 1fr); width: min(100%, 72em); height: 34em; margin-inline: auto; }
 .mac .website { position: absolute; inset: 0 0 0 15.4em; display: grid; grid-template-rows: auto 1fr; background: var(--back); animation: appear .3s; }
 .mac .website .toolbar { border-bottom: 1px solid var(--rim); padding-bottom: .9em; }
 .mac .paged { padding: 2.4em 3.4em; color: var(--soft); }
@@ -160,7 +165,7 @@
 @keyframes drop { from { opacity: 0; translate: 0 -1.6em; } }
 
 /* the app to try out */
-.mac.try { grid-template: minmax(0, 1fr) / 15.4em minmax(0, 1fr); width: min(100%, 76em); height: 38em; margin-inline: auto; }
+.mac.try { grid-template: minmax(0, 1fr) / 15.4em minmax(0, 1fr); width: min(100%, 76em); height: 41em; margin-inline: auto; }
 .try .main, .try .main > .for-list { display: flex; flex-direction: column; min-height: 0; }
 .try .main > .for-list, .try :is(.rows, .versions, .paged) { flex: 1; }
 .try :is(.rows, .versions, .paged) { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; }
@@ -376,7 +381,7 @@
   .tour .turned > :first-child { order: 0; }
 }
 @media (max-width: 44rem) {
-  #links .window { grid-template-columns: minmax(0, 1fr); height: 31em; }
+  #links .window { grid-template: minmax(0, 1fr) / minmax(0, 1fr); height: 31em; }
   #links .side, .mac .search { display: none; }
   .mac .toolbar { padding-left: 1.1em; }
   .mac .toolbar .lights { display: flex; }
@@ -389,8 +394,8 @@
   .tour .thirds { gap: 1rem; }
   .md-typeset .tour .wants p a { font-size: 1.1rem; }
   .mac.try { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); height: 40.3em; }
-  .try .side { display: flex; gap: .2em; padding: .7em .8em; overflow-x: auto; scrollbar-width: none; border: 0; border-bottom: 1px solid var(--rim); }
-  .try .side > :is(small, .lights) { display: none; }
+  .try .side { flex-direction: row; gap: .2em; padding: .7em .8em; overflow-x: auto; scrollbar-width: none; border: 0; border-bottom: 1px solid var(--rim); }
+  .try .side > :is(small, .lights, .foot) { display: none; }
   .try .tools { flex: none; }
   .try .paged { padding: 1.4em 1.5em; }
   .try .paged .login { width: 100%; }

@@ -9,9 +9,9 @@
 {% block content %}
   <svg style="display: none">
     {% for name in [
-      "account-alert", "arrow-down-circle-outline", "battery-80", "cellphone", "check-circle-outline", "check-decagram", "chevron-left", "chevron-right",
-      "code-tags", "compass-outline", "cube-outline", "dots-horizontal", "folder-outline", "hammer", "history", "home-outline", "link-variant",
-      "magnify", "monitor-arrow-down", "pause", "play", "plus", "refresh", "tablet-cellphone", "tortoise", "tray-arrow-down", "tray-full", "web", "wifi", "wifi-off"
+      "account-alert", "arrow-down-circle-outline", "battery-80", "book-open-outline", "cellphone", "check-circle-outline", "check-decagram", "chevron-left", "chevron-right",
+      "code-tags", "cog-outline", "compass-outline", "console", "cube-outline", "dots-horizontal", "folder-outline", "hammer", "history", "home-outline", "link-variant",
+      "magnify", "monitor-arrow-down", "pause", "play", "plus", "refresh", "tablet-cellphone", "tools", "tortoise", "tray-arrow-down", "tray-full", "web", "wifi", "wifi-off"
     ] %}
       <symbol id="icon-{{ name }}" viewBox="0 0 24 24">{% include ".icons/material/" ~ name ~ ".svg" %}</symbol>
     {% endfor %}

@@ -1,6 +1,6 @@
 # Settings
 
-Choose **Downloader for Mac > Settings…** in the menu bar, or press ⌘,.
+Click **Settings** at the bottom of the sidebar, or press ⌘,.
 
 ## General
 
@@ -14,7 +14,7 @@ Choose **Downloader for Mac > Settings…** in the menu bar, or press ⌘,.
 | Tell me when a download is done or needs me | As a notification, while the app is in the background. macOS asks for your permission first. | On |
 | Try failed downloads again | By itself, [when a site has a problem](usage.md#when-a-site-has-a-problem) | On |
 | Unpack Xcode | After the download, and only if [Apple's signature](download-xcode.md#open-the-file) is right | On |
-| Unpack ZIP files | After the download. The ZIP file then goes to the Trash. Files that you [choose together](usage.md#several-files-at-once) stay as they are. | Off |
+| Unpack archives | ZIP, 7z and tar files, after the download. The archive then goes to the Trash. Files that you [choose together](usage.md#several-files-at-once) stay as they are. | Off |
 | Downloads at once | More than that wait for their turn | 5 |
 | Connections per file | Up to 16. When that helps is explained under [Speed](usage.md#speed) | 16 |
 | Limit the speed | In megabytes per second, for all downloads together. The **Downloads** menu and the turtle [in the menu bar](usage.md#in-the-menu-bar) turn it on and off, too. | Off |

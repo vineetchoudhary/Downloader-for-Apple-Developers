@@ -173,7 +173,7 @@ It can also shut down, or run a shortcut of yours. You get a minute to change yo
 
 <section class="part middle" markdown>
 
-## Xcode, macOS and IPSW files, straight from Apple { #apple }
+## Xcode, macOS, IPSW files and Android Studio, straight from the source { #apple }
 
 Pick a version from a list, instead of hunting for the right link.
 { .lead }
@@ -231,6 +231,23 @@ For the day a device has to be restored. The list shows which versions Apple sti
 
 </div>
 </section>
+<section markdown>
+<figure markdown>
+
+![The versions of Android Studio, with their dates and sizes. Early ones are marked as Canary.](images/android-studio-light.webp#only-light){ width=980 height=640 loading=lazy }
+![The versions of Android Studio, with their dates and sizes. Early ones are marked as Canary.](images/android-studio-dark.webp#only-dark){ width=980 height=640 loading=lazy }
+
+</figure>
+<div class="caption" markdown>
+
+### Every Android Studio for Apple silicon { #android-studio .feature }
+
+The newest version, the one that your project needs, or this week's Canary. The files come from Google. {new 3.3.0}
+
+[Download Android Studio](sites.md#android-studio){ .go }
+
+</div>
+</section>
 </div>
 </div>
 
@@ -256,6 +273,8 @@ Everyone the app talks to
 - **xcodereleases.com** for the list of Xcode versions
 - **ipsw.me** for the list of system files
 - **Apple** for the list of macOS installers
+- **Ubuntu, Debian, Fedora and Kali** for the list of Linux systems
+- **JetBrains** for the list of Android Studio versions
 
 [Read the source code](https://github.com/vineetchoudhary/Downloader-for-Mac){ .go }
 
@@ -364,9 +383,16 @@ Drag a link from any app onto the icon. The window can stay closed. {new 3.3.0}
 </div>
 <div markdown>
 
-### Unpack ZIP files { #zip .feature }
+### Linux for a virtual machine { #linux .feature }
 
-They are unpacked when they arrive, if you [turn that on](settings.md#general). {new 3.3.0}
+The newest Ubuntu, Debian, Fedora and Kali [for Apple silicon](sites.md#linux), each from those who make it. {new 3.3.0}
+
+</div>
+<div markdown>
+
+### Unpack archives { #zip .feature }
+
+ZIP, 7z and tar files are unpacked when they arrive, if you [turn that on](settings.md#general). {new 3.3.0}
 
 </div>
 <div markdown>
@@ -421,6 +447,13 @@ Drop a file on the window, and [compare it](usage.md#use-a-checksum-from-a-web-p
 ### Google Drive and Dropbox { #drive .feature }
 
 A shared link leads to a page. The app gets [the file itself](sites.md#google-drive-and-dropbox). {new 3.3.0}
+
+</div>
+<div markdown>
+
+### Amazon S3 and Google Cloud { #buckets .feature }
+
+Paste an `s3://` or `gs://` link, [look around in the folder](sites.md#amazon-s3-and-google-cloud), and tick the files. {new 3.3.0}
 
 </div>
 <div markdown>

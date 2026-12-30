@@ -13,6 +13,7 @@ The app first asks the site what is behind the link:
 - **A shared file on Google Drive or Dropbox** has a page around it. The app gets [the file itself](sites.md#google-drive-and-dropbox).
 - **A sign-in page** can't be the file, so the download waits. Click **Sign In**, and the site opens inside the app. The download starts once you're signed in.
 - **A whole model or release** has several files. You [choose which ones](#several-files-at-once).
+- **A folder in Amazon S3 or Google Cloud** can have many more. You [look around in it](sites.md#amazon-s3-and-google-cloud), and tick those you want.
 - **Any other page** may have the file on it. Click **Open Page**, and choose it there.
 
 ## Several files at once

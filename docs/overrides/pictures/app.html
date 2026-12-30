@@ -40,9 +40,12 @@
     <{{ tag }} class="entry{% if name == "All" %} on{% endif %}" data-name="{{ name }}">{{ icon(symbol) }}{{ name }}{% if name == "Active" %}<i></i>{% endif %}</{{ tag.split()[0] }}>
   {% endfor %}
   <small>Sites</small>
-  {% for symbol, name in [("hammer", "Apple Developer"), ("code-tags", "GitHub"), ("cube-outline", "Hugging Face"), ("tablet-cellphone", "ipsw.me"), ("monitor-arrow-down", "macOS Installers")] %}
+  {% for symbol, name in [("tools", "Android Studio"), ("hammer", "Apple Developer"), ("code-tags", "GitHub"), ("cube-outline", "Hugging Face"), ("tablet-cellphone", "ipsw.me"), ("console", "Linux"), ("monitor-arrow-down", "macOS Installers")] %}
     <{{ tag }} class="entry" data-name="{{ name }}">{{ icon(symbol) }}{{ name }}</{{ tag.split()[0] }}>
   {% endfor %}
   <{{ tag }} class="entry add">{{ icon("plus") }}Add Site…</{{ tag.split()[0] }}>
+  {% for symbol, name, page in [("book-open-outline", "Guide", "usage/"), ("cog-outline", "Settings", "settings/")] %}
+    {% if tag == "span" %}<span class="entry foot">{{ icon(symbol) }}{{ name }}</span>{% else %}<a class="entry foot" href="{{ page }}">{{ icon(symbol) }}{{ name }}</a>{% endif %}
+  {% endfor %}
 </div>
 {% endmacro %}
