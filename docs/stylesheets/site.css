@@ -92,7 +92,7 @@ a[href*="buymeacoffee.com"] { --brand: #fd0; --brand-text: #0d0c22; --brand-icon
 /* pictures of the app: whole windows, with see-through corners */
 .md-typeset figure img, .md-content__inner > p > img { filter: drop-shadow(0 0 .5px var(--edge)) drop-shadow(0 .7rem 1.1rem #05060a38); cursor: zoom-in; }
 .md-content__inner > p > img { display: block; width: min(100%, var(--picture, 34rem)); margin: 1.6em auto 2.2em; }
-.md-content__inner > p > :is(img[src*="settings-"], img[src*="aria2-"]) { --picture: 20rem; }
+.md-content__inner > p > :is(img[src*="settings-"], img[src*="folders-"], img[src*="schedule-"], img[src*="aria2-"]) { --picture: 20rem; }
 .md-content__inner > p > img[src*="update-"] { --picture: 24rem; }
 .md-typeset figure { margin: 1.2em 0; max-width: 100%; width: 100%; }
 .md-typeset figure p { margin: 0; }
