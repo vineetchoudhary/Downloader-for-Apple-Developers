@@ -257,6 +257,19 @@ import TestServer
         #expect(throws: (any Error).self) { try systemVersions(for: device, in: Data("{\"firmwares\": [{\"version\": 27}]}".utf8)) }
     }
 
+    /// Above the list, someone can choose between them.
+    @Test(arguments: [
+        ([SoftwareVersion.Stage.canary, .final, .candidate, .canary, .beta, .final], [SoftwareVersion.Stage.final, .candidate, .beta, .canary]),
+        ([.beta, .final, .beta], [.final, .beta]), ([.final, .final], [.final]), ([], []),
+    ])
+    func knowsWhichStagesAreInAList(stages: [SoftwareVersion.Stage], expected: [SoftwareVersion.Stage]) throws {
+        let link = try #require(URL(string: "https://example.com/a.dmg"))
+        let versions = stages.map {
+            SoftwareVersion(name: "", build: "", date: nil, stage: $0, neededMacOS: nil, isSigned: nil, file: FileList.File(path: "a.dmg", link: link))
+        }
+        #expect(versions.stages == expected)
+    }
+
     @Test func readsTheXcodeList() throws {
         let versions = try xcodeVersions(in: Data("""
             [{"name": "Xcode", "version": {"number": "27.3", "build": "27C47", "release": {"release": true}},

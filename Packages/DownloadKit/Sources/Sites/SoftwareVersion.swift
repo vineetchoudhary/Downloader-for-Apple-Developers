@@ -25,7 +25,8 @@ public struct SoftwareVersion: Sendable, Equatable, Identifiable, Codable {
 
     public var id: URL { file.link }
 
-    public enum Stage: String, Sendable, Codable {
+    /// From the least to the most finished one.
+    public enum Stage: String, Sendable, Codable, CaseIterable {
         /// What was made that week, for those who want to try it early.
         case canary
         case beta
@@ -40,4 +41,15 @@ public struct SoftwareVersion: Sendable, Equatable, Identifiable, Codable {
         /// Those that had just come out. Until the next version, Apple has a build of its own for them.
         case fewNew
     }
+}
+
+extension [SoftwareVersion] {
+    /// How finished the versions in a list are, so that someone can choose between them. The most finished ones come first.
+    public var stages: [SoftwareVersion.Stage] {
+        let stages = Set(map(\.stage))
+        return SoftwareVersion.Stage.allCases.reversed().filter(stages.contains)
+    }
+
+    /// The systems in a list with several of them, in the order of the list.
+    public var families: [String] { compactMap(\.family).reduce(into: []) { if !$0.contains($1) { $0.append($1) } } }
 }

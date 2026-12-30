@@ -6,7 +6,7 @@ import SwiftUI
 struct VersionsView: View {
     let site: Site
     /// Nil if the versions aren't for a device.
-    var device: AppleDevice?
+    let device: AppleDevice?
     @Environment(AppModel.self) private var app
     @State private var versions: [SoftwareVersion] = []
     /// From when the list is, if a newer one isn't available.
@@ -17,13 +17,28 @@ struct VersionsView: View {
     @State private var isLoading = true
     @State private var query = ""
     @State private var position = ScrollPosition(edge: .top)
+    /// Which versions someone wants to see: how finished they are, or which system they are for. Each list comes back to the
+    /// last choice.
+    @AppStorage private var lastChoice: String
+
+    init(site: Site, device: AppleDevice? = nil) {
+        self.site = site
+        self.device = device
+        let key = switch site.versions {
+        case .androidStudio: "androidStudioStage"
+        case .linux: "linuxSystem"
+        default: "xcodeStage"
+        }
+        _lastChoice = AppStorage(wrappedValue: "", key)
+    }
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if !versions.isEmpty { introduction }
-                ForEach(families, id: \.self) { family in
-                    header(family, facts(about: family))
+                ForEach(shown.families, id: \.self) { family in
+                    // Above the list, there is the name already.
+                    if !query.isEmpty { header(family, facts(about: family)) }
                     rows(for: shown.filter { $0.family == family })
                 }
                 let old = shown.filter { $0.isSigned == false }
@@ -46,15 +61,24 @@ struct VersionsView: View {
             .padding(.horizontal, 24)
             .padding(.bottom, 18)
             // Without a new identity, a shorter list can stay blank if the longer one was scrolled down.
-            .id(query)
+            .id([query, choice])
         }
         .scrollPosition($position)
-        .onChange(of: query) { position.scrollTo(edge: .top) }
+        .onChange(of: [query, choice]) { position.scrollTo(edge: .top) }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let oldDate {
                 OldListBar(date: oldDate, tryAgain: load)
             } else if let notice {
                 NoticeBar(text: notice, tryAgain: load).background(.background)
+            }
+        }
+        .safeAreaBar(edge: .top, spacing: 0) {
+            // The search looks through all of them.
+            if query.isEmpty, choices.count > 1 {
+                Picker("Versions", selection: Binding { choice } set: { lastChoice = $0 }) {
+                    ForEach(choices, id: \.self) { Text(title(of: $0)) }
+                }
+                .aboveList()
             }
         }
         .overlay {
@@ -92,18 +116,17 @@ struct VersionsView: View {
         default: nil
         }
         if let text {
-            Text(text)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 14)
-                .padding(.bottom, 2)
+            VStack(alignment: .leading, spacing: 4) {
+                let facts = facts(about: choice)
+                if query.isEmpty, !facts.isEmpty { Text(facts).foregroundStyle(.primary) }
+                Text(text)
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 14)
+            .padding(.bottom, 2)
         }
-    }
-
-    /// The Linux systems, in the order of the list.
-    private var families: [String] {
-        shown.compactMap(\.family).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     }
 
     private func facts(about family: String) -> String {
@@ -196,8 +219,34 @@ struct VersionsView: View {
     }
 
     private var shown: [SoftwareVersion] {
-        query.isEmpty ? versions : versions.filter {
-            $0.name.localizedStandardContains(query) || $0.build.localizedStandardContains(query)
+        if query.isEmpty {
+            let choice = choice
+            return choice.isEmpty ? versions : versions.filter { $0.stage.rawValue == choice || $0.family == choice }
+        }
+        return versions.filter { $0.name.localizedStandardContains(query) || $0.build.localizedStandardContains(query) }
+    }
+
+    /// What there is to choose from above the list. An empty one stands for all versions.
+    private var choices: [String] {
+        switch site.versions {
+        case .xcode, .androidStudio: [""] + versions.stages.map(\.rawValue)
+        case .linux: versions.families
+        // The others have hardly any unfinished versions.
+        default: []
+        }
+    }
+
+    /// The last choice, if there is still anything like that in the list.
+    private var choice: String { choices.contains(lastChoice) ? lastChoice : choices.first ?? "" }
+
+    private func title(of choice: String) -> String {
+        switch SoftwareVersion.Stage(rawValue: choice) {
+        case .canary: "Canary"
+        case .beta: "Beta"
+        // For release candidates. In full, the choice would be too wide for a small window.
+        case .candidate: "RC"
+        case .final: "Stable"
+        case nil: choice.isEmpty ? "All" : choice
         }
     }
 

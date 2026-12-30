@@ -3,6 +3,19 @@ import Testing
 @testable import Sites
 
 @Suite struct LinuxVersionTests {
+    /// Above the list, someone can choose between them.
+    @Test func knowsWhichSystemsAreInAList() throws {
+        let link = try #require(URL(string: "https://example.com/a.iso"))
+        let versions = ["Ubuntu", nil, "Debian", "Ubuntu", "Kali", "Debian"].map { family in
+            SoftwareVersion(
+                name: "", build: "", date: nil, stage: .final, neededMacOS: nil, isSigned: nil, family: family,
+                file: FileList.File(path: "a.iso", link: link)
+            )
+        }
+        #expect(versions.families == ["Ubuntu", "Debian", "Kali"])
+        #expect([SoftwareVersion]().families.isEmpty)
+    }
+
     private func hash(_ digit: Character) -> String { String(repeating: digit, count: 64) }
 
     // MARK: Ubuntu

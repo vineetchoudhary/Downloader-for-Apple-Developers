@@ -44,10 +44,7 @@ struct DevicesView: View {
                         Text(kind.title).tag(place)
                     }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: 460)
-                .padding(.vertical, 12)
+                .aboveList()
             }
         }
         .searchable(text: $query, prompt: "Search devices")
@@ -154,6 +151,16 @@ extension AppleDevice {
         case .appleTV: "appletv"
         case .mac, .other: symbols.first { name.contains($0.0) }?.1 ?? "desktopcomputer"
         }
+    }
+}
+
+extension Picker {
+    /// For the choice above a list, such as between iPhone and iPad.
+    func aboveList() -> some View {
+        pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: 460)
+            .padding(.vertical, 12)
     }
 }
 
