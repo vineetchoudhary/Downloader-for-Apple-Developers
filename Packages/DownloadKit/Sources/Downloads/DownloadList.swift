@@ -623,8 +623,8 @@ public final class DownloadList {
                 stopTrying(id)
                 isResumable = current.isResumable
                 hosts.formUnion([download.link.shortHost, current.link.shortHost])
-                // Someone wants this file once more, and by now it's a new version. The checksum was for the old one.
-                if download.fileName == nil, !download.marks.isEmpty, !download.isSame(as: current) { update(id) { $0.sha256 = nil } }
+                // By now, it's a new version. The checksum was for the old one.
+                if !download.isSame(as: current) { update(id) { $0.sha256 = nil } }
                 let sha256 = if let known = self[id]?.sha256 { PublishedSHA256(known, isCertain: true) } else {
                     await sites.publishedSHA256(of: current, on: site)
                 }
@@ -659,6 +659,7 @@ public final class DownloadList {
                     unreachable[download.link.shortHost] = unreachable[download.link.shortHost] ?? id
                     update(id) { $0.state = .offline }
                     try? await Task.sleep(for: retryDelay)
+                    passOn(id)
                 case .stop(let state):
                     guard case .failed(let reason) = state else {
                         update(id) { $0.state = state }
@@ -1092,8 +1093,9 @@ public final class DownloadList {
         guard let download = self[id] else { return true }
         if isHeldBack(download) { return false }
         let host = download.link.shortHost
-        // One is enough to find out when it's back. Otherwise all files of a model would fail one after another.
-        if let other = unreachable[host], other != id { return false }
+        // One is enough to find out when it's back. Otherwise all files of a model would fail one after another. But one that
+        // waits for the end of the quiet hours doesn't find out anything.
+        if let other = unreachable[host], other != id, self[other].map(isHeldBack) != true { return false }
         // The limit is for all files from there together.
         return connectionLimit(of: host) == nil || !turns.running.contains { self[$0]?.link.shortHost == host }
     }
@@ -1102,6 +1104,15 @@ public final class DownloadList {
     private func stopTrying(_ id: Download.ID) {
         guard let host = unreachable.first(where: { $0.value == id })?.key else { return }
         unreachable[host] = nil
+        turns.startNext()
+    }
+
+    /// Lets the next one from the same host try. It may be only this file that can't be reached.
+    private func passOn(_ id: Download.ID) {
+        guard let host = unreachable.first(where: { $0.value == id })?.key,
+              let next = turns.first(where: { self[$0].map { $0.link.shortHost == host && !isHeldBack($0) } == true })
+        else { return }
+        unreachable[host] = next
         turns.startNext()
     }
 

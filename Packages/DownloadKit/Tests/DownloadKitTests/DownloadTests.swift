@@ -527,6 +527,22 @@ extension Setup {
         }
     }
 
+    /// Lists of files come with checksums. Of a nightly version, there is a new one each day.
+    @Test func aNewVersionDoesNotNeedTheOldChecksum() async throws {
+        try await withSetup { it in
+            it.server.change { $0.bytesPerSecond = 32 << 10 }
+            let file = FileList.File(path: "nightly.zip", link: it.link("public"), sha256: sha256Text(of: it.server.file))
+            it.list.add([file], from: FileList(title: "Nightly", files: [file]), to: it.folder)
+            try await it.waitForProgress()
+            it.list.pause(try it.download.id)
+            try await it.waitForSilence(in: it.folder)
+            it.server.replaceFile()
+            it.server.change { $0.bytesPerSecond = nil }
+            it.list.resume(try it.download.id)
+            try await it.expectFile(named: "nightly.zip")
+        }
+    }
+
     @Test func cancellingAndQuittingRightAfterThatLeavesNothingBehind() async throws {
         try await withSetup { it in
             it.server.change { $0.bytesPerSecond = 64 << 10 }

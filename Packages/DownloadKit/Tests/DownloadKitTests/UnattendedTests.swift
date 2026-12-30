@@ -154,6 +154,20 @@ import TestServer
         }
     }
 
+    /// Some sites have their files on many computers, and one of those can be down.
+    @Test func whatNobodyCanReachDoesNotHoldUpTheOthers() async throws {
+        try await withSetup { it in
+            it.list.settings.downloadsAtOnce = 1
+            // Nothing answers there.
+            let dead = ["dead 1", "dead 2"].map { FileList.File(path: $0, link: URL(string: "http://127.0.0.1:1/\($0.last!)")!) }
+            let good = ["a", "b", "c"].map { FileList.File(path: $0, link: it.link("pub/\($0)")) }
+            it.list.add(dead + good, from: FileList(title: "Files", files: []), to: it.folder)
+            try await wait(for: "the others") { it.list.downloads.count(where: \.isFinished) == 3 }
+            #expect(it.files == ["a", "b", "c"])
+            #expect(it.list.downloads.count(where: \.isActive) == 2, "These keep trying")
+        }
+    }
+
     @Test func triesAgainAfterARestart() async throws {
         try await withTemporaryFolder { folder in
             let list = folder.appending(path: "Downloads.json")

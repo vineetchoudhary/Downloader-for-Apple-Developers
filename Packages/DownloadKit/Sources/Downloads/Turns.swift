@@ -72,6 +72,9 @@ final class Turns {
         }
     }
 
+    /// The first in line that fits.
+    func first(where fits: (UUID) -> Bool) -> UUID? { waiting.first { fits($0.id) }?.id }
+
     /// Lets some of those that wait go before all others. Their own order stays.
     func moveToFront(_ ids: Set<UUID>) {
         var chosen = waiting.filter { ids.contains($0.id) }
