@@ -299,6 +299,32 @@ private func shell(_ script: String, in folder: URL) throws { try #require(try s
         }
     }
 
+    /// Someone can be faster than the program.
+    @Test(.timeLimit(.minutes(1))) func stopsAProgramThatHasJustStarted() async throws {
+        try await withTemporaryFolder { folder in
+            let task = Task {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return try await run([["/bin/sleep", "30"]], in: folder)
+            }
+            let time = await ContinuousClock().measure {
+                await #expect(throws: CancellationError.self) { _ = try await task.value }
+            }
+            #expect(time < .seconds(20))
+        }
+    }
+
+    /// Until then, it can still write something into a folder that is about to be deleted.
+    @Test(.timeLimit(.minutes(1))) func waitsForTheEndOfAProgram() async throws {
+        try await withTemporaryFolder { folder in
+            let script = "trap '/bin/sleep 1; : >done; exit' TERM; : >ready; repeat 300 { /bin/sleep 0.1 }"
+            let task = Task { try await run([["/bin/zsh", "-fc", script]], in: folder) }
+            try await wait(for: "it to begin") { try contents(of: folder) == ["ready"] }
+            task.cancel()
+            await #expect(throws: CancellationError.self) { _ = try await task.value }
+            #expect(try contents(of: folder) == ["done", "ready"])
+        }
+    }
+
     @Test func leavesNothingWhenCancelled() async throws {
         try await withTemporaryFolder { folder in
             let file = folder.appending(path: "Many.zip")

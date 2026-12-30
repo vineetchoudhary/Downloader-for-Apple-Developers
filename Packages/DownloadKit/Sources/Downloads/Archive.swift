@@ -10,6 +10,8 @@ struct Archive {
         case leadsOutside
         /// To most disks, "A.txt" and "a.txt" are the same file, so one of them would be lost.
         case sameNames
+        /// Such as a pipe. Whoever reads from one may wait forever.
+        case oddThings
         case holdsMore
         /// Over 4 GB, but without the numbers for that. Older versions of macOS make such archives.
         case tooBigForItsForm
@@ -26,6 +28,7 @@ struct Archive {
             case .empty: "This archive is empty."
             case .leadsOutside: "This archive has files that would land outside its folder."
             case .sameNames: "This archive has files whose names differ only in capitals. This disk can't keep them apart."
+            case .oddThings: "This archive has something in it that is neither a file nor a folder."
             case .holdsMore: "This archive holds more than it says."
             case .tooBigForItsForm: "This archive is over 4 GB, in an old form. Only the Finder may be able to open it."
             case .unknownForm: "This archive is packed in a way that macOS can't open."
@@ -225,6 +228,7 @@ struct Archive {
         }
         if workshop.size > limit { throw tooMuch }
         try await workshop.unlock()
+        if workshop.hasOddThings { throw Problem.oddThings }
         // Without this mark, macOS would skip its safety check on the apps in there.
         if let mark = file.quarantine {
             let result = try await workshop.run(["/usr/bin/xattr", "-rsw", URL.quarantine, mark, "."])
@@ -314,7 +318,30 @@ struct Workshop {
 
     /// Deletes one that is still there from an earlier time, for example because the app has crashed.
     @concurrent static func clear(leftBehindAs name: String, in parent: URL) async {
-        await (try? Workshop(thatExistsAs: name, in: parent))?.clear()
+        guard let workshop = try? Workshop(thatExistsAs: name, in: parent) else { return }
+        await workshop.stopOldPrograms()
+        await workshop.clear()
+    }
+
+    /// Without the app, a program that was unpacking goes on, and brings back what gets deleted. By now it has no parent
+    /// any more, but this is still the folder that it works in.
+    private func stopOldPrograms() async {
+        let old = Self.programsWithoutParent(in: place)
+        for id in old { kill(id, SIGKILL) }
+        for _ in 0..<50 where old.contains(where: { kill($0, 0) == 0 }) { try? await Task.sleep(for: .milliseconds(100)) }
+    }
+
+    private static func programsWithoutParent(in place: String) -> [pid_t] {
+        var ids = [pid_t](repeating: 0, count: Int(proc_listallpids(nil, 0)) + 100)
+        let count = proc_listallpids(&ids, Int32(ids.count * MemoryLayout<pid_t>.size))
+        return ids.prefix(Int(max(0, count))).filter { id in
+            var program = proc_bsdinfo(), folders = proc_vnodepathinfo()
+            let programSize = Int32(MemoryLayout.size(ofValue: program)), foldersSize = Int32(MemoryLayout.size(ofValue: folders))
+            guard proc_pidinfo(id, PROC_PIDTBSDINFO, 0, &program, programSize) == programSize, program.pbi_ppid == 1,
+                  proc_pidinfo(id, PROC_PIDVNODEPATHINFO, 0, &folders, foldersSize) == foldersSize
+            else { return false }
+            return withUnsafeBytes(of: folders.pvi_cdir.vip_path) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } == place
+        }
     }
 
     /// Runs a program that can't write or delete anything outside of the folder.
@@ -337,6 +364,9 @@ struct Workshop {
     /// Deletes the folder with all that is left in it. Not even a cancellation stops this.
     func clear() async {
         await Task {
+            // That is enough for most of them, and goes on even if the app quits in the meantime.
+            _ = try? await run(["/bin/rm", "-rf", place])
+            if !folder.exists { return }
             try? await unlock()
             _ = try? await run(["/bin/rm", "-rf", place])
         }.value
@@ -344,6 +374,12 @@ struct Workshop {
 
     /// How much is in it.
     var size: Int64 { items([.fileSizeKey]).reduce(0) { $0 + Int64($1.values.fileSize ?? 0) } }
+
+    /// Whether there is anything but files, folders and links.
+    var hasOddThings: Bool {
+        let usual: [URLFileResourceType] = [.regular, .directory, .symbolicLink]
+        return items([.fileResourceTypeKey]).contains { !usual.contains($0.values.fileResourceType ?? .unknown) }
+    }
 
     /// Everything in it. This doesn't follow links.
     private func items(_ keys: Set<URLResourceKey>) -> some Sequence<(url: URL, values: URLResourceValues)> {

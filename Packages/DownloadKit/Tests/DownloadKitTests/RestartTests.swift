@@ -81,6 +81,32 @@ import Testing
         }
     }
 
+    /// After a crash, the program that was unpacking goes on. What it puts into the folder must not get in the way.
+    @Test(.timeLimit(.minutes(1))) func anOldProgramDoesNotGetInTheWay() async throws {
+        var old: pid_t = 0
+        try await restart(with: archiveOfPhotos(), unpacks: true) { download, files in
+            let half = files.appending(path: ".\(download.id.uuidString)", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: half, withIntermediateDirectories: true)
+            // It makes a new file every few milliseconds, for a minute at the most. Without its parent, it is like one from
+            // before a crash.
+            let parent = Process(), pipe = Pipe()
+            parent.executableURL = URL(filePath: "/bin/zsh")
+            parent.arguments = ["-fc", "zmodload zsh/zselect; (repeat 6000 { mkdir -p a/b; : >a/b/$RANDOM; zselect -t 1 }) >/dev/null & echo $!"]
+            parent.currentDirectoryURL = half
+            parent.standardOutput = pipe
+            try parent.run()
+            parent.waitUntilExit()
+            old = try #require(pid_t(String(decoding: pipe.fileHandleForReading.availableData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)))
+            #expect(kill(old, 0) == 0)
+        } _: { list, files in
+            #expect(list.downloads[0].unpackedItem?.lastPathComponent == "Photos")
+            #expect(list.downloads[0].remark == nil)
+            let names = try contents(of: files)
+            #expect(names == ["Photos"])
+            #expect(kill(old, 0) == -1)
+        }
+    }
+
     /// The disk with the file can take a while longer than the app, or be somewhere else.
     @Test(arguments: [true, false]) func waitsForTheDisk(unpacks: Bool) async throws {
         try await restart(with: archiveOfPhotos(), unpacks: unpacks) { download, files in

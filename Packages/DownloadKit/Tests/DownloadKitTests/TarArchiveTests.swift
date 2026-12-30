@@ -170,6 +170,17 @@ private func shell(_ script: String, in folder: URL) throws {
         return archive[0..<8] + bytes(checksum(place)) + place + archive[32..<start] + list
     }
 
+    /// Whoever reads from a pipe waits until someone writes something into it. Here, that would be never.
+    @Test(.timeLimit(.minutes(1))) func refusesWhatIsNeitherAFileNorAFolder() async throws {
+        try await withTemporaryFolder { folder in
+            for name in ["pipe", "a/b/pipe"] {
+                await #expect(throws: Archive.Problem.oddThings) {
+                    _ = try await unpack(tar([Entry(name: "note", data: Data([1])), Entry(name: name, kind: "6")]), in: folder)
+                }
+            }
+        }
+    }
+
     @Test func keepsTheNewerOfTwoFilesWithOneName() async throws {
         try await withTemporaryFolder { folder in
             let result = try await unpack(tar([Entry(name: "a", data: Data("old".utf8)), Entry(name: "a", data: Data("new".utf8))]), in: folder)

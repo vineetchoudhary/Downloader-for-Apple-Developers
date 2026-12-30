@@ -43,9 +43,19 @@ struct AppleArchive {
         let folder = file.deletingLastPathComponent()
         await Workshop.clear(leftBehindAs: workshopName, in: folder)
         // Nothing appears in the folder before it is complete.
-        let workshop = folder.appending(path: workshopName, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: workshop, withIntermediateDirectories: false)
-        defer { try? FileManager.default.removeItem(at: workshop) }
+        let workshop = try Workshop(named: workshopName, in: folder)
+        do {
+            try await expand(into: workshop.folder)
+            let names = try takeOut(of: workshop.folder, to: folder)
+            await workshop.clear()
+            return names
+        } catch {
+            await workshop.clear()
+            throw error
+        }
+    }
+
+    private func expand(into workshop: URL) async throws {
         let path = file.path(percentEncoded: false)
         if file.pathExtension.lowercased() == "aea" {
             let key = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
@@ -65,7 +75,10 @@ struct AppleArchive {
             let (statuses, messages) = try await run([["/usr/bin/xip", "--expand", path]], in: workshop)
             if statuses != [0] { throw Problem.failed(messages.replacing("xip: error: ", with: "")) }
         }
-        return try FileManager.default.contentsOfDirectory(at: workshop, includingPropertiesForKeys: nil).map { item in
+    }
+
+    private func takeOut(of workshop: URL, to folder: URL) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(at: workshop, includingPropertiesForKeys: nil).map { item in
             let name = unusedFileName(item.lastPathComponent, in: folder)
             try FileManager.default.moveItem(at: item, to: folder.appending(path: name))
             return name
@@ -152,6 +165,8 @@ func run(_ commands: [[String]], in folder: URL) async throws -> (statuses: [Int
     let started = programs
     return try await withTaskCancellationHandler {
         for program in started { try program.start() }
+        // Until now, there was nothing to stop.
+        if Task.isCancelled { for program in started { program.stop() } }
         var statuses: [Int32] = []
         for program in started { statuses.append(await program.status()) }
         try Task.checkCancellation()
@@ -179,8 +194,11 @@ private final class Program: @unchecked Sendable {
 
     func start() throws { try process.run() }
     func stop() { if process.isRunning { process.terminate() } }
+    /// Also waits after a cancellation, because until the end, it can still write something.
     func status() async -> Int32 {
-        for await status in ends { return status }
-        return -1
+        await Task {
+            for await status in ends { return status }
+            return -1
+        }.value
     }
 }
