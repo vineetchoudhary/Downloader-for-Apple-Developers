@@ -81,6 +81,24 @@ The turtle turns your speed limit on and off. To choose another limit, click the
 
 In the [settings](settings.md#general), you can keep the arrow there all the time, or never show it.
 
+## Suggestions
+
+![Above the list, the app asks whether to unpack archives automatically. The answers are Unpack Automatically, Not Now and Don't Ask Again.](images/suggestion-light.webp#gh-light-mode-only)
+![Above the list, the app asks whether to unpack archives automatically. The answers are Unpack Automatically, Not Now and Don't Ask Again.](images/suggestion-dark.webp#gh-dark-mode-only)
+
+Now and then, the app suggests a setting that fits what you are doing. The question waits above the list, and doesn't stop anything.
+
+| When | What the app suggests |
+|---|---|
+| You download a ZIP, 7z or tar file | [Unpack archives](settings.md#general) when they arrive. That includes the one you are downloading. |
+| You download from the same site for the third time | [A folder](settings.md#folders) for the files from this site |
+| There are files of three different types in the list | [Folders by type](settings.md#folders) |
+| You pause everything while it's fast | [Limit the speed](settings.md#general) instead, and go on |
+| Your Mac has restarted, and downloads waited until you opened the app | [Open the app at login](settings.md#general) |
+| It's after 8 PM, and everything will take another hour or more | [Let the Mac sleep](settings.md#when-all-downloads-are-done) when all downloads are done |
+
+**Not Now** means that the app asks again in a week at the earliest. After **Don't Ask Again**, it doesn't come back to that. You see at most one suggestion a day, and none for a setting that you have turned on already. To turn all of them off, use **Suggest settings that could help** in the [settings](settings.md#general).
+
 ## When a download stops
 
 ![Six downloads: one running, one that tries again at 9:29 PM, one waiting for a sign-in, one paused, and two finished and checked](images/recover-light.webp#gh-light-mode-only)
@@ -100,7 +118,7 @@ In the [settings](settings.md#general), you can keep the arrow there all the tim
 | Something else in red | It says what went wrong. The round arrow tries again, and keeps what has arrived. More under [Troubleshooting](troubleshooting.md). |
 | Moved or deleted | The file isn't where it was saved. The arrow [downloads it again](#download-a-file-again). |
 
-If you quit the app or restart your Mac, unfinished downloads continue the next time you open the app. When you quit while downloads are active, the app asks first. A few sites can't continue a file. The app then starts that file over.
+If you quit the app or restart your Mac, unfinished downloads continue the next time you open the app. When you quit while downloads are active, the app asks first. A few sites can't continue a file. The app then starts that file over. If a file was already complete, but not yet compared or unpacked, the app does that now.
 
 ### When a site has a problem
 
@@ -122,7 +140,7 @@ Xcode has no checksum. Apple signs it instead, and the app [checks that](downloa
 
 ### Use a checksum from a web page
 
-Right-click the download, choose **Compare with Checksum…**, and paste what the page shows. You don't have to wait for the file: the app then compares it as soon as everything is here.
+Right-click the download, choose **Compare with Checksum…**, and paste what the page shows. You don't have to wait for the file: the app then compares it as soon as everything is here. If you took the wrong checksum, open the same window again, and empty the field.
 
 For a file that isn't in the list, drop it on the window, or choose **Downloads > Check a File…**. The app knows SHA-256, SHA-384, SHA-512, SHA-1 and MD5, and sees by itself which one you have pasted. It also works [in the Terminal](check-sha256-on-mac.md).
 
@@ -131,6 +149,8 @@ For a file that isn't in the list, drop it on the window, or choose **Downloads 
 The app fetches each file over up to 16 connections. That helps a lot when a site limits the speed of each connection. When it doesn't, your internet connection sets the pace, as in any browser. [Faster downloads on a Mac](faster-downloads-on-mac.md) shows how to find out which one it is.
 
 A few sites refuse many connections at once. The app notices that and gets by with fewer. For Wikimedia, it never uses more than the three that are allowed there.
+
+To leave room for something else, such as a video call, [limit the speed](settings.md#general) of all downloads together, or let the [schedule](settings.md#schedule) do that at certain hours. While there is a limit, a turtle next to the total speed shows it, at the top of the window. Click it to choose another limit, or none. A limit from your schedule ends by itself.
 
 ## Notifications, Shortcuts and Spotlight
 

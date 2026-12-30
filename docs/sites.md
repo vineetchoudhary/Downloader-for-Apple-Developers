@@ -32,8 +32,10 @@ The buttons at the top help you with the page. Point at one to see what it does:
 | Linux | The newest installers of Ubuntu, Debian, Fedora and Kali for virtual machines on your Mac. No sign-in. More under [Linux](#linux). |
 | Android Studio | A list of all versions for Macs with Apple silicon. No sign-in. More under [Android Studio](#android-studio). |
 
-![The list of Xcode versions, each with its date, size and the macOS it needs](images/xcode-light.webp#gh-light-mode-only)
-![The list of Xcode versions, each with its date, size and the macOS it needs](images/xcode-dark.webp#gh-dark-mode-only)
+![The list of Xcode versions, each with its date, size and the macOS it needs. Buttons above it show all versions, stable ones, release candidates or betas.](images/xcode-light.webp#gh-light-mode-only)
+![The list of Xcode versions, each with its date, size and the macOS it needs. Buttons above it show all versions, stable ones, release candidates or betas.](images/xcode-dark.webp#gh-dark-mode-only)
+
+The buttons above the lists of Xcode and Android Studio choose what you see: all versions, only stable ones, release candidates (RC) or betas. For Linux, they choose the system. The app remembers that for each list. The search field looks through all versions.
 
 The files for Xcode and for all devices come straight from Apple. The lists themselves are kept by [xcodereleases.com](https://xcodereleases.com) and [ipsw.me](https://ipsw.me), which learns the models you look at. The list of macOS installers is Apple's own. Each Linux system comes from those who make it. JetBrains keeps the list for Android Studio, and the files come from Google.
 
@@ -55,10 +57,10 @@ To install macOS on several Macs, or from a USB stick, you need the full install
 
 ## Linux
 
-To run Linux on your Mac, you need two things: a program for virtual machines, such as [UTM](https://mac.getutm.app), which is free, Parallels or VMware Fusion, and an installer for Apple silicon. Choose **Linux** in the sidebar, and click **Download** next to a version.
+To run Linux on your Mac, you need two things: a program for virtual machines, such as [UTM](https://mac.getutm.app), which is free, Parallels or VMware Fusion, and an installer for Apple silicon. Choose **Linux** in the sidebar, pick a system above the list, and click **Download** next to a version.
 
-![The list of Linux systems, with Ubuntu and Debian and the size of each file](images/linux-light.webp#gh-light-mode-only)
-![The list of Linux systems, with Ubuntu and Debian and the size of each file](images/linux-dark.webp#gh-dark-mode-only)
+![The versions of Ubuntu, with the size of each file. Buttons above them lead to Debian, Fedora and Kali.](images/linux-light.webp#gh-light-mode-only)
+![The versions of Ubuntu, with the size of each file. Buttons above them lead to Debian, Fedora and Kali.](images/linux-dark.webp#gh-dark-mode-only)
 
 | System | Good to know |
 |---|---|
@@ -73,7 +75,9 @@ These installers are only for Macs with Apple silicon. For an Intel Mac or a PC,
 
 ## Android Studio
 
-Choose **Android Studio** in the sidebar, and click **Download** next to a version. Those with a blue symbol are final. A purple symbol means that a version isn't finished, such as the weekly Canary builds.
+Choose **Android Studio** in the sidebar, and click **Download** next to a version. Those with a blue symbol are stable. A purple symbol means that a version isn't finished, such as the weekly Canary builds.
+
+To see only one kind, use the buttons above the list. Under **Beta**, there are only older versions, because Google has gone from Canary straight to RC since March 2025.
 
 The list goes back to 2021, when the first version for Apple silicon came out. When you download one, you agree to [Google's terms](https://developer.android.com/studio/terms). To install it, open the file, and drag Android Studio into the Applications folder.
 

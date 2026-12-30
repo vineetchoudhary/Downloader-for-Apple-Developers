@@ -2,13 +2,13 @@
 
 The App Store offers one version of Xcode. Apple's download page for developers also has older versions and betas, as files that you can keep or copy to another Mac. A free Apple Account is enough. You don't have to join the paid Apple Developer Program.
 
-![The list of Xcode versions, each with its date, size and the macOS it needs](images/xcode-light.webp#gh-light-mode-only)
-![The list of Xcode versions, each with its date, size and the macOS it needs](images/xcode-dark.webp#gh-dark-mode-only)
+![The list of Xcode versions, each with its date, size and the macOS it needs. Buttons above it show all versions, stable ones, release candidates or betas.](images/xcode-light.webp#gh-light-mode-only)
+![The list of Xcode versions, each with its date, size and the macOS it needs. Buttons above it show all versions, stable ones, release candidates or betas.](images/xcode-dark.webp#gh-dark-mode-only)
 
 ## Download it
 
 1. [Install Downloader for Mac](installation.md), and choose **Apple Developer** in the sidebar.
-2. Find your version, and click **Download**. The search field takes a version or a build, such as *26.4* or *27C47*.
+2. Find your version, and click **Download**. The buttons above the list show only stable versions, release candidates (RC) or betas. The search field takes a version or a build, such as *26.4* or *27C47*.
 3. The first time, click **Sign In** in the list of downloads, and sign in with your Apple Account. The download starts by itself afterwards.
 
 You can also get the file from [Apple's page](https://developer.apple.com/download/all/) in any browser. The app helps when a big download gets interrupted: it keeps what has arrived, and [continues from there](usage.md#when-a-download-stops).

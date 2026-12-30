@@ -90,12 +90,15 @@
 .mac .side a.entry { color: inherit; }
 /* These stay in sight when there isn't enough room for the list. */
 .mac .side .foot { position: sticky; z-index: 1; bottom: -.4em; height: 2.3em; border-radius: 0; background: var(--side); box-shadow: 0 .7em 0 var(--side); }
-.mac .side .entry:not(.foot) + .foot { bottom: 2em; margin-top: auto; box-shadow: 0 -1px 0 var(--rim), 0 .3em 0 var(--side); }
+.mac .side .entry:not(.foot) + .foot { bottom: 2em; margin-top: auto; background: linear-gradient(var(--rim), var(--rim)) top / 100% 1px no-repeat var(--side); box-shadow: 0 .3em 0 var(--side); }
 .mac .toolbar { display: flex; align-items: center; gap: .7em; padding: .95em 1.2em .5em 1.7em; }
 .mac .toolbar .lights { display: none; }
 .mac .title { flex: 1; min-width: 0; line-height: 1.25; }
 .mac .title > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .mac .title small { font-variant-numeric: tabular-nums; }
+.mac .title:has(.limited:not([hidden])) { display: grid; grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; column-gap: .65em; }
+.mac .title:has(.limited:not([hidden])) b { grid-column: 1 / -1; }
+.mac .title .limited { display: flex; align-items: center; gap: .3em; margin: -.15em 0; padding: .1em .6em; border-radius: 1em; background: color-mix(in srgb, var(--blue) 14%, transparent); color: var(--blue); font-size: .78em; font-weight: 650; }
 .mac :is(.tools, .search) { display: flex; align-items: center; gap: 1em; height: 2.6em; padding: 0 1em; border-radius: 2em; background: var(--back); box-shadow: 0 0 0 1px var(--rim), 0 .2em .8em #0000000f; }
 .mac .search { width: 15em; gap: .5em; color: var(--soft); white-space: nowrap; }
 .mac .field { display: flex; align-items: center; gap: .7em; height: 2.7em; margin: .8em 1.2em .5em 1.5em; padding: 0 .35em 0 1em; border-radius: 2em; box-shadow: 0 0 0 1px var(--rim), 0 .2em .8em #0000000d; font-size: 1.15em; color: var(--soft); transition: box-shadow .2s; }
@@ -177,13 +180,25 @@
 .try .search { width: 16.5em; }
 .try .tools :is(button, svg) { display: flex; align-items: center; gap: .45em; height: 100%; }
 .try .tools button { padding: 0 .7em; white-space: nowrap; }
+.try .tools button:disabled { opacity: .35; cursor: default; }
 .try .tools > svg { width: 1.4em; margin: 0 .5em; color: var(--faint); }
 .try .search input { min-width: 0; width: 100%; padding: 0; border: 0; background: none; outline: 0; }
 .try .search:focus-within { box-shadow: 0 0 0 .2em color-mix(in srgb, var(--blue) 45%, transparent); }
 .try ::placeholder { color: var(--soft); opacity: 1; }
+.try .advice { flex: none; display: flex; gap: 1em; margin: .5em 1.2em .7em 1.5em; padding: 1em 1.1em 1.1em; border-radius: 1.2em; background: color-mix(in srgb, var(--blue) 10%, transparent); animation: appear .3s; }
+.try .advice > svg { width: 1.7em; height: 1.7em; color: var(--blue); }
+.try .advice :is(b, small) { display: block; }
+.try .advice b { font-weight: 650; }
+.try .advice .answers { display: flex; flex-wrap: wrap; gap: .55em; margin-top: .8em; }
+.try .stages { flex: none; display: grid; grid: auto / auto-flow 1fr; align-self: center; max-width: calc(100% - 2em); margin: .9em 0; border-radius: .5em; background: var(--fill); }
+.try .stages button { position: relative; padding: .25em .9em; border-radius: .5em; text-align: center; }
+.try .stages button + button::before { content: ""; position: absolute; inset: 25% auto 25% 0; width: 1px; background: var(--faint); }
+.try .stages [aria-pressed=true] { background: var(--blue); color: #fff; }
+.try .stages :is([aria-pressed=true], [aria-pressed=true] + button)::before { display: none; }
 .try .versions { padding: .3em 1.3em 0 1.6em; animation: appear .25s; }
 .try .version { position: relative; display: grid; grid-template-columns: 1.9em minmax(0, 1fr) auto; align-items: center; gap: 1.1em; padding: .78em 0; }
 .try .version + .version::before { content: ""; position: absolute; inset: 0 0 auto 3em; height: 1px; background: var(--rim); }
+.try .version:nth-child(1 of :not([hidden]))::before { display: none; }
 .try .version > svg { width: 1.75em; height: 1.75em; color: var(--blue); }
 .try .version.beta > svg { color: #c03bd8; }
 .try .version.old > svg { color: var(--faint); }

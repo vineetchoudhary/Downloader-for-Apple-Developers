@@ -183,15 +183,15 @@ Pick a version from a list, instead of hunting for the right link.
 <section markdown>
 <figure markdown>
 
-![The list of Xcode versions, each with its date, size and the macOS it needs](images/xcode-light.webp#only-light){ width=980 height=640 loading=lazy }
-![The list of Xcode versions, each with its date, size and the macOS it needs](images/xcode-dark.webp#only-dark){ width=980 height=640 loading=lazy }
+![The list of Xcode versions, each with its date, size and the macOS it needs. Buttons above it show all versions, stable ones, release candidates or betas.](images/xcode-light.webp#only-light){ width=980 height=640 loading=lazy }
+![The list of Xcode versions, each with its date, size and the macOS it needs. Buttons above it show all versions, stable ones, release candidates or betas.](images/xcode-dark.webp#only-dark){ width=980 height=640 loading=lazy }
 
 </figure>
 <div class="caption" markdown>
 
 ### Every version of Xcode { #xcode .feature }
 
-Old ones and betas, too, without the App Store. The app checks Apple's signature, and unpacks Xcode if you like.
+Old ones and betas, too, without the App Store. If you only want stable versions, that's one click. The app checks Apple's signature, and unpacks Xcode if you like.
 
 [Download Xcode](download-xcode.md){ .go }
 
@@ -234,15 +234,15 @@ For the day a device has to be restored. The list shows which versions Apple sti
 <section markdown>
 <figure markdown>
 
-![The versions of Android Studio, with their dates and sizes. Early ones are marked as Canary.](images/android-studio-light.webp#only-light){ width=980 height=640 loading=lazy }
-![The versions of Android Studio, with their dates and sizes. Early ones are marked as Canary.](images/android-studio-dark.webp#only-dark){ width=980 height=640 loading=lazy }
+![The versions of Android Studio, with their dates and sizes. Early ones are marked as Canary. Buttons above them show only one kind.](images/android-studio-light.webp#only-light){ width=980 height=640 loading=lazy }
+![The versions of Android Studio, with their dates and sizes. Early ones are marked as Canary. Buttons above them show only one kind.](images/android-studio-dark.webp#only-dark){ width=980 height=640 loading=lazy }
 
 </figure>
 <div class="caption" markdown>
 
 ### Every Android Studio for Apple silicon { #android-studio .feature }
 
-The newest version, the one that your project needs, or this week's Canary. The files come from Google. {new 3.3.0}
+The newest stable version, the one that your project needs, or this week's Canary. One click shows only the kind you want. The files come from Google. {new 3.3.0}
 
 [Download Android Studio](sites.md#android-studio){ .go }
 
@@ -367,6 +367,13 @@ The oldest one goes first, unless you [let another one pass](usage.md#choose-wha
 ### Get a deleted file back { #again .feature }
 
 The list knows where each file came from, and [downloads it again](usage.md#download-a-file-again) with one click. {new 3.3.0}
+
+</div>
+<div markdown>
+
+### The right setting at the right time { #suggestions .feature }
+
+When you download a ZIP file, the app offers to unpack them from now on. [Five more](usage.md#suggestions) come up when they help. {new 3.3.0}
 
 </div>
 </div>

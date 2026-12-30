@@ -40,9 +40,13 @@ If the app says that the file **doesn't match the checksum next to it on the sit
 
 If the file doesn't match **the checksum you have for it**, look at the web page again. The checksum may be for another version, or for another file. The app doesn't delete the file, but don't open it before you know.
 
+If the app says that a file **couldn't be compared**, it may still be fine. For an installer for macOS, Apple's list of checksums didn't arrive. For a checksum of yours, the app couldn't read the file, for example because its disk was gone. Then right-click the file, and choose **Compare with Checksum…**.
+
 ## An archive isn't unpacked
 
 The app only does that if you turn on [Unpack archives](settings.md#general), and not for files that you chose together. It opens ZIP, 7z and tar files, also with `.gz`, `.bz2` or `.xz` at the end. For others, such as `.rar` and `.zst`, you need another program. If it can't unpack one, the row says why, for example because the archive needs a password. The file stays where it is, so you can open it in the Finder.
+
+Many disks on a network have no Trash. There, the archive stays next to what was in it, and the row says so.
 
 ## Xcode was moved to the Trash
 

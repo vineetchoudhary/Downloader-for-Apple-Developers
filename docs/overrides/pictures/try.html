@@ -14,6 +14,14 @@
     </div>
     <div class="for-list">
       {{ field("button type=button") }}
+      <div class="advice" role="group" aria-label="Suggestion" hidden>
+        {{ icon("zip-box-outline") }}
+        <div>
+          <b>Unpack archives automatically?</b>
+          <small>ZIP, 7z and tar files are then unpacked as soon as they are here. The archive goes to the Trash.</small>
+          <div class="answers"><button type="button" class="word">Unpack Automatically</button><button type="button" class="plain">Not Now</button><button type="button" class="plain">Don't Ask Again</button></div>
+        </div>
+      </div>
       <div class="rows">
         {{ row("Xcode_27.3.xip", "Apple Developer", "XIP", 24, "blue", "0.5 of 2.1 GB  ·  48 MB/s  ·  33 sec left") }}
         {{ row("openai/whisper-large-v3", "Hugging Face", "", 23, "blue", "0.7 of 3.1 GB  ·  2 of 3 files  ·  48 MB/s  ·  50 sec left") }}
@@ -22,6 +30,7 @@
         {{ row("gh_2.108.0_macOS_arm64.zip", "GitHub", "ZIP", none, "green", "14.3 MB  ·", "check-decagram", "Checksum verified", "magnify") }}
       </div>
     </div>
+    <div class="stages for-versions" role="group" aria-label="Versions"></div>
     <div class="versions for-versions"></div>
     <div class="paged for-page"></div>
   </div>

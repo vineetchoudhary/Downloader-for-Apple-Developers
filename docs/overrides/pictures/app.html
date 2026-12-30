@@ -18,10 +18,11 @@
 </div>
 {% endmacro %}
 
-{% macro toolbar(title, status) %}
+{# The limit is for as long as there is one, like in App/Downloader/DownloadsView.swift. #}
+{% macro toolbar(title, status, limit="") %}
 <div class="toolbar">
   {{ lights() }}
-  <div class="title"><b>{{ title }}</b><small>{{ status }}</small></div>
+  <div class="title"><b>{{ title }}</b><small>{{ status }}</small>{% if limit %}<span class="limited">{{ icon("tortoise") }}{{ limit }}</span>{% endif %}</div>
   <span class="tools">{{ icon("pause") }}{{ icon("folder-outline") }}</span>
   <span class="search">{{ icon("magnify") }}Search downloads</span>
 </div>

@@ -58,13 +58,13 @@ const looks = {
   paused: download => ({bar: "gray", text: facts(download, "Paused"), button: "play"}),
   retrying: download => ({bar: "orange", tone: "orange", sign: "history", said: `The site isn't working right now (error 503). Tries again at ${download.until}.`, button: "refresh"}),
   checking: download => ({bar: "blue", text: facts(download, "Checking the file…"), button: "spinner"}),
-  unpacking: download => ({bar: "blue", text: facts(download, "Checking Apple's signature and unpacking…"), button: "spinner"}),
+  unpacking: download => ({bar: "blue", text: facts(download, download.isArchive ? "Unpacking…" : "Checking Apple's signature and unpacking…"), button: "spinner"}),
   needsSignIn: ({done}) => ({
     bar: done > 0 && "orange", tone: "orange", sign: "account-alert", said: done > 0 ? "Your sign-in expired. Progress is saved." : "Sign in to download this file.", action: "Sign In"}),
   needsChoice: () => ({sign: "compass-outline", said: "This link opens a web page. Choose the file there.", action: "Open Page"}),
-  finished: ({size, files, proof, isInstaller}) => ({
+  finished: ({size, files, proof, isInstaller, isArchive}) => ({
     text: [files && `${files} files`, sizeText(size)].filter(Boolean).join("  ·  ") + (proof ? "  ·" : ""), tone: "green", sign: "check-decagram", said: proof, button: "magnify",
-    next: isInstaller && "·  Open it for the installer app"}),
+    next: isInstaller ? "·  Open it for the installer app" : isArchive && "·  Unpacked"}),
 };
 const titles = {pause: "Pause", play: "Resume", refresh: "Try Again Now", magnify: "Show in Finder", spinner: "Checking"};
 
@@ -180,8 +180,8 @@ function linkScenes(place) {
 
   const press = async element => {
     element.classList.add("pressed");
-    await wait(260, signal);
-    element.classList.remove("pressed");
+    // The next scene can cut this one off.
+    try { await wait(260, signal); } finally { element.classList.remove("pressed"); }
   };
   const add = download => {
     const row = Row.make(download);
@@ -197,10 +197,11 @@ function linkScenes(place) {
     field.classList.remove("filled");
     text.textContent = "Paste a link to download";
   }
+  /** Of files on a web page, nobody knows the sizes yet. */
   async function chooseFiles(title, files, chosen) {
     one("b", sheet).textContent = title;
     one("small", sheet).textContent = `${files.length} files`;
-    one(".files", sheet).innerHTML = files.map(([name, size]) => `<span><i></i>${name}<small>${size}</small></span>`).join("");
+    one(".files", sheet).innerHTML = files.map(([name, size = ""]) => `<span><i></i>${name}<small>${size}</small></span>`).join("");
     const sum = one(".ends small", sheet), lines = all(".files span", sheet);
     sum.textContent = "";
     sheet.hidden = false;
@@ -208,7 +209,7 @@ function linkScenes(place) {
     let count = 0;
     for (const [index, total] of chosen) {
       lines[index].classList.add("ticked");
-      sum.textContent = `${++count} ${count === 1 ? "file" : "files"}  ·  ${total}`;
+      sum.textContent = [`${++count} ${count === 1 ? "file" : "files"}`, total].filter(Boolean).join("  ·  ");
       await wait(chosen.length > 4 ? 90 : 420, signal);
     }
     await wait(500, signal);
@@ -279,9 +280,7 @@ function linkScenes(place) {
       open("university.example", "university.example", `<i class="big"></i><i></i>${slides.slice(0, 6).map(name => `<u>${name}</u>`).join("")}`);
       await wait(1100, signal);
       await press(one(".toolbar .tools:last-child svg", website));
-      const sizes = [4.2, 3.8, 6.1, 5.4, 2.9, 7.3, 4.7, 5.6];
-      let total = 0;
-      await chooseFiles("Physics lectures", slides.map((name, index) => [name, `${sizes[index]} MB`]), sizes.map((size, index) => [index, `${(total += size).toFixed(1)} MB`]));
+      await chooseFiles("Physics lectures", slides.map(name => [name]), slides.map((_, index) => [index]));
       select("All");
       row.element.remove();
       add({name: "Physics lectures", source: "university.example", kind: "", state: "downloading", files: 8, size: 40e6, done: 1e6, speed: 5e6});
@@ -361,7 +360,7 @@ function eveningOn(screen) {
   ];
   const sizes = [18.4e9, 25.7e9];
   const rows = all(".row", screen).map(element => new Row(element, {}));
-  const status = one(".title small", screen), clock = one("time", screen), seconds = one(".countdown span b", screen);
+  const status = one(".title small", screen), limited = one(".limited", screen), clock = one("time", screen), seconds = one(".countdown span b", screen);
   const wifi = one(".menu use[href='#icon-wifi']", screen), arrow = one(".arrow .line", screen);
   let countdown, isOver = false;
 
@@ -385,6 +384,7 @@ function eveningOn(screen) {
     rows.forEach((row, file) => row.show({size: sizes[file], done: done[file], ...states[file]}));
     const active = states.filter(({state}) => state !== "finished"), speed = active.reduce((sum, {speed = 0}) => sum + speed, 0);
     status.textContent = active.length ? [`${active.length} active`, speed && speedText(speed)].filter(Boolean).join(" · ") : "Nothing active";
+    limited.hidden = time >= at(18, 0);
     clock.textContent = `Mon ${clockText(time)}`;
     wifi.setAttribute("href", isOffline ? "#icon-wifi-off" : "#icon-wifi");
     arrow.style.setProperty("--done", (done[0] + done[1]) / (sizes[0] + sizes[1]) * 100);
@@ -580,9 +580,11 @@ function menuBar(place) {
     const sum = key => rows.reduce((sum, {download}) => sum + download[key], 0), isOn = active().length > 0;
     line.style.setProperty("--done", sum("done") / sum("size") * 100);
     speed.textContent = isOn ? speedText(active().reduce((sum, {download}) => sum + download.speed, 0)) : "";
-    if (everything.dataset.isOn === String(isOn)) return;
-    everything.dataset.isOn = isOn;
-    everything.innerHTML = isOn ? `${icon("pause")}Pause All` : `${icon("play")}Resume All`;
+    const isPaused = !isOn && rows.some(({download}) => download.state === "paused");
+    everything.disabled = !isOn && !isPaused;
+    if (everything.dataset.isPaused === String(isPaused)) return;
+    everything.dataset.isPaused = isPaused;
+    everything.innerHTML = isPaused ? `${icon("play")}Resume All` : `${icon("pause")}Pause All`;
   }
   opener.addEventListener("click", () => { opener.ariaExpanded = !panel.classList.toggle("closed"); });
   everything.addEventListener("click", () => {
@@ -605,12 +607,28 @@ function menuBar(place) {
 // MARK: The app to try out
 
 const macOS266 = "Needs macOS 26.6 or later", intel = "Also for Intel Macs";
+/** How finished a version is. Its name says that. */
+const stageOf = title => /beta/i.test(title) ? "Beta" : title.includes("Canary") ? "Canary" : / (RC|Release Candidate)\b/.test(title) ? "RC" : "Stable";
+const aboutStages = {
+  Stable: "Only the versions that are finished. The app remembers what you choose here.",
+  RC: "Release candidates. The last one usually becomes the stable version.",
+  Beta: "Only betas, to try what comes next.",
+  Canary: "Canary builds come out almost every week, with the newest things and the most bugs.",
+  Ubuntu: "The most popular Linux among developers. LTS versions get updates for five years, all others for nine months.",
+  Debian: "Stable rather than new. Ubuntu and many others are made from it.",
+  Fedora: "Gets new things early, with a new version every six months.",
+  Kali: "With tools for testing how secure computers and networks are.",
+};
+/** What has to happen to an archive for those who want that. */
+const unpacking = {isArchive: true, step: "unpacking", takes: 2};
 const sites = {
   "Apple Developer": {
-    about: "Xcode", search: "Search Xcode versions", symbol: "hammer",
+    about: "Xcode", search: "Search Xcode versions", symbol: "hammer", stages: ["All", "Stable", "RC", "Beta"],
     versions: [
       ["Xcode 27.3", "27C47", "Dec 14, 2026", 2.1, macOS266], ["Xcode 27.3 beta 2", "27C5035i", "Nov 16, 2026", 2.1, macOS266], ["Xcode 27.3 beta", "27C5020n", "Nov 3, 2026", 2.1, macOS266],
-      ["Xcode 27.2", "27B52", "Oct 29, 2026", 2.0, macOS266], ["Xcode 27.1", "27A9275", "Oct 15, 2026", 2.0, macOS266], ["Xcode 27.2 beta 3", "27B5038j", "Oct 14, 2026", 2.0, macOS266],
+      ["Xcode 27.2", "27B52", "Oct 29, 2026", 2.0, macOS266], ["Xcode 27.2 Release Candidate", "27B48", "Oct 19, 2026", 2.0, macOS266], ["Xcode 27.1", "27A9275", "Oct 15, 2026", 2.0, macOS266],
+      ["Xcode 27.2 beta 3", "27B5038j", "Oct 14, 2026", 2.0, macOS266], ["Xcode 27.2 beta 2", "27B5028f", "Sep 28, 2026", 2.0, macOS266], ["Xcode 27.1 beta", "27A9269", "Sep 18, 2026", 2.0, macOS266],
+      ["Xcode 27.2 beta", "27B5019j", "Sep 16, 2026", 2.0, macOS266], ["Xcode 27.0", "27A266a", "Sep 14, 2026", 2.0, macOS266],
     ],
     file: title => `${title.replaceAll(" ", "_")}.xip`, last: {step: "unpacking", takes: 4, proof: "Signed by Apple, unpacked"},
     hint: `Every version of Xcode, betas included. Press <b>Download</b> on one. <a href="download-xcode/">More about Xcode</a>`,
@@ -644,22 +662,25 @@ const sites = {
     hint: `The full installers, from Apple's own list. <a href="download-macos-installer/">What to do with one</a>`,
   },
   Linux: {
-    about: "For virtual machines", search: "Search versions", symbol: "console",
+    about: "For virtual machines", search: "Search versions", symbol: "console", stages: ["Ubuntu", "Debian", "Fedora", "Kali"],
     versions: [
-      "Ubuntu", ["Ubuntu 26.10", "", "", 4.6], ["Ubuntu 26.04.1 LTS", "", "", 4.2], ["Ubuntu Server 26.04.1 LTS", "", "", 3.1, "Without a desktop"],
-      "Debian", ["Debian 13.8 DVD", "", "", 4.0, "Complete, also installs without internet"],
+      "Ubuntu", ["Ubuntu 26.10", "", "", 4.6], ["Ubuntu 26.04.1 LTS", "", "", 4.2],
+      ["Ubuntu Server 26.10", "", "", 3.1, "Without a desktop"], ["Ubuntu Server 26.04.1 LTS", "", "", 3.1, "Without a desktop"],
+      "Debian", ["Debian 13.8 DVD", "", "", 4.0, "Complete, also installs without internet"], ["Debian 13.8 netinst", "", "", .7, "Small, gets the rest from the internet"],
       "Fedora", ["Fedora Workstation 45", "", "", 3.0, "With the GNOME desktop"], ["Fedora KDE Plasma Desktop 45", "", "", 3.5],
+      ["Fedora Workstation 44", "", "", 2.7, "With the GNOME desktop"], ["Fedora KDE Plasma Desktop 44", "", "", 3.1],
       "Kali", ["Kali Linux 2026.4", "", "", 3.8],
     ],
     file: title => `${title.toLowerCase().replace(" lts", "").replaceAll(" ", "-")}-arm64.iso`, last: {step: "checking", takes: 2, proof: "Checksum verified"},
     hint: `For a virtual machine on your Mac. <a href="sites/#linux">More about these systems</a>`,
   },
   "Android Studio": {
-    about: "From Google", search: "Search versions", symbol: "tools",
+    about: "From Google", search: "Search versions", symbol: "tools", stages: ["All", "Stable", "RC", "Beta", "Canary"],
     versions: [
       ["Android Studio Stingray 2 | 2026.3.2 Canary 2", "2026.3.2.2", "Dec 28, 2026", 1.5], ["Android Studio Rabbit 3 | 2026.2.3 Patch 1", "2026.2.3.7", "Dec 17, 2026", 1.5],
       ["Android Studio Stingray 1 | 2026.3.1 RC 1", "2026.3.1.7", "Dec 15, 2026", 1.5], ["Android Studio Stingray 1 | 2026.3.1 Canary 6", "2026.3.1.6", "Dec 10, 2026", 1.5],
       ["Android Studio Rabbit 3 | 2026.2.3", "2026.2.3.6", "Dec 7, 2026", 1.5], ["Android Studio Rabbit 2 | 2026.2.2 Patch 3", "2026.2.2.11", "Nov 25, 2026", 1.5],
+      ["Android Studio Meerkat Feature Drop | 2024.3.2 Beta 1", "2024.3.2.9", "Mar 18, 2025", 1.3], ["Android Studio Meerkat | 2024.3.1 Beta 1", "2024.3.1.10", "Jan 22, 2025", 1.3],
     ],
     file: (title, build) => `android-studio-${build}-mac_arm.dmg`, last: {step: "checking", takes: 2, proof: "Checksum verified"},
     hint: `Every version for Apple silicon, from Google. <a href="sites/#android-studio">More about the list</a>`,
@@ -674,11 +695,13 @@ const examples = [
 /** A small version of the app that works, except that nothing is really downloaded. */
 function tryOut(app) {
   const find = selector => one(selector, app), hint = app.nextElementSibling;
-  const list = find(".rows"), versions = find(".versions"), page = find(".paged"), sheet = find(".sheet"), search = find("input"), pauseAll = find(".toolbar .all");
+  const list = find(".rows"), advice = find(".advice"), stages = find(".stages"), versions = find(".versions"), page = find(".paged"), sheet = find(".sheet"), search = find("input"), pauseAll = find(".toolbar .all");
   const kindOf = name => name.split(".").at(-1).toUpperCase().slice(0, 4), say = text => { hint.innerHTML = text; };
   const isOnKeys = () => Boolean(find(":focus-visible"));
   const atOnce = 5, speed = 96e6, open = ["downloading", "queued", "checking", "unpacking"];
-  let view = "All", examplesUsed = 0, chosen = [], isSignedIn = false;
+  /** Those that belong together stay packed. */
+  const isLooseArchive = ({name, files}) => !files && /\.(zip|7z|tar|t?gz|tgz)$/.test(name ?? "");
+  let view = "All", examplesUsed = 0, chosen = [], isSignedIn = false, unpacks;     // nobody has said yet what to do with archives
 
   // Files that arrived long ago, and some that are on their way
   const first = [
@@ -720,14 +743,22 @@ function tryOut(app) {
     say("You're signed in, so the download goes on by itself.");
   }
   function add(download) {
-    const row = Row.make({state: "downloading", done: 0, speed, ...download}, press), goesAlong = isOnKeys();
+    const row = Row.make({state: "downloading", done: 0, speed, ...download, ...(isLooseArchive(download) && unpacks && unpacking)}, press), goesAlong = isOnKeys();
     rows.unshift(row);
     list.prepend(row.element);
     if (rows.length > 9) rows.pop().element.remove();
     select("All");
     if (goesAlong) one("button", row.element).focus();
+    if (isLooseArchive(download) && unpacks === undefined) advice.hidden = false;
     say(row.download.state === "needsSignIn" ? "This file is behind a login. Press <b>Sign In</b>." : "It's on its way, over up to 16 connections.");
   }
+  all("button", advice).forEach((button, index) => button.addEventListener("click", () => {
+    advice.hidden = true;
+    unpacks = index === 0;
+    // The archive that has led to this is unpacked, too, even if it's here already.
+    if (unpacks) rows.filter(({download}) => isLooseArchive(download)).forEach(row => row.show({...unpacking, ...(row.download.state === "finished" && {state: "unpacking"})}));
+    say(["From now on, archives are unpacked.", "The app asks again in a week at the earliest.", "You can still turn this on in the settings."][index]);
+  }));
 
   function select(name) {
     view = name;
@@ -749,25 +780,40 @@ function tryOut(app) {
       app.dataset.view = "versions";
       title(site.title ?? name, site.about);
       search.placeholder = site.search;
-      let isOld = false;
+      let isOld = false, group;
       versions.replaceChildren(...site.versions.map(version => {
         const line = document.createElement("div");
         if (typeof version === "string") {
           isOld = version.startsWith("Can't");
+          group = version;
           line.className = "group";
           line.textContent = version;
           return line;
         }
         const [title, build, date, size, remark] = version, file = site.file(title, build);
-        // Those that aren't final are purple.
-        const badge = title.includes("beta") ? "Beta" : title.includes("Canary") ? "Canary" : "", isEarly = badge || title.includes(" RC ");
+        // Those that aren't finished are purple.
+        const stage = stageOf(title), badge = ["Beta", "Canary"].includes(stage) ? stage : "";
         const isUnderWay = rows.some(({download, element}) => one(".name b", element).textContent === file && download.state !== "finished");
-        line.className = `version${isEarly ? " beta" : ""}${isOld ? " old" : ""}`;
+        line.className = `version${stage === "Stable" ? "" : " beta"}${isOld ? " old" : ""}`;
+        line.dataset.stage = group ?? stage;
         line.innerHTML = `${icon(site.symbol)}<div class="about"><div class="name"><b>${title}</b>${badge && `<mark>${badge}</mark>`}</div><div class="detail"><span>${[build, date, `${size.toFixed(1)} GB`, remark].filter(Boolean).join("  ·  ")}</span></div></div><button type="button" class="plain" aria-label="Download ${title}">${isUnderWay ? "In the List" : "Download"}</button>`;
         one("button", line).addEventListener("click", () => isUnderWay ? select("All") : add({
           name: file, source: name, kind: kindOf(file), size: size * 1e9, ...site.last, ...(name === "Apple Developer" && !isSignedIn && {state: "needsSignIn", done: 0})}));
         return line;
       }));
+      stages.replaceChildren(...(site.stages ?? []).map(stage => {
+        const part = document.createElement("button");
+        part.type = "button";
+        part.textContent = stage;
+        part.addEventListener("click", () => {
+          site.stage = stage;
+          versions.scrollTop = 0;
+          sift();
+          say(aboutStages[stage] ?? site.hint);
+        });
+        return part;
+      }));
+      sift();
     } else {
       app.dataset.view = "list";
       search.placeholder = "Search downloads";
@@ -775,6 +821,19 @@ function tryOut(app) {
     [list, versions, page].forEach(part => { part.scrollTop = 0; });
     say(site?.hint ?? {All: "Everything you download is in one list.", Active: "What is on its way right now.", Finished: "What has arrived. The app checks files that have a checksum."}[name]);
     update();
+  }
+  /** Shows the versions that someone wants to see. The search looks through all of them. */
+  function sift() {
+    const {stages: choices, stage = choices?.[0] ?? "All"} = sites[view], query = search.value.toLowerCase();
+    stages.hidden = !choices || query !== "";
+    all("button", stages).forEach(part => { part.ariaPressed = part.textContent === stage; });
+    all(".version", versions).forEach(line => {
+      line.hidden = query ? !line.textContent.toLowerCase().includes(query) : stage !== "All" && line.dataset.stage !== stage;
+    });
+    // A heading is only needed for what is below it, and not if it's the same as what is chosen above.
+    all(".group", versions).forEach(line => {
+      line.hidden = Boolean(choices) && !query || !all(`.version[data-stage="${line.textContent}"]`, versions).some(({hidden}) => !hidden);
+    });
   }
   function title(name, about) {
     find(".title b").textContent = name;
@@ -802,10 +861,12 @@ function tryOut(app) {
     const active = rows.filter(({download}) => open.includes(download.state)), running = active.filter(({download}) => download.state === "downloading");
     one(".entry[data-name=Active] i", app).textContent = active.length || "";
     // Only if it changes. A click gets lost if what was pressed isn't there any more on release.
-    if (pauseAll.ariaLabel.startsWith("Pause") !== active.length > 0) {
-      pauseAll.innerHTML = icon(active.length ? "pause" : "play");
-      pauseAll.ariaLabel = active.length ? "Pause all downloads" : "Resume all downloads";
+    const isPaused = !active.length && rows.some(({download}) => download.state === "paused");
+    if (pauseAll.ariaLabel.startsWith("Resume") !== isPaused) {
+      pauseAll.innerHTML = icon(isPaused ? "play" : "pause");
+      pauseAll.ariaLabel = isPaused ? "Resume all downloads" : "Pause all downloads";
     }
+    pauseAll.disabled = !active.length && !isPaused;
     if (app.dataset.view !== "list") return;
     title(view === "All" ? "Downloads" : view, active.length ? [`${active.length} active`, running.length && speedText(running.reduce((sum, {download}) => sum + download.speed, 0))].filter(Boolean).join("  ·  ") : "Nothing active");
     const query = search.value.toLowerCase();
@@ -821,8 +882,7 @@ function tryOut(app) {
     else if (entry) say("In the real app, you can add any site here.");
   });
   search.addEventListener("input", () => {
-    if (app.dataset.view === "list") return update();
-    all(".version", versions).forEach(line => { line.hidden = !line.textContent.toLowerCase().includes(search.value.toLowerCase()); });
+    if (app.dataset.view === "list") update(); else sift();
   });
   pauseAll.addEventListener("click", () => {
     const active = rows.filter(({download}) => ["downloading", "queued"].includes(download.state));
@@ -834,19 +894,19 @@ function tryOut(app) {
   find(".toolbar .folder").addEventListener("click", () => say("In the real app, this opens the folder with your files."));
   find(".paste").addEventListener("click", () => add({...examples[examplesUsed++ % examples.length]}));
 
-  // Choosing from many files
+  // Choosing from many files. They come from the links on a page, so nobody knows their sizes yet.
   function count() {
-    const sizes = all("input", sheet).flatMap((box, index) => box.checked ? [chosen[index][1]] : []);
-    one(".ends small", sheet).textContent = sizes.length ? `${sizes.length} ${sizes.length === 1 ? "file" : "files"}  ·  ${sizeText(sizes.reduce((sum, size) => sum + size, 0))}` : "";
-    one(".main", sheet).disabled = !sizes.length;
-    one(".every", sheet).textContent = sizes.length === chosen.length ? "Select None" : "Select All";
-    return sizes;
+    const ticked = all("input", sheet).filter(box => box.checked).length;
+    one(".ends small", sheet).textContent = ticked ? `${ticked} ${ticked === 1 ? "file" : "files"}` : "";
+    one(".main", sheet).disabled = !ticked;
+    one(".every", sheet).textContent = ticked === chosen.length ? "Select None" : "Select All";
+    return ticked;
   }
   find(".choose").addEventListener("click", () => {
     chosen = sites[view].files;
     one("b", sheet).textContent = sites[view].list;
     one("small", sheet).textContent = `${chosen.length} files`;
-    one(".files", sheet).innerHTML = chosen.map(([file, size]) => `<label><input type="checkbox"><i></i>${file}<small>${sizeText(size)}</small></label>`).join("");
+    one(".files", sheet).innerHTML = chosen.map(([file]) => `<label><input type="checkbox"><i></i>${file}</label>`).join("");
     sheet.hidden = false;
     count();
     if (isOnKeys()) one("input", sheet).focus();
@@ -859,7 +919,7 @@ function tryOut(app) {
   });
   one(".files", sheet).addEventListener("change", count);
   one(".every", sheet).addEventListener("click", () => {
-    const isOn = count().length < chosen.length;
+    const isOn = count() < chosen.length;
     all("input", sheet).forEach(box => { box.checked = isOn; });
     count();
   });

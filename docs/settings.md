@@ -17,10 +17,11 @@ Click **Settings** at the bottom of the sidebar, or press ⌘,.
 | Unpack archives | ZIP, 7z and tar files, after the download. The archive then goes to the Trash. Files that you [choose together](usage.md#several-files-at-once) stay as they are. | Off |
 | Downloads at once | More than that wait for their turn | 5 |
 | Connections per file | Up to 16. When that helps is explained under [Speed](usage.md#speed) | 16 |
-| Limit the speed | In megabytes per second, for all downloads together. The **Downloads** menu and the turtle [in the menu bar](usage.md#in-the-menu-bar) turn it on and off, too. | Off |
+| Limit the speed | In megabytes per second, for all downloads together. The **Downloads** menu and the turtle [in the menu bar](usage.md#in-the-menu-bar) turn it on and off, too. While there is a limit, [the window shows it](usage.md#speed). | Off |
 | Open at login | The app starts in the background, and unfinished downloads continue | Off |
 | Icon in the menu bar | [An arrow](usage.md#in-the-menu-bar) that shows the progress: always, while downloading, or never | While downloading |
 | Look for new versions | [Once a day](installation.md#updates), on GitHub | On |
+| Suggest settings that could help | At most one a day, [above the list of downloads](usage.md#suggestions). To hear about all of them again, turn this off and on. | On |
 
 A download that is already running keeps its connections until you pause and resume it.
 
