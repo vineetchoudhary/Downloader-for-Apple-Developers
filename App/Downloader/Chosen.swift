@@ -83,7 +83,8 @@ struct Chosen {
 
     /// Takes them off the list, too. An app that came out of an archive stays, because someone may be using it.
     func moveToTrash() {
-        let finished = finished
+        // Files on a disk that isn't connected are still there, so they stay in the list.
+        let finished = finished.filter { $0.missingDisk == nil }
         let files = items(from: finished, as: \.ownItem, sparesOthers: true).filter(\.exists)
         if files.isEmpty { return sayThatTheyAreGone() }
         NSWorkspace.shared.recycle(files) { [app] _, problem in
@@ -242,21 +243,6 @@ extension Download {
 
     /// What the app has made: the file, or what was in it if the archive is in the Trash.
     nonisolated fileprivate var ownItem: URL? { hasOnlyContents ? unpackedItem : file }
-
-    /// The disk that the file was saved on, if it isn't connected. Nobody knows then whether the file is still there.
-    nonisolated var missingDisk: String? {
-        var place = folder.standardizedFileURL
-        // Links can lead around in circles.
-        for _ in 0..<40 {
-            if place.exists { return nil }
-            let parent = place.deletingLastPathComponent()
-            if parent.path(percentEncoded: false) == "/Volumes/" { return place.lastPathComponent }
-            // The folder for downloads can be a link to another disk.
-            let target = try? FileManager.default.destinationOfSymbolicLink(atPath: place.path)
-            place = target.map { URL(filePath: $0, relativeTo: parent).standardizedFileURL } ?? parent
-        }
-        return nil
-    }
 
     /// A browser can't continue a file later, and in the end there is nothing left to pause.
     var canPause: Bool { isActive && !isInBrowser && !isInFinalStep }

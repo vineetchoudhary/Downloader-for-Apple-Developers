@@ -82,6 +82,8 @@ public struct Download: Identifiable, Sendable, Codable {
     var isSorted: Bool?
     /// Whether it should start in spite of the quiet hours.
     var ignoresQuietHours: Bool?
+    /// Whether it goes on by itself as soon as its disk is there.
+    var waitsForDisk: Bool?
     /// Whether it goes before all others that wait.
     public internal(set) var isPreferred: Bool?
     /// What someone wants to have the file compared with.
@@ -126,6 +128,9 @@ public struct Download: Identifiable, Sendable, Codable {
 
     /// Whether nothing is left to download.
     var isComplete: Bool { isFinished || isInFinalStep }
+
+    /// Whether a complete file still has to be compared or unpacked.
+    var hasStepsLeft: Bool { isInFinalStep || isFinished && waitsForDisk == true }
 
     /// Whether it waits before it tries again.
     public var isRetrying: Bool {
@@ -172,6 +177,21 @@ public struct Download: Identifiable, Sendable, Codable {
         isFinished ? unpackedName.map { folder.appending(path: $0) } : nil
     }
 
+    /// The disk that the file was saved on, if it isn't connected. Nobody knows then whether the file is still there.
+    public var missingDisk: String? {
+        var place = folder.standardizedFileURL
+        // Links can lead around in circles.
+        for _ in 0..<40 {
+            if place.exists { return nil }
+            let parent = place.deletingLastPathComponent()
+            if parent.path(percentEncoded: false) == "/Volumes/" { return place.lastPathComponent }
+            // The folder for downloads can be a link to another disk.
+            let target = try? FileManager.default.destinationOfSymbolicLink(atPath: place.path)
+            place = target.map { URL(filePath: $0, relativeTo: parent).standardizedFileURL } ?? parent
+        }
+        return nil
+    }
+
     /// Whether the archive went to the Trash after it was unpacked. Those that Apple has signed stay.
     public var hasOnlyContents: Bool { unpackedName != nil && isSignedByApple != true && keepsArchive != true }
 
@@ -192,7 +212,7 @@ public struct Download: Identifiable, Sendable, Codable {
     private enum CodingKeys: String, CodingKey {
         case id, link, siteID, folder, batch, state, bytesDone, bytesTotal, isSignedByApple, remark
         case fileName, originalName, unpackedName, sha256, referer, marks, isSorted, ignoresQuietHours, needsPage
-        case differsFromList, isPreferred, wanted, isRight, keepsArchive, restarts
+        case differsFromList, isPreferred, wanted, isRight, keepsArchive, restarts, waitsForDisk
     }
 
     /// Some of what `remark` can say.
@@ -201,6 +221,8 @@ public struct Download: Identifiable, Sendable, Codable {
         static let notCompared = "Couldn't be compared with the checksum you have for it"
         static let notComparedByApple = "Couldn't be compared with Apple's checksums"
         static let archiveStays = "The archive couldn't be moved to the Trash"
+        static let notComparedYet = "Not checked yet, because its disk isn't connected"
+        static let notUnpackedYet = "Not unpacked yet, because its disk isn't connected"
         static func notUnpacked(_ reason: String) -> String { "Not unpacked: \(reason)" }
     }
 }

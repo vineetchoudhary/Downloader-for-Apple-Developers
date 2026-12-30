@@ -28,7 +28,8 @@ import Testing
             var settings = DownloadSettings()
             settings.unpacksArchives = unpacks
             let list = DownloadList(
-                engine: DownloadEngine(program: aria2), sites: SiteList(builtIn: [], savedAt: nil), settings: settings, savedAt: saved
+                engine: DownloadEngine(program: aria2), sites: SiteList(builtIn: [], savedAt: nil), settings: settings, savedAt: saved,
+                retryDelay: .milliseconds(200)
             )
             list.discard = {
                 // By now, this start has to count, in case the app crashes.
@@ -77,6 +78,26 @@ import Testing
         } _: { _, files in
             try await wait(for: "the hidden folder to go") { try contents(of: files) == [unpacks ? "Photos" : "Photos.zip"] }
             #expect(try contents(of: files.deletingLastPathComponent().appending(path: "outside")) == ["one"])
+        }
+    }
+
+    /// The disk with the file can take a while longer than the app, or be somewhere else.
+    @Test(arguments: [true, false]) func waitsForTheDisk(unpacks: Bool) async throws {
+        try await restart(with: archiveOfPhotos(), unpacks: unpacks) { download, files in
+            if !unpacks { download.wanted = Checksum(kind: .sha256, value: sha256Text(of: try Data(contentsOf: files.appending(path: "Photos.zip")))) }
+            // A link to a disk that isn't there stands in for the disk itself.
+            download.folder = files.deletingLastPathComponent().appending(path: "disk")
+            try FileManager.default.createSymbolicLink(at: download.folder, withDestinationURL: URL(filePath: "/Volumes/\(UUID().uuidString)"))
+        } _: { list, files in
+            #expect(list.downloads[0].remark == "Not \(unpacks ? "unpacked" : "checked") yet, because its disk isn't connected")
+            let disk = list.downloads[0].folder
+            try FileManager.default.removeItem(at: disk)
+            try FileManager.default.createSymbolicLink(at: disk, withDestinationURL: files)
+            try await wait(for: "the last steps") { list.downloads[0].waitsForDisk == nil && list.downloads[0].isFinished }
+            #expect(list.downloads[0].state == .finished(isVerified: !unpacks))
+            #expect(list.downloads[0].remark == nil)
+            let names = try contents(of: files)
+            #expect(names == [unpacks ? "Photos" : "Photos.zip"])
         }
     }
 

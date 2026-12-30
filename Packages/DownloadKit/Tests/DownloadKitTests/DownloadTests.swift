@@ -685,7 +685,41 @@ extension Setup {
         try await withSetup { it in
             it.list.add(it.link("public"), to: URL(filePath: "/Volumes/Not Connected/Downloads"))
             let reason = try await it.waitForFailure()
-            #expect(reason.contains("“Downloads” isn't there"))
+            #expect(reason == "The disk “Not Connected” isn't connected. This download goes on as soon as it is.")
+            #expect(try it.download.missingDisk == "Not Connected")
+        }
+    }
+
+    /// Right after the login, the app can be faster than the disk.
+    @Test func goesOnAsSoonAsTheDiskIsThere() async throws {
+        try await withSetup(fileSize: 24 << 20) { it in
+            // A link to a disk that isn't there stands in for the disk itself.
+            let disk = it.folder.appending(path: "disk"), away = it.folder.appending(path: "away")
+            try FileManager.default.createDirectory(at: disk, withIntermediateDirectories: true)
+            it.server.change { $0.bytesPerSecond = 256 << 10 }
+            it.list.add(it.link("public"), to: disk)
+            try await it.waitForProgress()
+            let id = try it.download.id
+            it.list.pause(id)
+            try await it.waitForSilence(in: disk)
+            try FileManager.default.moveItem(at: disk, to: away)
+            try FileManager.default.createSymbolicLink(at: disk, withDestinationURL: URL(filePath: "/Volumes/\(UUID().uuidString)"))
+            it.list.resume(id)
+            // This one hasn't started yet.
+            it.list.add(it.link("signed"), to: disk)
+            try await wait(for: "both to say so") { it.list.downloads.allSatisfy { $0.waitsForDisk == true && !$0.isActive } }
+            let kept = it.list.downloads[1].bytesDone
+            #expect(kept > 0, "What has arrived isn't lost")
+
+            it.server.change { $0.bytesPerSecond = nil }
+            try FileManager.default.removeItem(at: disk)
+            try FileManager.default.moveItem(at: away, to: disk)
+            var least = kept
+            try await wait(for: "both to finish") {
+                least = min(least, it.list.downloads[1].bytesDone)
+                return it.list.downloads.allSatisfy(\.isFinished)
+            }
+            #expect(least > kept / 2, "The first should not start over")
         }
     }
 

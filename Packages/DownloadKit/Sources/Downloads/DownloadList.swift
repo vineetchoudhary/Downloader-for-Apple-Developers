@@ -92,6 +92,8 @@ public final class DownloadList {
     /// Whether it was a person who stopped the last download that stopped.
     @ObservationIgnored private var someoneIsThere = false
     @ObservationIgnored private var clock: Task<Void, Never>?
+    /// Looks for disks that aren't there.
+    @ObservationIgnored private var diskWatch: Task<Void, Never>?
     @ObservationIgnored private var saving: Task<Void, Never>?
 
     /// - Parameter file: Where to save the list. Without it, the list is gone after quitting.
@@ -108,7 +110,7 @@ public final class DownloadList {
         self.now = now
         downloads = file.flatMap { try? JSONDecoder().decode([Download].self, from: Data(contentsOf: $0)) } ?? []
         updatePlaces()
-        for index in downloads.indices where downloads[index].isInFinalStep { beginAgain(&downloads[index]) }
+        for index in downloads.indices where downloads[index].hasStepsLeft { beginAgain(&downloads[index]) }
         turns = Turns { [unowned self] in isFull } mayStart: { [unowned self] in mayStart($0) }
         watchQuietHours()
     }
@@ -128,6 +130,7 @@ public final class DownloadList {
     /// Starts the engine, and whatever was under way when the app last quit.
     public func startEngine() async {
         finishUp()
+        watchDisks()
         try? await launchEngine()
         for download in inLine where download.isActive && tasks[download.id] == nil { run(download.id) }
     }
@@ -153,8 +156,17 @@ public final class DownloadList {
 
     /// Settles what is left to do for a complete file. The state alone doesn't say, because comparing is saved as unpacking.
     private func beginAgain(_ download: inout Download) {
-        let next = nextStep(for: download), restarts = (download.restarts ?? 0) + 1
+        let next = nextStep(for: download)
         download.state = .finished(isVerified: download.isRight == true)
+        download.waitsForDisk = nil
+        if [Download.Remark.notComparedYet, Download.Remark.notUnpackedYet].contains(download.remark) { download.remark = nil }
+        // A disk can take longer than the app, or be somewhere else.
+        if next != download.state, download.missingDisk != nil {
+            download.waitsForDisk = true
+            download.remark = download.remark ?? (next == .unpacking ? Download.Remark.notUnpackedYet : Download.Remark.notComparedYet)
+            return
+        }
+        let restarts = (download.restarts ?? 0) + 1
         download.restarts = nil
         // Someone may have deleted the file, and the list notices that by itself. Or the settings are others by now.
         if next == download.state || !download.folder.appending(path: download.name).exists { return }
@@ -188,6 +200,8 @@ public final class DownloadList {
     /// Stops everything. Whatever was under way continues at the next start.
     public func stopEngine() async {
         saveNow()
+        diskWatch?.cancel()
+        diskWatch = nil
         let tasks = Array(tasks.values), all = tasks + cleaning.values
         for task in tasks { task.cancel() }
         // Someone may be waiting to quit. But aria2 has to say first which files are complete by now, and a half unpacked
@@ -546,6 +560,7 @@ public final class DownloadList {
             $0.state = .connecting
             $0.remark = nil
             $0.differsFromList = nil
+            $0.waitsForDisk = nil
         }
         tasks[id] = Task {
             // After a pause, the engine may still be letting go of the file. And by then, all of it may be here.
@@ -586,6 +601,7 @@ public final class DownloadList {
                     }
                     file = found
                 }
+                if let disk = self[id]?.missingDisk { throw DownloadProblem.noDisk(disk) }
                 if !turns.isFree(for: id) { update(id) { $0.state = waitingState(of: $0) } }
                 let start = ContinuousClock.now
                 await turns.wait(id)
@@ -650,6 +666,7 @@ public final class DownloadList {
                     if download.bytesDone > bytesAtBreak { breaks = self.breaks[...] }
                     guard settings.triesAgain, mayPass(error), let pause = breaks.popFirst() else {
                         update(id) { $0.state = state }
+                        if case DownloadProblem.noDisk = error { waitForDisk(id) }
                         return
                     }
                     bytesAtBreak = download.bytesDone
@@ -757,7 +774,7 @@ public final class DownloadList {
     /// Hands a file to the engine and keeps its row up to date until it is complete.
     private func fetch(_ file: RemoteFile, sha256: PublishedSHA256?, for id: Download.ID) async throws {
         try Task.checkCancellation()
-        guard let download = prepare(id, for: file) else { return }
+        guard let download = try prepare(id, for: file) else { return }
         try makeRoom(for: download)
         let transfer = try await engine.add(
             file.link, named: download.unfinishedFile.lastPathComponent, in: download.folder,
@@ -812,6 +829,9 @@ public final class DownloadList {
                     $0.differsFromList = true
                 }
                 throw DownloadProblem.differsFromList
+            case DownloadProblem.engine:
+                // All that aria2 knows is that it can't write any more.
+                if let disk = self[id]?.missingDisk { throw DownloadProblem.noDisk(disk) }
             default: break
             }
             throw error
@@ -819,13 +839,16 @@ public final class DownloadList {
     }
 
     /// Settles what the file is called, and starts over if the site has another version of it by now.
-    private func prepare(_ id: Download.ID, for file: RemoteFile) -> Download? {
-        guard let download = self[id] else { return nil }
-        let isNew = download.fileName == nil
+    private func prepare(_ id: Download.ID, for file: RemoteFile) throws -> Download? {
+        guard var download = self[id] else { return nil }
+        let isNew = download.fileName == nil, wanted = download.originalName ?? safeFileName(file.name)
+        if isNew, download.isSorted == true, let folder = FileKind(ofFileNamed: wanted).flatMap({ settings.kindFolders[$0] }) {
+            download.folder = folder
+        }
+        // Without its disk, nobody knows what is there. That must not look as if nothing had arrived.
+        if let disk = download.missingDisk { throw DownloadProblem.noDisk(disk) }
         if isNew {
-            let wanted = download.originalName ?? safeFileName(file.name)
-            let kind = download.isSorted == true ? FileKind(ofFileNamed: wanted) : nil
-            let folder = kind.flatMap { settings.kindFolders[$0] } ?? download.folder
+            let folder = download.folder
             // One that has only just started has no file yet, but its name is taken.
             let taken = downloads.filter { !$0.isFinished && $0.folder == folder }.compactMap(\.fileName)
             let name = unusedFileName(wanted, in: folder, reserved: Set(taken))
@@ -991,7 +1014,7 @@ public final class DownloadList {
     /// Keeps a row up to date while the browser saves its file.
     private func follow(_ own: BrowserDownload, of file: RemoteFile, for id: Download.ID) async {
         do {
-            guard !Task.isCancelled, prepare(id, for: file) != nil else { throw CancellationError() }
+            guard !Task.isCancelled, try prepare(id, for: file) != nil else { throw CancellationError() }
             // The browser can't continue what was here before.
             startOver(id)
             update(id) {
@@ -1021,6 +1044,7 @@ public final class DownloadList {
                 $0.bytesPerSecond = 0
                 if !(error is CancellationError) { $0.state = .failed(error.localizedDescription) }
             }
+            if case DownloadProblem.noDisk = error { waitForDisk(id) }
             return
         }
         await takeFinalSteps(id)
@@ -1112,6 +1136,36 @@ public final class DownloadList {
         turns.startNext()
     }
 
+    // MARK: Missing disks
+
+    private func waitForDisk(_ id: Download.ID) {
+        update(id) { $0.waitsForDisk = true }
+        watchDisks()
+    }
+
+    /// Goes on with whatever needs a disk that isn't there yet, as soon as it is.
+    private func watchDisks() {
+        guard diskWatch == nil, downloads.contains(where: { $0.waitsForDisk == true }) else { return }
+        diskWatch = Task { [weak self, retryDelay] in
+            while let waiting = self?.downloads.filter({ $0.waitsForDisk == true }), !waiting.isEmpty {
+                try? await Task.sleep(for: retryDelay)
+                let found = await waiting.withDisk()
+                if Task.isCancelled { return }
+                self?.goOnWithDisk(found)
+            }
+            self?.diskWatch = nil
+        }
+    }
+
+    private func goOnWithDisk(_ ids: [Download.ID]) {
+        // Someone may have done something about them in the meantime.
+        let waiting = ids.filter { self[$0]?.waitsForDisk == true }
+        if waiting.isEmpty { return }
+        for id in waiting where self[id]?.hasStepsLeft == true { update(id) { beginAgain(&$0) } }
+        finishUp()
+        resume(waiting)
+    }
+
     // MARK: Saving
 
     private func update(_ id: Download.ID, _ change: (inout Download) -> Void) {
@@ -1199,8 +1253,13 @@ extension Download {
     }
 }
 
+extension [Download] {
+    /// Those whose disk is there. One on the network can take its time, so this must not hold up the window.
+    @concurrent fileprivate func withDisk() async -> [Download.ID] { filter { $0.missingDisk == nil }.map(\.id) }
+}
+
 extension URL {
-    fileprivate var exists: Bool { FileManager.default.fileExists(atPath: path(percentEncoded: false)) }
+    var exists: Bool { FileManager.default.fileExists(atPath: path(percentEncoded: false)) }
 }
 
 extension URLError {
@@ -1236,6 +1295,7 @@ private enum DownloadProblem: LocalizedError {
     case notTheFile
     /// The quiet hours have begun.
     case heldBack
+    case noDisk(String)
     case noFolder(URL)
     case noSpace(needed: Int64, free: Int64)
     case engine(Transfer.Failure)
@@ -1252,6 +1312,7 @@ private enum DownloadProblem: LocalizedError {
         case .differsFromList: "The file doesn't match the checksum next to it on the site. One of them may be out of date."
         case .fakeStays: "This archive isn't the way Apple signed it. Don't open it, and delete it."
         case .browser(let reason): "The download failed. \(reason)"
+        case .noDisk(let name): "The disk “\(name)” isn't connected. This download goes on as soon as it is."
         case .noFolder(let folder):
             "The folder “\(folder.lastPathComponent)” isn't there. If it's on another disk, connect that and try again."
         case .noSpace(let needed, let free):
