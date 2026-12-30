@@ -7,12 +7,15 @@ public struct CurlCommand: Sendable, Equatable {
     public let hasSignIn: Bool
 
     init(for file: RemoteFile, named name: String, followsLink: Bool) {
-        func quoted(_ text: String) -> String { "'" + text.replacing("'", with: #"'\''"#) + "'" }
+        // A site can put control characters into the name of a file. In the Terminal, they could run something else.
+        func quoted(_ text: String) -> String {
+            "'" + text.components(separatedBy: .controlCharacters).joined().replacing("'", with: #"'\''"#) + "'"
+        }
         let link = file.link.absoluteString
         let cookies = file.headers["Cookie"]
         // Without -f, curl would save an error page in place of the file. With cookies, it must not follow the link
         // to another place, because it would take them along.
-        var parts = ["curl", followsLink && cookies == nil ? "-fL" : "-f", "-C -", "-o " + quoted(name)]
+        var parts = ["curl", followsLink && cookies == nil ? "-fL" : "-f", "-C -", "-o " + quoted(savable(name))]
         if link.contains(where: "[]{}".contains) { parts.append("-g") }
         if cookies != nil || !followsLink {
             for (name, value) in file.headers.sorted(by: { $0.key < $1.key }) { parts.append("-H " + quoted("\(name): \(value)")) }
@@ -45,4 +48,17 @@ extension SiteList {
         if await canFetchAgain(plain) { return CurlCommand(for: plain, named: name, followsLink: true) }
         return CurlCommand(for: file, named: name, followsLink: false)
     }
+}
+
+/// Turns whatever a site calls a file into a name that can be saved on any computer.
+private func savable(_ name: String) -> String {
+    let unsafe = CharacterSet(charactersIn: "/:").union(.controlCharacters)
+    // With a dot in front, it could be a file that some program reads its settings from.
+    let name = name.components(separatedBy: unsafe).joined(separator: "-").trimmingCharacters(in: .whitespaces).drop { $0 == "." }
+    if name.isEmpty { return "Download" }
+    let ending = name.lastIndex(of: ".").map { name[$0...] }.flatMap { $0.count > 20 ? nil : $0 } ?? ""
+    var stem = name.dropLast(ending.count)
+    // Most disks allow 255 bytes.
+    while stem.utf8.count + ending.utf8.count > 255 { stem.removeLast() }
+    return String(stem + ending)
 }
