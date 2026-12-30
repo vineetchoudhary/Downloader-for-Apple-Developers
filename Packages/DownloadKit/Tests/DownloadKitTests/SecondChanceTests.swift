@@ -190,7 +190,32 @@ import TestServer
                 #expect(here[range] == it.server.file[range])
             }
             for length in 0..<data.count { #expect(SameFile.Progress(data.prefix(length)) == nil) }
+            // A damaged one can say anything.
+            for place in 0..<data.count {
+                for byte: UInt8 in [0, 1, 0x7F, 0x80, 0xFF] {
+                    var damaged = data
+                    damaged[place] = byte
+                    #expect(SameFile.Progress(damaged)?.parts.allSatisfy { $0.lowerBound >= 0 && $0.count <= 16 << 10 } ?? true)
+                }
+            }
         }
+    }
+
+    @Test func survivesNumbersThatAreTooBig() {
+        func bytes(_ number: UInt64, _ count: Int) -> Data { Data((0..<count).reversed().map { UInt8(truncatingIfNeeded: number >> ($0 * 8)) }) }
+        func progress(pieceSize: UInt64, fileSize: UInt64, piece: UInt64) -> SameFile.Progress? {
+            // One byte for the pieces that are here, and one piece that is partly here.
+            let start = bytes(1, 2) + bytes(0, 4) + bytes(0, 4) + bytes(pieceSize, 4) + bytes(fileSize, 8) + bytes(0, 8)
+            return SameFile.Progress(start + bytes(1, 4) + [0xFF] + bytes(1, 4) + bytes(piece, 4) + bytes(0, 4) + bytes(1, 4) + [0xFF])
+        }
+        let most = UInt64(Int64.max), long = UInt64(UInt32.max)
+        #expect(progress(pieceSize: 1 << 20, fileSize: 3 << 20, piece: 2)?.parts.count == 4)
+        for pieceSize in [1, 1 << 20, long] {
+            for fileSize in [1, 1 << 20, most - 1, most, .max] {
+                for piece in [0, 1, long] { _ = progress(pieceSize: pieceSize, fileSize: fileSize, piece: piece) }
+            }
+        }
+        #expect(progress(pieceSize: long, fileSize: 1 << 20, piece: long) == nil)
     }
 }
 

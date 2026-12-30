@@ -58,13 +58,18 @@ struct SameFile {
                   // How much was uploaded.
                   bytes(8) != nil, let complete = bytes(number(4)), let count = number(4)
             else { return nil }
-            var starts = bits(in: complete).map { $0 * pieceSize }
+            // In a damaged file, these can be anything. With only those pieces that the file has, no number gets too big.
+            let pieces = (fileSize - 1) / pieceSize + 1
+            var starts = bits(in: complete).filter { $0 < pieces }.map { $0 * pieceSize }
             for _ in 0..<count {
-                guard let piece = number(4), bytes(4) != nil, let blocks = bytes(number(4)) else { return nil }
-                if let block = bits(in: blocks).first { starts.append(piece * pieceSize + block * Self.blockSize) }
+                guard let piece = number(4), piece < pieces, bytes(4) != nil, let blocks = bytes(number(4)) else { return nil }
+                let start = piece * pieceSize
+                if let block = bits(in: blocks).first, block * Self.blockSize < fileSize - start {
+                    starts.append(start + block * Self.blockSize)
+                }
             }
             self.fileSize = fileSize
-            parts = starts.filter { $0 < fileSize }.sorted().map { $0..<min($0 + Self.blockSize, fileSize) }
+            parts = starts.sorted().map { $0..<$0 + min(Self.blockSize, fileSize - $0) }
         }
     }
 }

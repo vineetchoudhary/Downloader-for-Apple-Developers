@@ -804,6 +804,35 @@ extension Setup {
 }
 
 @MainActor @Suite struct SavedListTests {
+    /// A later version can save something that this one doesn't know.
+    @Test func anOddEntryDoesNotTakeTheOthersAlong() async throws {
+        try await withTemporaryFolder { folder in
+            let saved = folder.appending(path: "Downloads.json"), sites = SiteList(builtIn: [], savedAt: nil)
+            @MainActor func names() -> [String] {
+                DownloadList(engine: DownloadEngine(program: aria2), sites: sites, savedAt: saved).downloads.map(\.name)
+            }
+            func copies() throws -> [String] { try contents(of: folder).filter { $0 != "Downloads.json" } }
+            #expect(names() == [])
+            let good = ["a", "b", "c"].map { Download(link: URL(string: "https://example.com/\($0)")!, siteID: nil, folder: folder) }
+            let list = try JSONEncoder().encode(good)
+            try list.write(to: saved)
+            #expect(names() == ["a", "b", "c"])
+            #expect(try copies().isEmpty)
+
+            var entries = try #require(JSONSerialization.jsonObject(with: list) as? [[String: Any]])
+            entries[1]["state"] = ["dreaming": [String: Any]()]
+            let odd = try JSONSerialization.data(withJSONObject: entries)
+            try odd.write(to: saved)
+            #expect(names() == ["a", "c"])
+            #expect(try copies() == ["Downloads (not readable).json"])
+            // Another one gets its own copy.
+            try Data("[{".utf8).write(to: saved)
+            #expect(names() == [])
+            #expect(try copies() == ["Downloads (not readable) 2.json", "Downloads (not readable).json"])
+            #expect(try Data(contentsOf: folder.appending(path: "Downloads (not readable).json")) == odd)
+        }
+    }
+
     /// Up to 3.2.0, a list didn't say whether files got a folder of their own.
     @Test func knowsWhichFolderIsOnlyForItsFiles() async throws {
         try await withSetup { it in

@@ -112,11 +112,29 @@ public final class DownloadList {
         self.retryDelay = retryDelay
         self.clockInterval = clockInterval
         self.now = now
-        downloads = file.flatMap { try? JSONDecoder().decode([Download].self, from: Data(contentsOf: $0)) } ?? []
+        downloads = file.map(Self.read) ?? []
         updatePlaces()
         for index in downloads.indices where downloads[index].hasStepsLeft { beginAgain(&downloads[index]) }
         turns = Turns { [unowned self] in isFull } mayStart: { [unowned self] in mayStart($0) }
         watchQuietHours()
+    }
+
+    /// Reads the saved list. An entry that this version can't read doesn't take the others along, and the file stays as it was
+    /// under another name.
+    private static func read(_ file: URL) -> [Download] {
+        struct Entry: Decodable {
+            let download: Download?
+            init(from decoder: any Decoder) { download = try? Download(from: decoder) }
+        }
+        guard let data = try? Data(contentsOf: file) else { return [] }
+        let entries = try? JSONDecoder().decode([Entry].self, from: data)
+        let downloads = entries?.compactMap(\.download) ?? []
+        if downloads.count != entries?.count {
+            let folder = file.deletingLastPathComponent()
+            let name = unusedFileName("\(file.deletingPathExtension().lastPathComponent) (not readable).json", in: folder)
+            try? data.write(to: folder.appending(path: name))
+        }
+        return downloads
     }
 
     public subscript(id: Download.ID) -> Download? {
