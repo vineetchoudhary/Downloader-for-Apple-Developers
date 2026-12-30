@@ -1,3 +1,4 @@
+import Downloads
 import Sites
 import SwiftUI
 
@@ -58,7 +59,7 @@ struct ChooseFilesView: View {
             .overlay { status }
             Divider()
             VStack(alignment: .leading, spacing: 14) {
-                if let folder = choice.list.folder {
+                if let folder = choice.list.safeFolder {
                     Toggle("Keep them together in the folder “\(folder)”", isOn: $usesFolder)
                 }
                 HStack {
@@ -219,13 +220,18 @@ struct ChooseFilesView: View {
 
     private var folder: URL {
         let folder = app.folder(for: choice.site)
-        guard usesFolder, let name = choice.list.folder else { return folder }
+        guard usesFolder, let name = choice.list.safeFolder else { return folder }
         return folder.appending(component: name, directoryHint: .isDirectory)
     }
 
     private func isHere(_ file: FileList.File) -> Bool {
         guard let size = file.size else { return false }
-        let place = folder.appending(path: file.path)
-        return (try? place.resourceValues(forKeys: [.fileSizeKey]))?.fileSize.map(Int64.init) == size
+        var places = [file.place(in: folder)]
+        // If someone chose it alone the last time, it can be with the others of its kind.
+        let name = places[0].lastPathComponent
+        if app.isSorted(choice), let kind = FileKind(ofFileNamed: name), let sorted = app.downloads.settings.kindFolders[kind] {
+            places.append(sorted.appending(component: name))
+        }
+        return places.contains { (try? $0.resourceValues(forKeys: [.fileSizeKey]))?.fileSize.map(Int64.init) == size }
     }
 }

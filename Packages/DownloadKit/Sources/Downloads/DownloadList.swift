@@ -281,7 +281,7 @@ public final class DownloadList {
         let batch = files.count > 1 ? Download.Batch(id: UUID(), name: list.title, folder: folder) : nil
         let known = Set(downloads.filter { !$0.isFinished }.map(\.link))
         let new = files.filter { !known.contains($0.link) }.map { file in
-            let names = file.path.split(separator: "/").map { safeFileName(String($0)) }
+            let names = file.safeNames
             var download = Download(
                 link: file.link, siteID: (site ?? sites.site(for: file.link))?.id,
                 folder: names.dropLast().reduce(folder) { $0.appending(component: $1, directoryHint: .isDirectory) }

@@ -651,6 +651,21 @@ import TestServer
         #expect(safeFileName(name) == expected)
     }
 
+    /// Sites name the folder for the files of a list, too. In cloud storage, people can call it anything.
+    @Test(arguments: [("whisper-large-v3", "whisper-large-v3"), ("..", "Download"), (".", "Download"), ("../a", "-a"), (".ssh", "ssh")])
+    func aFolderStaysInItsPlace(name: String, expected: String) {
+        #expect(FileList(title: "Things", folder: name, files: []).safeFolder == expected)
+    }
+
+    @Test(arguments: [
+        ("a.zip", "a.zip"), ("2026/01/a.zip", "2026/01/a.zip"), (".gitattributes", "gitattributes"), ("../../a.zip", "Download/Download/a.zip"),
+        ("a//b:c.zip", "a/b-c.zip"),
+    ])
+    func knowsWhereAFileGoes(path: String, expected: String) throws {
+        let file = FileList.File(path: path, link: try #require(URL(string: "https://example.com")))
+        #expect(file.place(in: URL(filePath: "/Downloads/", directoryHint: .isDirectory)).path(percentEncoded: false) == "/Downloads/" + expected)
+    }
+
     @Test func shortensLongNamesAndKeepsTheEnding() {
         let name = safeFileName(String(repeating: "é", count: 300) + ".zip")
         #expect(name.hasSuffix(".zip"))

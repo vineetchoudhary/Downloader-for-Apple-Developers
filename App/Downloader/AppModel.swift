@@ -305,10 +305,11 @@ final class AppModel {
         choice = Choice(list: list, site: site, download: waiting?.state == .needsChoice ? waiting?.id : nil)
     }
 
+    /// Whether a single file goes to the others of its kind. It doesn't if it belongs in a folder with other files.
+    func isSorted(_ choice: Choice) -> Bool { choice.list.folder == nil && !hasOwnFolder(choice.site) }
+
     func add(_ files: [FileList.File], from choice: Choice, in folder: URL) {
-        // A single file can go to the others of its kind, unless it belongs in a folder with other files.
-        let isSorted = choice.list.folder == nil && !hasOwnFolder(choice.site)
-        downloads.add(files, from: choice.list, on: choice.site, to: folder, isSorted: isSorted, for: choice.download)
+        downloads.add(files, from: choice.list, on: choice.site, to: folder, isSorted: isSorted(choice), for: choice.download)
         self.choice = nil
         selection = .all
         if preferences.notifies { notifier.askForPermission() }
