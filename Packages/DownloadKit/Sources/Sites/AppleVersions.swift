@@ -145,17 +145,19 @@ func xcodeVersions(in answer: Data) throws -> [SoftwareVersion] {
     }
     var seen: Set<String> = []
     return try readable(JSONDecoder().decode([Readable<Entry>].self, from: answer)).compactMap { entry -> SoftwareVersion? in
+        // One without a name is an Xcode like the others.
+        let title = entry.name.isEmpty ? "Xcode" : entry.name
         guard let download = entry.links?.download, download.url.shortHost == "download.developer.apple.com",
               // The last release candidate usually becomes the final version, and then they are the same file.
-              seen.insert([entry.name, entry.version.number, entry.version.build].compactMap(\.self).joined(separator: " ")).inserted
+              seen.insert([title, entry.version.number, entry.version.build].compactMap(\.self).joined(separator: " ")).inserted
         else { return nil }
         let stage = entry.version.release
         func numbered(_ name: String, _ number: Int?) -> String? { number.map { $0 > 1 ? "\(name) \($0)" : name } }
         let beta = numbered("beta", stage.beta) ?? numbered("Developer Preview", stage.dp)
         let candidate = numbered("Release Candidate", stage.rc) ?? numbered("GM seed", stage.gmSeed)
         // Some come in two sorts, such as "Xcode (Apple Silicon)".
-        let words = entry.name.split(separator: " (", maxSplits: 1)
-        let name: [String?] = [String(words[0]), entry.version.number, beta ?? candidate, words.count > 1 ? "(" + words[1] : nil]
+        let words = title.split(separator: " (", maxSplits: 1)
+        let name = [words.first.map(String.init), entry.version.number, beta ?? candidate, words.count > 1 ? "(" + words[1] : nil]
         // This link leads there by way of a sign-in, if one is needed.
         var link = URLComponents(string: "https://developer.apple.com/services-account/download")!
         link.queryItems = [URLQueryItem(name: "path", value: download.url.path(percentEncoded: false))]

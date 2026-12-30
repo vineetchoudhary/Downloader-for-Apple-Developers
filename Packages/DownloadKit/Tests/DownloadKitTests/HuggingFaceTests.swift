@@ -31,4 +31,20 @@ import TestServer
             #expect(command.text == "curl -fL -C - -o 'a.bin' '\(it.link("owner/a-model/resolve/main/a.bin").absoluteString)'")
         }
     }
+
+    @Test(arguments: [true, false]) func saysIfFilesAreLeftOut(isEndless: Bool) async throws {
+        try await withSetup(collections: .models) { it in
+            let first = "/api/datasets/owner/data/tree/main?recursive=true", second = "/api/datasets/owner/data/tree/main?cursor=2"
+            it.server.change {
+                $0.pages[first] = .init(#"[{"type": "file", "path": "a.csv", "size": 1}]"#, type: "application/json", next: second)
+                $0.pages[second] = .init(#"[{"type": "file", "path": "b.csv", "size": 1}]"#, type: "application/json", next: isEndless ? second : nil)
+            }
+            guard case .files(let list) = try await it.sites.lookUp(it.link("datasets/owner/data"), as: it.site) else {
+                Issue.record("It should be a list")
+                return
+            }
+            #expect(list.files.count == (isEndless ? 10 : 2))
+            #expect(list.hasMore == isEndless)
+        }
+    }
 }

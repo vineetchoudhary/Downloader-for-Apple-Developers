@@ -195,7 +195,8 @@ struct ModelPage: Equatable {
             next = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Link")
                 .flatMap { $0.firstMatch(of: /<([^>]+)>;\s*rel="next"/) }.flatMap { URL(string: String($0.1)) }
         }
-        return files.isEmpty ? nil : FileList(title: name, folder: String(name.split(separator: "/")[1]), files: files)
+        let folder = String(name.split(separator: "/")[1])
+        return files.isEmpty ? nil : FileList(title: name, folder: folder, files: files, hasMore: next != nil)
     }
 
     func files(in answer: Data) -> [FileList.File]? {

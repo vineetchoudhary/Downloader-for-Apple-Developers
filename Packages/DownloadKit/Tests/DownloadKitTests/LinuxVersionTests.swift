@@ -67,6 +67,15 @@ import Testing
         #expect(ubuntuInstallers(in: [("26.04", longTerm)], longTerm: "26.04").count == 2)
     }
 
+    /// Nobody should count on updates that never come.
+    @Test func callsNoneLongTermIfThatListIsUnreadable() {
+        let list = "Dist: a\nVersion: 26.10\nSupported: 1\n\n", longTerm = "Dist: b\nVersion: 26.04.1 LTS\nSupported: 1\n\n"
+        #expect(ubuntuSeries(all: list, longTerm: longTerm) == (["26.10", "26.04"], "26.04"))
+        #expect(ubuntuSeries(all: list, longTerm: "<html>") == (["26.10"], nil))
+        let found = ubuntuInstallers(in: [("26.10", "\(hash("a")) *ubuntu-26.10-desktop-arm64.iso")], longTerm: nil)
+        #expect(found.map(\.name) == ["Ubuntu 26.10"])
+    }
+
     // MARK: Debian
 
     @Test func picksTheFirstOfAllDebianDVDs() throws {

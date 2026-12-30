@@ -96,12 +96,18 @@ func newest(_ pattern: Regex<(Substring, Substring)>, in list: String) -> (versi
 private func ubuntuVersions(in session: URLSession) async throws -> [SoftwareVersion] {
     async let all = text(at: "https://changelogs.ubuntu.com/meta-release", in: session)
     async let longTerm = text(at: "https://changelogs.ubuntu.com/meta-release-lts", in: session)
-    let series = try await [newestUbuntu(in: all), newestUbuntu(in: longTerm)].compactMap(\.self)
+    let series = try await ubuntuSeries(all: all, longTerm: longTerm)
     var lists: [(series: String, list: String)] = []
-    for name in series where !lists.contains(where: { $0.series == name }) {
+    for name in series.names where !lists.contains(where: { $0.series == name }) {
         lists.append((name, try await text(at: ubuntuFolder(name) + "SHA256SUMS", in: session)))
     }
-    return await versions(of: ubuntuInstallers(in: lists, longTerm: series.last), in: session)
+    return await versions(of: ubuntuInstallers(in: lists, longTerm: series.longTerm), in: session)
+}
+
+/// Which versions there are to offer. If the second list can't be read, nobody knows which one gets updates for a long time.
+func ubuntuSeries(all: String, longTerm: String) -> (names: [String], longTerm: String?) {
+    let longTerm = newestUbuntu(in: longTerm)
+    return ([newestUbuntu(in: all), longTerm].compactMap(\.self), longTerm)
 }
 
 private func ubuntuFolder(_ series: String) -> String { "https://cdimage.ubuntu.com/ubuntu/releases/\(series)/release/" }
