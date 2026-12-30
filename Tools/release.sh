@@ -38,6 +38,8 @@ repository=https://github.com/vineetchoudhary/Downloader-for-Mac
 version=$(sed -n 's/.*MARKETING_VERSION = \(.*\);/\1/p' "$root/App/Downloader.xcodeproj/project.pbxproj" | sort -u)
 notes=$root/releases/$version.md
 [ -z "$profile" ] || [ -f "$notes" ] || fail "write what is new in version $version in $notes first"
+# Its tag stands for what is in the repository, so nothing else may be in a release.
+[ -z "$profile" ] || [ -z "$(git -C "$root" status --porcelain 2>/dev/null)" ] || fail "commit everything first, or build in a fresh clone"
 if pgrep -f "$out/.*/Contents/MacOS/" >/dev/null; then fail "quit the copy of the app that is running from $out first"; fi
 rm -rf "$out"
 mkdir -p "$out"
@@ -152,6 +154,8 @@ sed -i '' -e "s/^  version .*/  version \"$version\"/" -e "s/^  sha256 .*/  sha2
 grep -q "$checksum" "$cask" || fail "the checksum isn't in $cask"
 echo "Ready to publish: $out/$archive, $symbols and appcast.xml"
 echo "$checksum  $archive"
-echo "To publish it, once version $version is on the main branch:"
-echo "  gh release create $version --title '$name $version' --notes-file 'releases/$version.md' 'build/release/$archive' build/release/appcast.xml 'build/release/$symbols#Debug symbols (only for reading crash reports)'"
-echo "Then push Casks/downloader-for-mac.rb, so that Homebrew installs this version."
+echo "To publish it. The main branch comes last, because the website is made from it:"
+echo "  git tag $version && git push origin $version"
+echo "  gh release create $version --verify-tag --title '$name $version' --notes-file 'releases/$version.md' 'build/release/$archive' build/release/appcast.xml 'build/release/$symbols#Debug symbols (only for reading crash reports)'"
+echo "  git push origin master"
+echo "Then commit and push Casks/downloader-for-mac.rb, so that Homebrew installs this version."
