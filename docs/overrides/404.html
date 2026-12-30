@@ -1,0 +1,13 @@
+{% extends "main.html" %}
+
+{# For links that lead nowhere #}
+{% block content %}
+  <h1>This page isn't here</h1>
+  <p>It may have moved, or there is a mistake in the link. The search at the top looks through all pages, or you begin here:</p>
+  <ul>
+    <li><a href="{{ nav.homepage.url | url }}">Downloader for Mac</a>: what it is, and where you get it</li>
+    <li><a href="{{ 'features/' | url }}">Features</a>: everything it can do</li>
+    <li><a href="{{ 'usage/' | url }}">Using the app</a>: how to download any link</li>
+    <li><a href="{{ 'troubleshooting/' | url }}">Troubleshooting</a>: when something doesn't work</li>
+  </ul>
+{% endblock %}

@@ -81,7 +81,17 @@ a[href*="buymeacoffee.com"] { --brand: #fd0; --brand-text: #0d0c22; --brand-icon
 @media (max-width: 44rem) {
   .md-typeset .headerlink { display: none; }     /* it would take a line of its own below a heading as wide as the page */
   .md-typeset table:not([class]) :is(th, td) { min-width: 0; padding-inline: .7rem; }
-  .md-typeset table:not([class]):has(code) td:nth-child(n+3) { min-width: 13rem; }     /* explains a setting. The table scrolls sideways then */
+  /* Lists: see site.js */
+  .md-typeset__table:has(> table[data-list]) { display: block; }
+  html .md-typeset__table table[data-list], table[data-list] :is(tbody, tr, td) { display: block; }
+  table[data-list] thead { display: none; }
+  .md-typeset table[data-list]:not([class]) tr { padding: .8rem .85rem .85rem; }
+  .md-typeset table[data-list]:not([class]) tr + tr { border-top: 1px solid var(--line); }
+  .md-typeset table[data-list]:not([class]) td { padding: 0; border: 0; }
+  .md-typeset table[data-list]:not([class]) td + td { margin-top: .3rem; }
+  .md-typeset table[data-list]:not([class]) td:first-child { font-weight: 650; }
+  .md-typeset table[data-list]:not([class]) td code { white-space: normal; overflow-wrap: anywhere; }
+  table[data-list] [data-label]::before { content: attr(data-label) ": "; color: var(--md-default-fg-color--light); }
 }
 .md-typeset .md-button { border-radius: .55rem; border-width: 1px; font-weight: 600; padding: .55em 1.35em; }
 .md-typeset .md-button:not(.md-button--primary) { color: var(--md-default-fg-color); border-color: var(--line); background: var(--card); }

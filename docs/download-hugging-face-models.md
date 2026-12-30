@@ -87,7 +87,7 @@ For single files of more than 50 GB, use `hf`. Hugging Face [doesn't support the
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) | `llama cli -m ~/Downloads/file.gguf` | `llama cli -hf USER/MODEL` |
 | [MLX LM](https://github.com/ml-explore/mlx-lm) | `mlx_lm.chat --model ~/Downloads/FOLDER` | `mlx_lm.chat --model USER/MODEL` |
 
-If you need a model in only one of them, the last column is the easiest way.
+If you need a model in only one of them, it's easiest to let it download by itself.
 
 ## When the download is slow
 

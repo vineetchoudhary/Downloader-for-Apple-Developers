@@ -12,6 +12,19 @@ if (buttons.length) {
     .catch(() => {});     // then they still lead to the release
 }
 
+// On a phone, a table that explains something becomes a list, with the first column as its headings. "What it does" is clear
+// without words, and the other columns get a label. Tables that compare two things have nothing above their first column, and stay.
+for (const table of document.querySelectorAll(".md-typeset table:not([class])")) {
+  const heads = [...table.querySelectorAll("th")].map(head => head.textContent);
+  if (!heads[0] || (heads.length < 3 && !table.querySelector("td code"))) continue;
+  table.dataset.list = "";
+  if (heads.length < 3) continue;
+  for (const cell of table.querySelectorAll("td + td")) {
+    const head = heads[cell.cellIndex];
+    if (!head.startsWith("What ")) cell.dataset.label = head;
+  }
+}
+
 // A click on a picture that's shown smaller than it is shows it large. Another click, or Esc, closes it.
 document.addEventListener("click", event => {
   const picture = event.target.closest?.("figure img, .md-content__inner > p > img");
