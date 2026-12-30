@@ -1,6 +1,5 @@
 import SwiftUI
 
-@main
 struct DownloaderApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
@@ -42,6 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let updater = Updater()
     private var dockProgress: DockProgress?
     private var isAskingToQuit = false
+    /// Whether someone has opened the app again while it was quitting.
+    private var opensAgain = false
 
     override init() {
         super.init()
@@ -106,12 +107,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return .terminateCancel
             }
         }
+        Start.noteQuitting()
+        // If someone opens the app again now, macOS only tells this one, and doesn't start another.
+        NSAppleEventManager.shared().setEventHandler(
+            self, andSelector: #selector(openAgain), forEventClass: AEEventClass(kCoreEventClass), andEventID: AEEventID(kAEReopenApplication)
+        )
         Task {
             await model.downloads.stopEngine()
+            // After an update, the new version opens by itself.
+            if opensAgain, !updater.isStartingAgain { Start.openAgain() }
             app.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
     }
+
+    @objc private func openAgain(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) { opensAgain = true }
 
     /// Whether the Mac shuts down or restarts, or someone logs out. That shouldn't have to wait for an answer.
     private var isSessionEnding: Bool {

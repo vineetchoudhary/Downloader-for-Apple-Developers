@@ -67,7 +67,7 @@ It needs macOS 26 or later and a Mac with Apple silicon. Intel Macs aren't suppo
 
 ## Build it yourself
 
-Open `App/Downloader.xcodeproj` in Xcode 27 and press Run. The first build also builds aria2 from source, which takes a few minutes.
+Open `App/Downloader.xcodeproj` in Xcode 27 and press Run. The first build also builds aria2 from source, which takes a few minutes. If you use the app already, quit it first, because only one copy can run at a time.
 
 After that, run the tests with `xcrun swift test --package-path Packages/DownloadKit`. How a release is made is explained at the top of [Tools/release.sh](Tools/release.sh). The [website](https://downloader-for-mac.dioss.org) is made from [docs](docs), and [mkdocs.yml](mkdocs.yml) says how to see it while writing.
 
