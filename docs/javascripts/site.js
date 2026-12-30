@@ -19,10 +19,12 @@ document.addEventListener("click", event => {
   const box = document.createElement("dialog"), large = document.createElement("img");
   // Where fitting it into the window wouldn't make it larger, it's shown in full size, to scroll in: wide ones on a phone, and long ones.
   const fitted = picture.naturalWidth * Math.min(1, innerWidth * .94 / picture.naturalWidth, innerHeight * .92 / picture.naturalHeight);
-  const place = picture.getBoundingClientRect();
-  box.className = fitted > picture.clientWidth * 1.1 ? "large" : "large whole";
+  const place = picture.getBoundingClientRect(), isWhole = fitted <= picture.clientWidth * 1.1;
+  box.className = isWhole ? "large whole" : "large";
   box.setAttribute("aria-label", picture.alt || "Picture");
   Object.assign(large, {src: picture.currentSrc || picture.src, alt: picture.alt});
+  // The pictures have two pixels for each point of the app, for sharp screens. Where they don't fit, that would be far too large.
+  if (isWhole && picture.naturalWidth > innerWidth) large.width = picture.naturalWidth / 2;
   box.append(large);
   box.addEventListener("click", () => box.close());
   box.addEventListener("close", () => box.remove());

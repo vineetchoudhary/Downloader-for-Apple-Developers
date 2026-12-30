@@ -1,9 +1,9 @@
 {# What happens to a link. Each of the texts below it has its own scene in tour.js. #}
-{% from "pictures/app.html" import field, icon, row, sidebar, toolbar %}
+{% from "pictures/app.html" import field, icon, row, sheet, sidebar, toolbar %}
 <section class="mac window" aria-hidden="true" data-nosnippet data-search-exclude>
   {{ sidebar() }}
   <div class="main">
-    {{ toolbar("Downloads", "1 active · 75 MB/s") }}
+    {{ toolbar("Downloads", "1 active  ·  75 MB/s") }}
     {{ field() }}
     <div class="rows">
       {{ row("ubuntu-26.04-desktop-arm64.iso", "cdimage.ubuntu.com", "ISO", 9, "blue", "0.4 of 4.2 GB  ·  75 MB/s  ·  50 sec left") }}
@@ -15,9 +15,5 @@
       <div class="paged"></div>
     </div>
   </div>
-  <div class="sheet" hidden>
-    <b></b><small></small>
-    <div class="files"></div>
-    <div class="ends"><small></small><span>Cancel</span><span class="main">Download</span></div>
-  </div>
+  {{ sheet() }}
 </section>

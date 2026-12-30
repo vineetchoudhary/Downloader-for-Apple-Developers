@@ -1,15 +1,22 @@
-{# A small version of the app that works. What is in its lists is up to tour.js. #}
-{% from "pictures/app.html" import field, icon, lights, row, sidebar %}
+{# A small version of the app that works. What is in its lists is up to tour.js.
+   On a phone, nobody could read or press anything in it, so there is a picture of the real app instead. #}
+{% from "pictures/app.html" import corner, field, icon, row, sheet, sidebar %}
+<figure class="small" data-search-exclude>
+  {% for look in ["light", "dark"] %}<img src="{{ base }}images/small-list-{{ look }}.webp#only-{{ look }}" width="720" height="600" loading="lazy" alt="The app's window, with the list of downloads: two are on their way, one waits for a sign-in, one is paused, and two are done.">{% endfor %}
+  <figcaption><span data-nosnippet>Tap the picture to see it large. On a bigger screen, you can try the app right here.</span></figcaption>
+</figure>
 <a class="skip" href="#i-want-to" data-search-exclude>Skip the small app</a>
 <section class="mac window try" data-view="list" aria-label="A small version of the app, to try out" data-nosnippet data-search-exclude>
   {{ sidebar("button type=button") }}
   <div class="main">
     <div class="toolbar">
-      {{ lights() }}
+      {{ corner("button type=button") }}
       <span class="tools for-page">{{ icon("chevron-left") }}{{ icon("chevron-right") }}</span>
-      <div class="title"><b>Downloads</b><small>2 active · 96 MB/s</small></div>
+      <button type="button" class="toggle back" aria-label="Back to the devices" hidden>{{ icon("chevron-left") }}</button>
+      <div class="title"><b>Downloads</b><small>2 active  ·  96 MB/s</small></div>
       <span class="tools for-list"><button type="button" class="all" aria-label="Pause all downloads">{{ icon("pause") }}</button><button type="button" class="folder" aria-label="Open the folder">{{ icon("folder-outline") }}</button></span>
-      <span class="tools for-page"><button type="button" class="choose">{{ icon("tray-arrow-down") }}Files on This Page</button></span>
+      <span class="tools for-page"><button type="button" class="choose" aria-label="Files on This Page" title="Files on This Page">{{ icon("tray-arrow-down") }}</button><button type="button" class="start" aria-label="Start Page" title="Start Page">{{ icon("home-outline") }}</button><button type="button" class="reload" aria-label="Reload" title="Reload">{{ icon("refresh") }}</button></span>
+      <button type="button" class="tools switch for-versions">{{ icon("web") }}Switch to Web Page</button>
       <label class="search">{{ icon("magnify") }}<input type="search" placeholder="Search downloads" aria-label="Search"></label>
     </div>
     <div class="for-list">
@@ -34,10 +41,6 @@
     <div class="versions for-versions"></div>
     <div class="paged for-page"></div>
   </div>
-  <div class="sheet" hidden>
-    <b></b><small></small>
-    <div class="files"></div>
-    <div class="ends"><button type="button" class="every">Select All</button><small></small><button type="button" class="cancel">Cancel</button><button type="button" class="main">Download</button></div>
-  </div>
+  {{ sheet("button type=button") }}
 </section>
 <p class="hint"></p>

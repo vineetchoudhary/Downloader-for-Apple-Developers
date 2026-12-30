@@ -165,10 +165,10 @@ function story(place, seconds, show = () => {}) {
     const nearest = captions.findIndex(caption => caption.closest("section").offsetLeft + caption.offsetWidth - strip.offsetLeft > middle);
     if (nearest >= 0) chooseByHand(nearest);
   }, {passive: true});
-  whileVisible(one(".window, figure", place), () => {
+  whileVisible(place, () => {
     place.classList.toggle("playing", mayPlay && !isPhone.matches);
     choose(Math.max(current, 0));
-  }, () => place.classList.remove("playing"), .4);
+  }, () => place.classList.remove("playing"), .3);
 }
 
 // MARK: What happens to a link
@@ -200,9 +200,12 @@ function linkScenes(place) {
   /** Of files on a web page, nobody knows the sizes yet. */
   async function chooseFiles(title, files, chosen) {
     one("b", sheet).textContent = title;
+    // Only what belongs together gets a folder. The files on a page don't have to.
+    one(".keep", sheet).hidden = !title.includes("/");
+    one(".folder", sheet).textContent = title.split("/").at(-1);
     one("small", sheet).textContent = `${files.length} files`;
     one(".files", sheet).innerHTML = files.map(([name, size = ""]) => `<span><i></i>${name}<small>${size}</small></span>`).join("");
-    const sum = one(".ends small", sheet), lines = all(".files span", sheet);
+    const sum = one(".ends small", sheet), lines = all(".files > span", sheet);
     sum.textContent = "";
     sheet.hidden = false;
     await wait(700, signal);
@@ -305,7 +308,7 @@ function linkScenes(place) {
   tickWhileVisible(app, seconds => {
     downloads.forEach(row => row.tick(seconds));
     const active = downloads.map(row => row.download).filter(download => ["connecting", "downloading"].includes(download.state));
-    status.textContent = active.length ? [`${active.length} active`, active[0].speed && speedText(active[0].speed)].filter(Boolean).join(" · ") : "Nothing active";
+    status.textContent = active.length ? [`${active.length} active`, active[0].speed && speedText(active[0].speed)].filter(Boolean).join("  ·  ") : "Nothing active";
   });
   story(place, 9, play);
 }
@@ -383,7 +386,7 @@ function eveningOn(screen) {
     });
     rows.forEach((row, file) => row.show({size: sizes[file], done: done[file], ...states[file]}));
     const active = states.filter(({state}) => state !== "finished"), speed = active.reduce((sum, {speed = 0}) => sum + speed, 0);
-    status.textContent = active.length ? [`${active.length} active`, speed && speedText(speed)].filter(Boolean).join(" · ") : "Nothing active";
+    status.textContent = active.length ? [`${active.length} active`, speed && speedText(speed)].filter(Boolean).join("  ·  ") : "Nothing active";
     limited.hidden = time >= at(18, 0);
     clock.textContent = `Mon ${clockText(time)}`;
     wifi.setAttribute("href", isOffline ? "#icon-wifi-off" : "#icon-wifi");
@@ -614,10 +617,15 @@ const aboutStages = {
   RC: "Release candidates. The last one usually becomes the stable version.",
   Beta: "Only betas, to try what comes next.",
   Canary: "Canary builds come out almost every week, with the newest things and the most bugs.",
+};
+/** What a list says above its versions, or about a part of them. */
+const remarks = {
   Ubuntu: "The most popular Linux among developers. LTS versions get updates for five years, all others for nine months.",
   Debian: "Stable rather than new. Ubuntu and many others are made from it.",
   Fedora: "Gets new things early, with a new version every six months.",
   Kali: "With tools for testing how secure computers and networks are.",
+  "Can be installed": "Apple still signs these versions.",
+  "Can't be installed any more": "Apple no longer signs these versions, so the device refuses them.",
 };
 /** What has to happen to an archive for those who want that. */
 const unpacking = {isArchive: true, step: "unpacking", takes: 2};
@@ -636,12 +644,12 @@ const sites = {
   GitHub: {
     address: "github.com", heading: "cli/cli 2.108.0", list: "cli/cli",
     files: [["gh_2.108.0_checksums.txt", 1971], ["gh_2.108.0_linux_arm64.tar.gz", 13866349], ["gh_2.108.0_macOS_amd64.zip", 15944025], ["gh_2.108.0_macOS_arm64.zip", 14320655], ["gh_2.108.0_macOS_universal.pkg", 29309884], ["gh_2.108.0_windows_amd64.zip", 15420133]],
-    hint: `The site's own page opens inside the app. Click a file, or take several with <b>Files on This Page</b>.`,
+    hint: `The site's own page opens inside the app. Click a file, or take several with ${icon("tray-arrow-down")}<b>Files on This Page</b>.`,
   },
   "Hugging Face": {
     address: "huggingface.co", heading: "openai/whisper-large-v3", list: "openai/whisper-large-v3",
     files: [["config.json", 1272], ["merges.txt", 493869], ["model.safetensors", 3087130976], ["normalizer.json", 52666], ["preprocessor_config.json", 340], ["tokenizer.json", 2480617], ["vocab.json", 1036558]],
-    hint: `A model has many files. Choose with <b>Files on This Page</b>, so that you only get what you need. <a href="download-hugging-face-models/">More about models</a>`,
+    hint: `A model has many files. Choose with ${icon("tray-arrow-down")}<b>Files on This Page</b>, so that you only get what you need. <a href="download-hugging-face-models/">More about models</a>`,
   },
   "ipsw.me": {
     title: "iPhone 18 Pro Max", about: "iPhone19,7", search: "Search versions", symbol: "cellphone",
@@ -663,6 +671,7 @@ const sites = {
   },
   Linux: {
     about: "For virtual machines", search: "Search versions", symbol: "console", stages: ["Ubuntu", "Debian", "Fedora", "Kali"],
+    remark: "For virtual machines on Macs with Apple silicon, such as in <u>UTM</u>, Parallels or VMware Fusion.",
     versions: [
       "Ubuntu", ["Ubuntu 26.10", "", "", 4.6], ["Ubuntu 26.04.1 LTS", "", "", 4.2],
       ["Ubuntu Server 26.10", "", "", 3.1, "Without a desktop"], ["Ubuntu Server 26.04.1 LTS", "", "", 3.1, "Without a desktop"],
@@ -676,6 +685,7 @@ const sites = {
   },
   "Android Studio": {
     about: "From Google", search: "Search versions", symbol: "tools", stages: ["All", "Stable", "RC", "Beta", "Canary"],
+    remark: "By downloading Android Studio, you agree to <u>Google's terms</u>.",
     versions: [
       ["Android Studio Stingray 2 | 2026.3.2 Canary 2", "2026.3.2.2", "Dec 28, 2026", 1.5], ["Android Studio Rabbit 3 | 2026.2.3 Patch 1", "2026.2.3.7", "Dec 17, 2026", 1.5],
       ["Android Studio Stingray 1 | 2026.3.1 RC 1", "2026.3.1.7", "Dec 15, 2026", 1.5], ["Android Studio Stingray 1 | 2026.3.1 Canary 6", "2026.3.1.6", "Dec 10, 2026", 1.5],
@@ -695,7 +705,7 @@ const examples = [
 /** A small version of the app that works, except that nothing is really downloaded. */
 function tryOut(app) {
   const find = selector => one(selector, app), hint = app.nextElementSibling;
-  const list = find(".rows"), advice = find(".advice"), stages = find(".stages"), versions = find(".versions"), page = find(".paged"), sheet = find(".sheet"), search = find("input"), pauseAll = find(".toolbar .all");
+  const list = find(".rows"), advice = find(".advice"), stages = find(".stages"), versions = find(".versions"), page = find(".paged"), sheet = find(".sheet"), search = find(".search input"), pauseAll = find(".toolbar .all");
   const kindOf = name => name.split(".").at(-1).toUpperCase().slice(0, 4), say = text => { hint.innerHTML = text; };
   const isOnKeys = () => Boolean(find(":focus-visible"));
   const atOnce = 5, speed = 96e6, open = ["downloading", "queued", "checking", "unpacking"];
@@ -765,11 +775,11 @@ function tryOut(app) {
     all(".entry", app).forEach(entry => {
       entry.classList.toggle("on", entry.dataset.name === name);
       entry.ariaCurrent = entry.dataset.name === name;
-      if (isPhone.matches && entry.dataset.name === name) entry.parentElement.scrollTo({left: entry.offsetLeft - 60, behavior: "smooth"});
     });
     sheet.hidden = true;
     search.value = "";
     const site = sites[name];
+    find(".back").hidden = name !== "ipsw.me";
     if (site?.files) {
       showPage(name, site.address, `<strong>${site.heading}</strong><i></i>${site.files.map(([file, size], index) => `<button type="button" class="link" data-index="${index}">${file}<small>${sizeText(size)}</small></button>`).join("")}`);
       all(".link", page).forEach(link => link.addEventListener("click", () => {
@@ -781,13 +791,16 @@ function tryOut(app) {
       title(site.title ?? name, site.about);
       search.placeholder = site.search;
       let isOld = false, group;
-      versions.replaceChildren(...site.versions.map(version => {
+      const remark = document.createElement("div");
+      remark.className = "remark";
+      versions.replaceChildren(remark, ...site.versions.map(version => {
         const line = document.createElement("div");
         if (typeof version === "string") {
           isOld = version.startsWith("Can't");
           group = version;
           line.className = "group";
-          line.textContent = version;
+          line.dataset.name = version;
+          line.innerHTML = `<b>${version}</b><small>${remarks[version]}</small>`;
           return line;
         }
         const [title, build, date, size, remark] = version, file = site.file(title, build);
@@ -832,8 +845,11 @@ function tryOut(app) {
     });
     // A heading is only needed for what is below it, and not if it's the same as what is chosen above.
     all(".group", versions).forEach(line => {
-      line.hidden = Boolean(choices) && !query || !all(`.version[data-stage="${line.textContent}"]`, versions).some(({hidden}) => !hidden);
+      line.hidden = Boolean(choices) && !query || !all(`.version[data-stage="${line.dataset.name}"]`, versions).some(({hidden}) => !hidden);
     });
+    const {remark} = sites[view], first = !query && choices && remarks[stage];
+    one(".remark", versions).hidden = !remark;
+    one(".remark", versions).innerHTML = `${first ? `<p class="first">${first}</p>` : ""}<p>${remark}</p>`;
   }
   function title(name, about) {
     find(".title b").textContent = name;
@@ -842,7 +858,7 @@ function tryOut(app) {
   function showPage(name, address, content) {
     app.dataset.view = "page";
     title(name, address);
-    find(".choose").hidden = !sites[name].files;
+    find(".choose").disabled = !sites[name].files;
     page.innerHTML = content;
   }
 
@@ -877,9 +893,15 @@ function tryOut(app) {
   }
 
   app.addEventListener("click", event => {
-    const entry = event.target.closest(".entry");
+    const entry = event.target.closest(".entry"), press = event.target.closest("button");
     if (entry?.dataset.name) select(entry.dataset.name);
     else if (entry) say("In the real app, you can add any site here.");
+    else if (press?.matches(".toggle:not(.back)")) app.classList.toggle("wide");
+    else if (press?.matches(".sort")) say("Sorts your sites by name, or by the day when you added them.");
+    else if (press?.matches(".back")) say("In the real app, you choose from all iPhones, iPads, Macs and more here.");
+    else if (press?.matches(".switch")) say("In the real app, this opens the site's own page, in the same window.");
+    else if (press?.matches(".start, .reload")) say("The real page loads again. This one is only drawn.");
+    else if (event.target.closest(".name")?.closest(".row")?.firstElementChild.dataset.kind === "") say("In the real app, this opens the list of its files.");
   });
   search.addEventListener("input", () => {
     if (app.dataset.view === "list") update(); else sift();

@@ -3,7 +3,11 @@
 
 {% macro icon(name) %}<svg aria-hidden="true"><use href="#icon-{{ name }}"></use></svg>{% endmacro %}
 
-{% macro lights() %}<span class="lights"><i></i><i></i><i></i></span>{% endmacro %}
+{# The buttons of the window, and the one for its sidebar. They are above the sidebar, or in the toolbar if there is none.
+   "span" is for a picture, and "button type=button" where the buttons work. #}
+{% macro corner(tag="span") %}
+<div class="corner"><span class="lights"><i></i><i></i><i></i></span><{{ tag }} class="toggle"{% if tag != "span" %} aria-label="Show or hide the sidebar"{% endif %}>{{ icon("dock-left") }}</{{ tag.split()[0] }}></div>
+{% endmacro %}
 
 {# One download, like App/Downloader/DownloadRow.swift. tour.js uses the same one for those that change. #}
 {% macro row(name="", source="", kind="", done=none, tone="", text="", sign="", said="", button="pause", action="") %}
@@ -21,32 +25,46 @@
 {# The limit is for as long as there is one, like in App/Downloader/DownloadsView.swift. #}
 {% macro toolbar(title, status, limit="") %}
 <div class="toolbar">
-  {{ lights() }}
+  {{ corner() }}
   <div class="title"><b>{{ title }}</b><small>{{ status }}</small>{% if limit %}<span class="limited">{{ icon("tortoise") }}{{ limit }}</span>{% endif %}</div>
   <span class="tools">{{ icon("pause") }}{{ icon("folder-outline") }}</span>
   <span class="search">{{ icon("magnify") }}Search downloads</span>
 </div>
 {% endmacro %}
 
-{# "span" for a picture, and "button type=button" where the buttons work #}
 {% macro field(tag="span") %}
 <div class="field">{{ icon("link-variant") }}<span>Paste a link to download</span><{{ tag }} class="paste">Paste</{{ tag.split()[0] }}></div>
 {% endmacro %}
 
 {% macro sidebar(tag="span") %}
 <div class="side">
-  {{ lights() }}
+  {{ corner(tag) }}
+  <div class="list">
   <small>Downloads</small>
-  {% for symbol, name in [("tray-full", "All"), ("arrow-down-circle-outline", "Active"), ("check-circle-outline", "Finished")] %}
+  {% for symbol, name in [("inbox-full-outline", "All"), ("arrow-down-circle-outline", "Active"), ("check-circle-outline", "Finished")] %}
     <{{ tag }} class="entry{% if name == "All" %} on{% endif %}" data-name="{{ name }}">{{ icon(symbol) }}{{ name }}{% if name == "Active" %}<i></i>{% endif %}</{{ tag.split()[0] }}>
   {% endfor %}
-  <small>Sites</small>
+  <small>Sites<{{ tag }} class="sort"{% if tag != "span" %} aria-label="Sort the sites"{% endif %}>{{ icon("swap-vertical") }}</{{ tag.split()[0] }}></small>
   {% for symbol, name in [("tools", "Android Studio"), ("hammer", "Apple Developer"), ("code-tags", "GitHub"), ("cube-outline", "Hugging Face"), ("tablet-cellphone", "ipsw.me"), ("console", "Linux"), ("monitor-arrow-down", "macOS Installers")] %}
     <{{ tag }} class="entry" data-name="{{ name }}">{{ icon(symbol) }}{{ name }}</{{ tag.split()[0] }}>
   {% endfor %}
   <{{ tag }} class="entry add">{{ icon("plus") }}Add Site…</{{ tag.split()[0] }}>
-  {% for symbol, name, page in [("book-open-outline", "Guide", "usage/"), ("cog-outline", "Settings", "settings/")] %}
-    {% if tag == "span" %}<span class="entry foot">{{ icon(symbol) }}{{ name }}</span>{% else %}<a class="entry foot" href="{{ page }}">{{ icon(symbol) }}{{ name }}</a>{% endif %}
+  </div>
+  <div class="feet">
+  {% for symbol, name, page in [("book-open-blank-variant-outline", "Guide", "usage/"), ("cog-outline", "Settings", "settings/")] %}
+    <{{ "span" if tag == "span" else 'a href="' ~ page ~ '"' }} class="entry">{{ icon(symbol) }}{{ name }}{% if name == "Guide" %}<i>{{ icon("arrow-top-right") }}</i>{% endif %}</{{ "span" if tag == "span" else "a" }}>
   {% endfor %}
+  </div>
+</div>
+{% endmacro %}
+
+{# For choosing from many files, like App/Downloader/ChooseFilesView.swift. tour.js fills it in. #}
+{% macro sheet(tag="span") %}
+{% set end = tag.split()[0] %}
+<div class="sheet" hidden>
+  <b></b><small></small>
+  <div class="files"></div>
+  {% if tag == "span" %}<div class="keep ticked"><i></i><span>Keep them together in the folder “<span class="folder"></span>”</span></div>{% endif %}
+  <div class="ends"><{{ tag }} class="every">Select All</{{ end }}><small></small><{{ tag }} class="cancel">Cancel</{{ end }}><{{ tag }} class="main">Download</{{ end }}></div>
 </div>
 {% endmacro %}

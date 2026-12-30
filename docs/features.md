@@ -27,7 +27,14 @@ macOS&nbsp;26&nbsp;or&nbsp;later&nbsp;· Apple&nbsp;silicon&nbsp;· Free&nbsp;an
 {demo links}
 
 <div class="captions" markdown>
-<section class="caption" markdown>
+<section markdown>
+<figure class="small" markdown>
+
+![The app's list of downloads. The file behind a pasted link is on its way, with its speed and the time that is left.](images/small-link-light.webp#only-light){ width=720 height=600 loading=lazy }
+![The app's list of downloads. The file behind a pasted link is on its way, with its speed and the time that is left.](images/small-link-dark.webp#only-dark){ width=720 height=600 loading=lazy }
+
+</figure>
+<div class="caption" markdown>
 
 ### Paste any link { #any-link .feature }
 
@@ -35,8 +42,16 @@ The app asks the site what is behind it. A file starts right away, and lands in 
 
 [Download a link](usage.md#download-a-link){ .go }
 
+</div>
 </section>
-<section class="caption" markdown>
+<section markdown>
+<figure class="small" markdown>
+
+![The files of a model on Hugging Face in a list. Three of the eight are ticked.](images/small-files-light.webp#only-light){ width=720 height=600 loading=lazy }
+![The files of a model on Hugging Face in a list. Three of the eight are ticked.](images/small-files-dark.webp#only-dark){ width=720 height=600 loading=lazy }
+
+</figure>
+<div class="caption" markdown>
 
 ### Download many files at once { #several-files .feature }
 
@@ -44,8 +59,16 @@ A [model on Hugging Face](download-hugging-face-models.md) or a project on GitHu
 
 [Choose files](usage.md#several-files-at-once){ .go }
 
+</div>
 </section>
-<section class="caption" markdown>
+<section markdown>
+<figure class="small" markdown>
+
+![The sign-in page of a university, open inside the app](images/small-login-light.webp#only-light){ width=720 height=600 loading=lazy }
+![The sign-in page of a university, open inside the app](images/small-login-dark.webp#only-dark){ width=720 height=600 loading=lazy }
+
+</figure>
+<div class="caption" markdown>
 
 ### Get files behind a login { #logins .feature }
 
@@ -53,8 +76,16 @@ A sign-in page is never saved in place of your file. The site opens inside the a
 
 [Sites with a login](sites.md){ .go }
 
+</div>
 </section>
-<section class="caption" markdown>
+<section markdown>
+<figure class="small" markdown>
+
+![The eight lectures that a page links to, all of them ticked](images/small-page-light.webp#only-light){ width=720 height=600 loading=lazy }
+![The eight lectures that a page links to, all of them ticked](images/small-page-dark.webp#only-dark){ width=720 height=600 loading=lazy }
+
+</figure>
+<div class="caption" markdown>
 
 ### Collect all files on a page { #files-on-a-page .feature }
 
@@ -62,6 +93,7 @@ Slides, chapters, recordings: one button lists every file that a page links to.
 
 [Files on a page](sites.md#sign-in-and-download){ .go }
 
+</div>
 </section>
 </div>
 </div>
