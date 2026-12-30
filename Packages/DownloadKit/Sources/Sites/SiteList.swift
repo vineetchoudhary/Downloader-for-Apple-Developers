@@ -125,18 +125,21 @@ public final class SiteList {
         all.first { $0.id == id }
     }
 
-    /// The site that a link belongs to.
+    /// The site that a link belongs to. Someone's own site counts more than one that the app only has a list for.
     public func site(for link: URL) -> Site? {
-        all.first { $0.owns(link) }
+        let owners = all.filter { $0.owns(link) }
+        return owners.first(where: \.hasAccounts) ?? owners.first
     }
 
     /// Puts a site in the sidebar, and returns it. If the app knows it already, that is the one it has.
     @discardableResult
     public func add(_ site: Site) -> Site {
-        // Just "github.com" means the site that came with the app.
+        // Just "github.com" means the site that came with the app. Of those without a sign-in, the app only knows a
+        // single page, and their hosts can have many others.
         let isWholeSite = site.homePage.path().count < 2
         let known = all.first {
-            $0.isSame(as: site) || isWholeSite && isBuiltIn($0) && $0.homePage.shortHost == site.homePage.shortHost
+            $0.isSame(as: site)
+                || isWholeSite && isBuiltIn($0) && $0.hasAccounts && $0.homePage.shortHost == site.homePage.shortHost
         }
         if let known {
             // One that comes back counts as new.

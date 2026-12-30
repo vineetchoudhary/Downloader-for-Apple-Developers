@@ -12,6 +12,8 @@ import Testing
         ("https://notgithub.com/a.zip", nil),
         ("https://github.com.example.com/a.zip", nil),
         ("https://huggingface.co/a/b/resolve/main/c", "Hugging Face"),
+        ("https://developer.android.com/studio/archive", "Android Studio"),
+        ("https://swcdn.apple.com/a/InstallAssistant.pkg", "macOS Installers"),
     ])
     func knowsWhoseLinkItIs(link: String, site: String?) throws {
         #expect(SiteList(savedAt: nil).site(for: try #require(URL(string: link)))?.name == site)
@@ -188,6 +190,21 @@ import Testing
             #expect(sites.add(Site(name: "Mine", homePage: URL(string: address)!)) == .gitHub)
             #expect(SiteList(savedAt: file).inSidebar == Site.builtIn)
         }
+    }
+
+    /// Those hosts have much more than the page that came with the app.
+    @Test(arguments: ["https://developer.android.com", "https://docs.getutm.app/", "https://support.apple.com"])
+    func aHostWithManyPagesCanBeASiteOfItsOwn(address: String) throws {
+        let sites = SiteList(savedAt: nil), own = Site(name: "Mine", homePage: try #require(URL(string: address)))
+        #expect(sites.add(own) == own)
+        #expect(sites.inSidebar == Site.builtIn + [own])
+        // From now on, its links are for this one, and not for a list that came with the app.
+        #expect(sites.site(for: own.homePage.appending(path: "a.zip")) == own)
+    }
+
+    @Test(arguments: [("developer.apple.com", Site.appleDeveloper), ("huggingface.co", .huggingFace), ("ipsw.me", .ipsw)])
+    func theNameOfTheHostIsEnough(host: String, site: Site) throws {
+        #expect(SiteList(savedAt: nil).add(Site(name: "Mine", homePage: try #require(URL(string: "https://\(host)")))) == site)
     }
 
     @Test func aPageOfABuiltInSiteCanBeASiteOfItsOwn() {
