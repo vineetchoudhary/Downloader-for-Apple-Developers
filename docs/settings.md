@@ -13,7 +13,7 @@ Click **Settings** at the bottom of the sidebar, or press ⌘,.
 | Keep the Mac awake while downloading | Your Mac doesn't go to sleep by itself until the downloads are done. The display still can, and so can your Mac while the connection is lost. | On |
 | Tell me when a download is done or needs me | As a notification, while the app is in the background. macOS asks for your permission first. | On |
 | Try failed downloads again | By itself, [when a site has a problem](usage.md#when-a-site-has-a-problem) | On |
-| Unpack Xcode | After the download, and only if [Apple's signature](download-xcode.md#open-the-file) is right | On |
+| Unpack Xcode | After the download, and only if [Apple's signature](download-xcode.md#open-the-file) is right. If this is off, the app doesn't check the signature. | On |
 | Unpack archives | ZIP, 7z and tar files, after the download. The archive then goes to the Trash. Files that you [choose together](usage.md#several-files-at-once) stay as they are. | Off |
 | Downloads at once | More than that wait for their turn | 5 |
 | Connections per file | Up to 16. When that helps is explained under [Speed](usage.md#speed) | 16 |
@@ -42,9 +42,9 @@ Downloads can hold back at certain hours, on every day or only on weekdays.
 ![The schedule: from 8:00 AM to 6:00 PM on weekdays, limit the speed to 2 MB/s. When all downloads are done, sleep](images/schedule-dark.webp#gh-dark-mode-only)
 
 - **Limit the Speed** keeps your connection free for other things, such as video calls. You choose what all downloads together may take, in megabytes per second. To limit the speed all day, choose 12:00 AM to 11:59 PM.
-- **Pause All Downloads** makes them wait until these hours are over. To download only at night, set the hours of the day. The arrow at the end of a row starts that one right away.
+- **Pause All Downloads** makes them wait until these hours are over. To download only at night, set the hours of the day. The arrow at the end of a row starts that one right away. That counts for this pause only.
 
-During these hours, a small badge at the top of the window shows the limit, or says **Paused**. Click it to change your schedule.
+While downloads run or wait during these hours, a small badge at the top of the window shows the limit, or says **Paused**. Click it to change your schedule.
 
 The app has to be open, and the Mac awake. While downloads wait, the app keeps your Mac awake, unless you turned that off under **General**. A MacBook with a closed lid sleeps anyway.
 
@@ -84,4 +84,4 @@ The app asks aria2 right away whether it accepts your options. If one is wrong, 
 
 They are saved as plain text, so leave out passwords.
 
-The app needs these options for itself, so they can't be changed: `allow-overwrite`, `always-resume`, `auto-file-renaming`, `checksum`, `conditional-get`, `continue`, `dir`, `dry-run`, `force-save`, `gid`, `hash-check-only`, `header`, `out`, `parameterized-uri`, `pause`, `referer`, `remove-control-file` and `user-agent`.
+The app needs these options for itself, so they can't be changed: `allow-overwrite`, `always-resume`, `auto-file-renaming`, `checksum`, `conditional-get`, `continue`, `dir`, `dry-run`, `force-save`, `gid`, `hash-check-only`, `header`, `out`, `parameterized-uri`, `pause`, `referer`, `remove-control-file` and `user-agent`. Options that aria2 can't set for a single download, such as `disk-cache`, don't work either.

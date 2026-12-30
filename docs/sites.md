@@ -35,11 +35,11 @@ The buttons at the top help you with the page. Point at one to see what it does:
 ![The list of Xcode versions, each with its date, size and the macOS it needs. Buttons above it show all versions, stable ones, release candidates or betas.](images/xcode-light.webp#gh-light-mode-only)
 ![The list of Xcode versions, each with its date, size and the macOS it needs. Buttons above it show all versions, stable ones, release candidates or betas.](images/xcode-dark.webp#gh-dark-mode-only)
 
-The buttons above the lists of Xcode and Android Studio choose what you see: all versions, only stable ones, release candidates (RC) or betas. For Linux, they choose the system. The app remembers that for each list. The search field looks through all versions.
+The buttons above the lists of Xcode and Android Studio choose what you see: all versions, only stable ones, release candidates (RC) or betas. Android Studio also has Canary builds. For Linux, they choose the system. The app remembers that for each list. The search field looks through all versions.
 
 The files for Xcode and for all devices come straight from Apple. The lists themselves are kept by [xcodereleases.com](https://xcodereleases.com) and [ipsw.me](https://ipsw.me), which learns the models you look at. The list of macOS installers is Apple's own. Each Linux system comes from those who make it. JetBrains keeps the list for Android Studio, and the files come from Google.
 
-The app keeps each list that it has loaded. So the list opens at once, and you still have it when a site is down. A bar above it then says from when it is. If there is no list to fall back on, the app opens the site's own page instead. Either way, **Try Again** in the bar asks for the newest list.
+The app keeps each list that it has loaded. So the list opens at once, and you still have it when a site is down. A bar above it then says from when it is. If there is no list to fall back on, the app opens the site's own page instead. For Linux, there is no such page. **Try Again** always asks for the newest list.
 
 ## Restore a device
 
@@ -141,3 +141,4 @@ These downloads use one connection. They can't be paused, and don't continue aft
 ## What doesn't work
 
 - **Sign in with Google:** Google blocks it in every app that isn't a full browser. Use the site's own password, or another way to sign in. For [Google Drive](#google-drive-and-dropbox), there is no other way, so files there have to be open to anyone with the link.
+- **A small window that asks for a name and password:** some servers use that instead of a page. The app can't answer it, so download these files in your browser.

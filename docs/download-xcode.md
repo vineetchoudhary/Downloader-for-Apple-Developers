@@ -13,11 +13,11 @@ The App Store offers one version of Xcode. Apple's download page for developers 
 
 You can also get the file from [Apple's page](https://developer.apple.com/download/all/) in any browser. The app helps when a big download gets interrupted: it keeps what has arrived, and [continues from there](usage.md#when-a-download-stops).
 
-In our test, Xcode 27.3 with its 2.2 GB took a minute and a half. How long it takes for you depends on [your connection](faster-downloads-on-mac.md).
+In our test, Xcode 27.3 with its 2.1 GB took a minute and a half. How long it takes for you depends on [your connection](faster-downloads-on-mac.md).
 
 ## Open the file
 
-Xcode comes as an archive. The name ends in `.xip` or `.aea`. The app checks that the archive is signed by Apple, and unpacks it next to the file. That can take a few minutes.
+Xcode comes as an archive. The name ends in `.xip` or `.aea`. The app checks that the archive is signed by Apple, and unpacks it next to the file. That can take a few minutes. If you turn off **Unpack Xcode** in the [settings](settings.md#general), it does neither.
 
 1. When the app says **Signed by Apple, unpacked**, click the magnifying glass to see Xcode in the Finder.
 2. Move Xcode to your Applications folder. You can delete the archive.
@@ -47,7 +47,7 @@ Not with the link alone. Apple only gives the file to people who are signed in, 
 
 ### Where does the list come from?
 
-From [xcodereleases.com](https://xcodereleases.com), where developers keep track of every version. Apple's own list only opens after a sign-in. If xcodereleases.com can't be reached, the app opens Apple's page instead, and you choose the version there. The files always come from Apple, and the app checks Apple's signature on them.
+From [xcodereleases.com](https://xcodereleases.com), where developers keep track of every version. Apple's own list only opens after a sign-in. If xcodereleases.com can't be reached, the app shows the list from the last time. If there is none, it opens Apple's page, and you choose the version there. The files always come from Apple, and the app checks Apple's signature before it unpacks them.
 
 ### Where are the other tools?
 

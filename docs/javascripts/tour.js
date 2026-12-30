@@ -46,18 +46,23 @@ const clockText = minutes => `${Math.floor(minutes / 60 + 11) % 12 + 1}:${String
 // MARK: Rows
 
 const icon = name => `<svg aria-hidden="true"><use href="#icon-${name}"></use></svg>`;
-const facts = (download, ...others) => [download.done > 0 && progressText(download.done, download.size), ...others].filter(Boolean).join("  ·  ");
+/** Of a model, the size is known from the start. */
+const facts = (download, ...others) => [
+  download.done > 0 ? progressText(download.done, download.size) : download.files && sizeText(download.size), ...others].filter(Boolean).join("  ·  ");
+const filesHere = ({files, done}) => files && `${done > 0 ? files - 1 : 0} of ${files} files`;
 /** What a row says and offers. The files of a model are one row. All but the biggest of them arrive right away. */
 const looks = {
   connecting: () => ({bar: "blue", text: "Connecting…"}),
-  queued: download => ({bar: "blue", text: facts(download, "Waiting for other downloads")}),
+  queued: download => ({bar: "blue", text: facts(download, filesHere(download) || "Waiting for other downloads")}),
   downloading: download => ({bar: "blue", text: facts(
-    download, download.files && !download.isSmall && `${download.files - 1} of ${download.files} files`, speedText(download.speed),
+    download, !download.isSmall && filesHere(download), speedText(download.speed),
     `${timeText((download.size - download.done) / download.speed)} left`)}),
   offline: download => ({bar: "blue", text: facts(download, "Waiting for the connection…")}),
-  paused: download => ({bar: "gray", text: facts(download, "Paused"), button: "play"}),
+  paused: download => ({bar: "gray", text: facts(download, filesHere(download), "Paused"), button: "play"}),
   retrying: download => ({bar: "orange", tone: "orange", sign: "history", said: `The site isn't working right now (error 503). Tries again at ${download.until}.`, button: "refresh"}),
-  checking: download => ({bar: "blue", text: facts(download, "Checking the file…"), button: "spinner"}),
+  // aria2 compares most files itself, and that can be paused. Installers for macOS are compared by the app, once aria2 is done.
+  checking: download => ({bar: "blue", text: facts(download, "Checking the file…")}),
+  comparing: download => ({bar: "blue", text: facts(download, "Checking the file…"), button: "spinner"}),
   unpacking: download => ({bar: "blue", text: facts(download, download.isArchive ? "Unpacking…" : "Checking Apple's signature and unpacking…"), button: "spinner"}),
   needsSignIn: ({done}) => ({
     bar: done > 0 && "orange", tone: "orange", sign: "account-alert", said: done > 0 ? "Your sign-in expired. Progress is saved." : "Sign in to download this file.", action: "Sign In"}),
@@ -99,7 +104,7 @@ class Row {
     find(".detail > span").textContent = text;
     find("em").hidden = !said;
     find("em").className = tone;
-    find("em span").textContent = said ?? "";
+    find("em span").textContent = said || "";
     find(".next").textContent = next || "";
     if (sign) find("em use").setAttribute("href", `#icon-${sign}`);
     const end = this.element.lastElementChild;
@@ -316,7 +321,7 @@ function linkScenes(place) {
 // MARK: One connection against 16
 
 function race(place) {
-  const again = one(".again", place), clocks = all("strong", place);
+  const again = one(".again", place), clocks = all("strong", place), longest = Math.max(...clocks.map(clock => Number(clock.dataset.seconds)));
   // Some connections are always a little faster than others.
   all(".run:last-of-type .stripes i", place).forEach((line, index) => line.style.setProperty("--pace", 1 - (index * 7 % 5) / 16));
   function run() {
@@ -331,7 +336,7 @@ function race(place) {
         const end = Number(clock.dataset.seconds);
         clock.textContent = seconds < end ? seconds.toFixed(1) : end;
       });
-      if (seconds < 11) requestAnimationFrame(count);
+      if (seconds < longest) requestAnimationFrame(count);
       else again.disabled = false;
     });
   }
@@ -630,12 +635,12 @@ const sites = {
     hint: `Every version of Xcode, betas included. Press <b>Download</b> on one. <a href="download-xcode/">More about Xcode</a>`,
   },
   GitHub: {
-    address: "github.com", heading: "cli/cli 2.108.0", list: "cli/cli",
+    address: "github.com", heading: "cli/cli 2.108.0", list: "cli/cli", hasChecksum: () => true,
     files: [["gh_2.108.0_checksums.txt", 1971], ["gh_2.108.0_linux_arm64.tar.gz", 13866349], ["gh_2.108.0_macOS_amd64.zip", 15944025], ["gh_2.108.0_macOS_arm64.zip", 14320655], ["gh_2.108.0_macOS_universal.pkg", 29309884], ["gh_2.108.0_windows_amd64.zip", 15420133]],
     hint: `The site's own page opens inside the app. Click a file, or take several with ${icon("tray-arrow-down")}<b>Files on This Page</b>.`,
   },
   "Hugging Face": {
-    address: "huggingface.co", heading: "openai/whisper-large-v3", list: "openai/whisper-large-v3",
+    address: "huggingface.co", heading: "openai/whisper-large-v3", list: "openai/whisper-large-v3", hasChecksum: size => size > 1e7,     // only for large files
     files: [["config.json", 1272], ["merges.txt", 493869], ["model.safetensors", 3087130976], ["normalizer.json", 52666], ["preprocessor_config.json", 340], ["tokenizer.json", 2480617], ["vocab.json", 1036558]],
     hint: `A model has many files. Choose with ${icon("tray-arrow-down")}<b>Files on This Page</b>, so that you only get what you need. <a href="download-hugging-face-models/">More about models</a>`,
   },
@@ -654,7 +659,7 @@ const sites = {
       ["macOS Golden Gate 27.4 beta", "26D5036l", "Dec 22, 2026", 18.8], ["macOS Golden Gate 27.3.1", "26C91", "Dec 21, 2026", 18.0], ["macOS Tahoe 26.7.5", "25G450", "Dec 21, 2026", 18.4, intel],
       ["macOS Sequoia 15.8.5", "24H350", "Dec 21, 2026", 15.7, intel], ["macOS Sonoma 14.8.10", "23J643", "Dec 21, 2026", 13.7, intel], ["macOS Ventura 13.7.8", "22H730", "Aug 27, 2025", 12.2, intel],
     ],
-    file: (title, build) => `${title} (${build}).pkg`, last: {step: "checking", takes: 2, proof: "Checksum verified", isInstaller: true},
+    file: (title, build) => `${title} (${build}).pkg`, last: {step: "comparing", takes: 2, proof: "Checksum verified", isInstaller: true},
     hint: `The full installers, from Apple's own list. <a href="download-macos-installer/">What to do with one</a>`,
   },
   Linux: {
@@ -687,7 +692,7 @@ const sites = {
 const examples = [
   {name: "ubuntu-26.04-desktop-arm64.iso", source: "cdimage.ubuntu.com", kind: "ISO", size: 4.161e9, proof: "Checksum verified"},
   {name: "lecture-03.pdf", source: "university.example", kind: "PDF", size: 6.1e6},
-  {name: "wwdc2026-102_hd.mp4", source: "devstreaming-cdn.apple.com", kind: "MP4", size: 622e6},
+  {name: "wwdc2026-102_hd.mp4", source: "Apple Developer", kind: "MP4", size: 622e6},
 ];
 
 /** A small version of the app that works, except that nothing is really downloaded. */
@@ -696,7 +701,7 @@ function tryOut(app) {
   const list = find(".rows"), advice = find(".advice"), stages = find(".stages"), versions = find(".versions"), page = find(".paged"), sheet = find(".sheet"), search = find(".search input"), pauseAll = find(".toolbar .all");
   const kindOf = name => name.split(".").at(-1).toUpperCase().slice(0, 4), say = text => { hint.innerHTML = text; };
   const isOnKeys = () => Boolean(find(":focus-visible"));
-  const atOnce = 5, speed = 96e6, open = ["downloading", "queued", "checking", "unpacking"];
+  const atOnce = 5, speed = 96e6, open = ["downloading", "queued", "checking", "comparing", "unpacking"], canPause = ["downloading", "queued", "checking"];
   /** Those that belong together stay packed. */
   const isLooseArchive = ({name, files}) => !files && /\.(zip|7z|tar|t?gz|tgz)$/.test(name ?? "");
   let view = "All", examplesUsed = 0, chosen = [], isSignedIn = false, unpacks;     // nobody has said yet what to do with archives
@@ -714,7 +719,7 @@ function tryOut(app) {
 
   function press(row) {
     const {download} = row;
-    if (open.includes(download.state) && !["checking", "unpacking"].includes(download.state)) {
+    if (canPause.includes(download.state)) {
       row.show({state: "paused"});
       say("Paused. It goes on where it stopped, even after a restart.");
     } else if (download.state === "paused") {
@@ -772,7 +777,7 @@ function tryOut(app) {
       showPage(name, site.address, `<strong>${site.heading}</strong><i></i>${site.files.map(([file, size], index) => `<button type="button" class="link" data-index="${index}">${file}<small>${sizeText(size)}</small></button>`).join("")}`);
       all(".link", page).forEach(link => link.addEventListener("click", () => {
         const [file, size] = site.files[link.dataset.index];
-        add({name: file, source: name, kind: kindOf(file), size, proof: size > 1e5 && "Checksum verified"});
+        add({name: file, source: name, kind: kindOf(file), size, proof: site.hasChecksum(size) && "Checksum verified"});
       }));
     } else if (site) {
       app.dataset.view = "versions";
@@ -895,7 +900,7 @@ function tryOut(app) {
     if (app.dataset.view === "list") update(); else sift();
   });
   pauseAll.addEventListener("click", () => {
-    const active = rows.filter(({download}) => ["downloading", "queued"].includes(download.state));
+    const active = rows.filter(({download}) => canPause.includes(download.state));
     if (active.length) active.forEach(row => row.show({state: "paused"}));
     else rows.filter(({download}) => download.state === "paused").forEach(row => row.show({state: "downloading", speed}));
     say(active.length ? "All paused, with one click." : "And on they go.");
@@ -936,7 +941,7 @@ function tryOut(app) {
   one(".cancel", sheet).addEventListener("click", () => { sheet.hidden = true; });
   one(".main", sheet).addEventListener("click", () => {
     const files = chosen.filter((_, index) => all("input", sheet)[index].checked), size = files.reduce((sum, [, size]) => sum + size, 0);
-    const verified = files.filter(([, size]) => size > 1e5).length;
+    const verified = files.filter(([, size]) => sites[view].hasChecksum(size)).length;
     if (files.length === 1) return add({name: files[0][0], source: view, kind: kindOf(files[0][0]), size, proof: verified && "Checksum verified"});
     add({name: sites[view].list, source: view, kind: "", files: files.length, size,
       proof: verified === files.length ? "Checksums verified" : verified && `${verified} ${verified === 1 ? "checksum" : "checksums"} verified`});

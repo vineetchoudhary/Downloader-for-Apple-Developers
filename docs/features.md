@@ -193,7 +193,7 @@ The first file is here. The app compares it with the [SHA-256 checksums](check-s
 
 ### Put your Mac to sleep when everything is done { #when-done .feature }
 
-It can also shut down, or run a shortcut of yours. You get a minute to change your mind.
+It can also shut down, or run a shortcut of yours. Before it sleeps or shuts down, you get a minute to change your mind.
 
 [When all downloads are done](settings.md#when-all-downloads-are-done){ .go }
 
@@ -223,7 +223,7 @@ Pick a version from a list, instead of hunting for the right link.
 
 ### Every version of Xcode { #xcode .feature }
 
-Old ones and betas, too, without the App Store. If you only want stable versions, that's one click. The app checks Apple's signature, and unpacks Xcode if you like.
+Old ones and betas, too, without the App Store. If you only want stable versions, that's one click. Before the app unpacks Xcode, it checks Apple's signature.
 
 [Download Xcode](download-xcode.md){ .go }
 
@@ -500,7 +500,7 @@ Some files come after a form, or are put together by the page. The app's [own br
 </div>
 <div markdown>
 
-### Every option of aria2 { #aria2-options .feature }
+### More options of aria2 { #aria2-options .feature }
 
 A proxy, for example. The app checks [your options](settings.md#aria2-options) with aria2 right away.
 

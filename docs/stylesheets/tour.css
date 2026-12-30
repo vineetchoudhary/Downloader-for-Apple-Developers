@@ -8,7 +8,7 @@
 .md-typeset .tour p { margin: 0 0 .55rem; text-wrap: pretty; }
 .md-typeset .tour .lead { max-width: 31rem; margin-bottom: 1rem; font-size: 1rem; }
 .md-typeset .tour .fine { max-width: 32rem; font-size: .7rem; }
-.md-typeset .tour .headerlink { position: absolute; margin-left: .25em; }     /* centered lines stay centered */
+.md-typeset .tour .headerlink { width: 0; margin: 0; text-align: left; text-indent: .25em; white-space: nowrap; }     /* it takes no room, so centered lines stay centered */
 .tour .whole { white-space: nowrap; }
 .md-typeset .tour .go { margin-right: 1.2rem; font-weight: 600; white-space: nowrap; }
 .md-typeset .tour .go::after { content: "›"; display: inline-block; margin-left: .3em; transition: translate .2s; }
@@ -490,4 +490,24 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .tour .filling, .mac .row.coming, .mac :is(.sheet, .website, .versions, .paged) { animation: none; }
+}
+/* On paper, everything is there: one thing after another, in its colors, and nothing on top of the text. */
+@media print {
+  .tour { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .mac.dock, .tour :is(.skip, .hint, .again) { display: none !important; }
+  .tour > .part { margin-block: 2.5rem; }
+  .tour :is(.window, .computer, .race, .sorter, .desk, .captions > section, .steps-of-evening > section, .lines > div:not(.group), .group > div) { break-inside: avoid; }
+  .tour > .beside { display: block; }     /* two columns are too narrow for a sheet */
+  .tour > .beside > * + * { margin-top: 1.6rem; }
+  .tour .captions { display: block; margin: 1.6rem 0 0; padding: 0; overflow: visible; }
+  .tour .captions > section { display: block; margin-bottom: 1.2rem; }
+  .tour .pictures figure { width: 100%; margin: 0 0 .8rem; opacity: 1 !important; }
+  .tour .caption::after { display: none; }
+  .md-typeset .tour .caption h3 { color: inherit !important; }
+  .race .stripes i::before { animation: none !important; transform: none !important; }
+  .tour .evening { display: block; }
+  .tour .evening .computer { position: static; margin: 0 0 1.6rem; padding: 0 3%; background: none; }
+  .tour .steps-of-evening > section { display: block; min-height: 0 !important; margin-bottom: 1.2rem; }
+  .tour .live [data-time] { opacity: 1 !important; }
+  .mac.last { background: var(--back); }     /* in the dark look, its text is light, and the paper isn't dark */
 }

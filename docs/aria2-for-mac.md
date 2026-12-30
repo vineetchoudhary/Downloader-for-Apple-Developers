@@ -81,7 +81,7 @@ The sign-in makes the biggest difference. aria2 doesn't know that you're signed 
 
 ### Can I use my own aria2 options in the app?
 
-Yes, under [Settings > aria2](settings.md#aria2-options), one per line. The app doesn't read your `aria2.conf`, so copy what you need from there.
+Most of them, under [Settings > aria2](settings.md#aria2-options), one per line. The app doesn't read your `aria2.conf`, so copy what you need from there. It tells you if one doesn't work, such as `disk-cache`.
 
 ### Does the app change the aria2 from Homebrew?
 

@@ -58,7 +58,7 @@ Both still show whether a file was damaged on the way. They don't protect you fr
 
 ## Without the Terminal
 
-[Downloader for Mac](index.md) is a free app that compares the checksum by itself, if there is one. It looks on GitHub, Hugging Face and ipsw.me, in Apple's list for macOS installers, and [next to the file](usage.md#checksums).
+[Downloader for Mac](index.md) is a free app that compares the checksum by itself, if there is one. It looks on GitHub, Hugging Face and ipsw.me, in the lists for macOS, Linux and Android Studio, and [next to the file](usage.md#checksums).
 
 ![The last download in the list says Checksum verified](images/downloads-light.webp#gh-light-mode-only)
 ![The last download in the list says Checksum verified](images/downloads-dark.webp#gh-dark-mode-only)
@@ -82,7 +82,7 @@ This shows who signed a `.pkg` or `.xip` file:
 pkgutil --check-signature ~/Downloads/file.pkg
 ```
 
-If it was Apple, it says `signed Apple Software`. Xcode can also come as an `.aea` file, which `pkgutil` can't read. Downloader for Mac [checks that as well](download-xcode.md#open-the-file).
+If it was Apple, it says `signed Apple Software`. Xcode can also come as an `.aea` file, which `pkgutil` can't read. Downloader for Mac [checks that as well](download-xcode.md#open-the-file) before it unpacks the file.
 
 ## If it doesn't match
 

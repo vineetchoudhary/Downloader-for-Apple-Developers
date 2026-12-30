@@ -50,7 +50,7 @@ For the files on a web page, paste the address of that page, and click **Open Pa
 
 ### Download from a site with a login
 
-The app can't use your sign-in from Safari or Chrome. If a file needs one, the download waits. Click **Sign In**, and the site opens inside the app. The download starts once you're signed in there.
+The app can't use your sign-in from Safari or Chrome. If a file needs one, the download waits. Click **Sign In**, and the site opens inside the app. The download usually starts once you're signed in there.
 
 If you use a site often, [add it to the sidebar](sites.md#add-a-site). [Sign in with Google](sites.md#what-doesnt-work) doesn't work in the app, so choose another way to sign in.
 

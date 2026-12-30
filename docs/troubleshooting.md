@@ -18,11 +18,11 @@ If macOS says that `Downloader.app` will damage your computer, that's version 2.
 
 ## The list isn't available
 
-When a list can't be loaded, the app usually shows the one from the last time, or opens the site's own page. If it says **The List Isn't Available**, there is no older list, and that page couldn't be reached either. Check your internet connection, and click **Try Again**.
+When a list can't be loaded, the app usually shows the one from the last time, or opens the site's own page. If it says **The List Isn't Available**, there is no older list, and that page couldn't be reached either. For Linux, there is no such page. Check your internet connection, and click **Try Again**.
 
 ## Signing in doesn't work
 
-**Sign in with Google** can't work inside the app. The other limits are under [What doesn't work](sites.md#what-doesnt-work).
+**Sign in with Google** can't work inside the app, and neither can a small window that asks for a name and password. What you can do then is under [What doesn't work](sites.md#what-doesnt-work).
 
 ## It isn't faster than my browser
 
@@ -40,7 +40,7 @@ If the app says that the file **doesn't match the checksum next to it on the sit
 
 If the file doesn't match **the checksum you have for it**, look at the web page again. The checksum may be for another version, or for another file. The app doesn't delete the file, but don't open it before you know.
 
-If the app says that a file **couldn't be compared**, it may still be fine. For an installer for macOS, Apple's list of checksums didn't arrive. For a checksum of yours, the app couldn't read the file, for example because its disk was gone. Then right-click the file, and choose **Compare with Checksum…**.
+If the app says that a file **couldn't be compared**, it may still be fine. For an installer for macOS, Apple's list of checksums didn't arrive. For a checksum of yours, the app couldn't read the file. Then right-click the file, and choose **Compare with Checksum…**. If it says **Not checked yet**, connect the disk that the file is on. The app then does that by itself.
 
 ## An archive isn't unpacked
 
@@ -66,7 +66,7 @@ Open **System Settings > General > Login Items & Extensions**, and allow Downloa
 
 ## An update can't be installed
 
-Move the app to your Applications folder, and open it from there. macOS doesn't let it replace itself while it runs straight from where the zip was unpacked.
+Quit the app, move it to your Applications folder, and open it from there. macOS doesn't let it replace itself while it runs straight from where the zip was unpacked.
 
 ## Something else
 

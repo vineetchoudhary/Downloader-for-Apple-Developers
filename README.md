@@ -54,7 +54,7 @@ It needs macOS 26 or later and a Mac with Apple silicon. Intel Macs aren't suppo
 - **Checks what arrives.** If a checksum is published for a file, the app compares it. You can also paste one yourself. A sign-in page is never saved in place of a file.
 - **A list like in the Finder.** Select several downloads at once, search, preview a file with the space bar, or drag it into another app.
 - **At hand in the menu bar.** See what is going on, pause, or paste a link without opening the window.
-- **Your settings.** Folders for each site and each type of file, a schedule that limits the speed while you work, and any other aria2 option. Your Mac can go to sleep when everything is done. There is an action for Shortcuts and Spotlight, too.
+- **Your settings.** Folders for each site and each type of file, a schedule that limits the speed while you work, and many more options of aria2. Your Mac can go to sleep when everything is done. There is an action for Shortcuts and Spotlight, too.
 
 [All features](https://downloader-for-mac.dioss.org/features/) are on the website.
 

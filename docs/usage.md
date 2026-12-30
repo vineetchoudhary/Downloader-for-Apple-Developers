@@ -5,13 +5,13 @@
 
 ## Download a link
 
-Paste a link with ⌘V anywhere in the window, or drag it there. You can also drop it on the app's icon in the Dock. The download starts right away. If you paste a text with several links, the app downloads all of them.
+Paste a link with ⌘V anywhere in the window, or drag it there. You can also drop it on the app's icon in the Dock. In other apps, right-click a link or a selected text, and choose **Services > Download with Downloader for Mac**. The download starts right away. If you paste a text with several links, the app downloads all of them.
 
 The app first asks the site what is behind the link:
 
 - **A file** is downloaded to your Downloads folder, or to the folder you chose in the [settings](settings.md).
 - **A shared file on Google Drive or Dropbox** has a page around it. The app gets [the file itself](sites.md#google-drive-and-dropbox).
-- **A sign-in page** can't be the file, so the download waits. Click **Sign In**, and the site opens inside the app. The download starts once you're signed in.
+- **A sign-in page** can't be the file, so the download waits. Click **Sign In**, and the site opens inside the app. The download usually starts once you're signed in. If it doesn't, go back to the list, and click **Sign In** again.
 - **A whole model or release** has several files. You [choose which ones](#several-files-at-once).
 - **A folder in Amazon S3 or Google Cloud** can have many more. You [look around in it](sites.md#amazon-s3-and-google-cloud), and tick those you want.
 - **Any other page** may have the file on it. Click **Open Page**, and choose it there.
@@ -35,7 +35,7 @@ Use the round button at the end of the row, or the one in the toolbar for all do
 
 A few downloads have an **×** in that place. [Only the browser can fetch them](sites.md#downloads-that-only-work-in-a-browser), and they can't be continued later.
 
-While a file is on its way, its name ends in `.part`. The small `.part.aria2` file beside it remembers what has arrived, so leave both where they are. When you remove a finished download from the list, its file stays.
+While a file is on its way, its name ends in `.part`. The Finder shows its full size from the start, even if most of it is still missing. The small `.part.aria2` file beside it remembers what has arrived, so leave both where they are. When you remove a finished download from the list, its file stays.
 
 ### Choose what comes next
 
@@ -89,7 +89,7 @@ Now and then, the app suggests a setting that fits what you are doing. The quest
 | When | What the app suggests |
 |---|---|
 | You download a ZIP, 7z or tar file | [Unpack archives](settings.md#general) when they arrive. That includes the one you are downloading. |
-| You download from the same site for the third time | [A folder](settings.md#folders) for the files from this site |
+| You download for the third time from a site in the sidebar | [A folder](settings.md#folders) for the files from this site |
 | There are files of three different types in the list | [Folders by type](settings.md#folders) |
 | Your Mac has restarted, and downloads waited until you opened the app | [Open the app at login](settings.md#general) |
 | It's after 8 PM, and everything will take another hour or more | [Let the Mac sleep](settings.md#when-all-downloads-are-done) when all downloads are done |
@@ -117,11 +117,13 @@ Now and then, the app suggests a setting that fits what you are doing. The quest
 
 If you quit the app or restart your Mac, unfinished downloads continue the next time you open the app. When you quit while downloads are active, the app asks first. A few sites can't continue a file. The app then starts that file over. If a file was already complete, but not yet compared or unpacked, the app does that now.
 
+If a file belongs on a disk that isn't connected, the app says so, and goes on as soon as the disk is there.
+
 ### When a site has a problem
 
 Sites have outages, and some turn visitors away when they are busy. The app then tries again after 1, 5 and 15 minutes, and after that every half hour, for about four hours. Whenever more of the file arrives, it starts counting anew. It keeps your Mac awake during that time, unless you turned that off.
 
-If waiting can't help, for example because the file isn't there any more, the app says so right away. You can turn this off in the [settings](settings.md#general).
+If waiting can't help, for example because the file isn't there any more, the app says so right away. You can turn off trying again in the [settings](settings.md#general).
 
 ## Checksums
 
@@ -129,11 +131,12 @@ A checksum is a short code that changes if anything in a file changes. If there 
 
 - **GitHub, Hugging Face and ipsw.me** publish them for most of their files. GitHub has done so since 2025, so older files there have none.
 - **Installers for macOS** come with a list from Apple that has a checksum for every 10 MB.
+- **Linux and Android Studio:** the lists in the app have the checksums, too.
 - **Next to the file:** many servers have a small file with the same name and `.sha256` at the end, or a list called `SHA256SUMS`. Ubuntu, Raspberry Pi and JetBrains are examples.
 
 If the two differ, the file is damaged. A list next to a file can also be out of date. In that case, you can try again or click **Keep Anyway**.
 
-Xcode has no checksum. Apple signs it instead, and the app [checks that](download-xcode.md#open-the-file).
+Xcode has no checksum. Apple signs it instead, and the app [checks that](download-xcode.md#open-the-file) before it unpacks Xcode.
 
 ### Use a checksum from a web page
 
@@ -145,9 +148,9 @@ For a file that isn't in the list, drop it on the window, or choose **Downloads 
 
 The app fetches each file over up to 16 connections. That helps a lot when a site limits the speed of each connection. When it doesn't, your internet connection sets the pace, as in any browser. [Faster downloads on a Mac](faster-downloads-on-mac.md) shows how to find out which one it is.
 
-A few sites refuse many connections at once. The app notices that and gets by with fewer. For Wikimedia, it never uses more than the three that are allowed there.
+A few sites refuse many connections at once. The app notices that and gets by with fewer. For dumps.wikimedia.org, it never uses more than the three that are allowed there.
 
-To leave room for other things, such as video calls, your [schedule](settings.md#schedule) can limit the speed of all downloads together at certain hours. During these hours, a turtle next to the total speed shows the limit, at the top of the window. Click it to change your schedule. When the hours are over, your downloads get full speed again.
+To leave room for other things, such as video calls, your [schedule](settings.md#schedule) can limit the speed of all downloads together at certain hours. While it does that, a small badge next to the total speed shows the limit, at the top of the window. Click it to change your schedule. When the hours are over, your downloads get full speed again.
 
 ## Notifications, Shortcuts and Spotlight
 
