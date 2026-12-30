@@ -47,6 +47,7 @@ private struct Sidebar: View {
     @Environment(AppModel.self) private var app
     @State private var isAddingSite = false
     @FocusState private var isFocused: Bool
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         @Bindable var app = app
@@ -93,6 +94,17 @@ private struct Sidebar: View {
             }
         }
         .animation(.default, value: app.preferences.siteOrder)
+        // These stay where they are while the list scrolls.
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                Button { openURL(.guide) } label: { SidebarLabel(title: "Guide", symbol: "book", opensBrowser: true) }
+                    .help("Open the guide in your browser")
+                SettingsLink { SidebarLabel(title: "Settings", symbol: "gearshape") }
+            }
+            .buttonStyle(.plain)
+            .padding(.vertical, 6)
+        }
+        .scrollEdgeEffectStyle(.hard, for: .bottom)
         // The menu of a site can't wait for an answer, so the app looks before anyone asks.
         .task { await app.sites.updateVisits() }
         .onHover { if $0 { Task { await app.sites.updateVisits() } } }
@@ -101,6 +113,40 @@ private struct Sidebar: View {
         .onAppear { isFocused = true }
         .sheet(isPresented: $isAddingSite) { SiteForm() }
     }
+}
+
+/// Looks like a row of the sidebar, for what is below its list.
+private struct SidebarLabel: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    var opensBrowser = false
+    @Environment(\.sidebarRowSize) private var size
+    @Environment(\.appearsActive) private var isWindowActive
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: symbol)
+                .imageScale(size == .small ? .medium : .large)
+                .foregroundStyle(isWindowActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                .frame(width: size == .small ? 17 : size == .large ? 27 : 22)
+            Text(title)
+            Spacer()
+            if opensBrowser {
+                Image(systemName: "arrow.up.forward")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .font(size == .small ? .callout : size == .large ? .title3 : .body)
+        .padding(.horizontal, 18)
+        .frame(height: size == .small ? 24 : size == .large ? 38 : 32)
+        .contentShape(.rect)
+    }
+}
+
+extension URL {
+    static let guide = URL(string: "https://downloader-for-mac.dioss.org/")!
 }
 
 /// Chooses how the sites in the sidebar are sorted.
