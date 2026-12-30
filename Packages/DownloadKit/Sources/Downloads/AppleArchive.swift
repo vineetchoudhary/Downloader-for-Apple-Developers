@@ -28,6 +28,8 @@ struct AppleArchive {
     let file: URL
     /// Tests bring a certificate of their own, because nobody else can sign like Apple.
     var testRoot: SecCertificate?
+    /// What the hidden folder is called that it is unpacked in.
+    var workshopName = ".\(UUID().uuidString)"
 
     /// The older kind is a XIP archive, the newer one an encrypted Apple Archive. Xcode's isn't really encrypted.
     static func isArchive(_ name: String) -> Bool {
@@ -39,8 +41,9 @@ struct AppleArchive {
     /// - Returns: What it is called there.
     func unpack() async throws -> [String] {
         let folder = file.deletingLastPathComponent()
+        await Workshop.clear(leftBehindAs: workshopName, in: folder)
         // Nothing appears in the folder before it is complete.
-        let workshop = folder.appending(path: ".\(UUID().uuidString)", directoryHint: .isDirectory)
+        let workshop = folder.appending(path: workshopName, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: workshop, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: workshop) }
         let path = file.path(percentEncoded: false)

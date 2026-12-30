@@ -83,6 +83,8 @@ public struct Download: Identifiable, Sendable, Codable {
     var differsFromList: Bool?
     /// Whether the archive is still there after it was unpacked, because its disk has no Trash.
     var keepsArchive: Bool?
+    /// How often the last steps have begun again, because the app was closed in the middle of them.
+    var restarts: Int?
     /// Whether the file has no link of its own, so someone has to choose it on the page once more.
     var needsPage: Bool?
 
@@ -158,6 +160,9 @@ public struct Download: Identifiable, Sendable, Codable {
     /// Whether the archive went to the Trash after it was unpacked. Those that Apple has signed stay.
     public var hasOnlyContents: Bool { unpackedName != nil && isSignedByApple != true && keepsArchive != true }
 
+    /// The hidden folder that an archive is unpacked in. The name stays the same, so the app finds it again after a crash.
+    var workshopName: String { ".\(id.uuidString)" }
+
     var unfinishedFile: URL { folder.appending(path: name + unfinishedSuffix) }
     /// Where aria2 keeps track of which parts it has.
     var progressFile: URL { unfinishedFile.appendingPathExtension("aria2") }
@@ -172,7 +177,7 @@ public struct Download: Identifiable, Sendable, Codable {
     private enum CodingKeys: String, CodingKey {
         case id, link, siteID, folder, batch, state, bytesDone, bytesTotal, isSignedByApple, remark
         case fileName, originalName, unpackedName, sha256, referer, marks, isSorted, ignoresQuietHours, needsPage
-        case differsFromList, isPreferred, wanted, isRight, keepsArchive
+        case differsFromList, isPreferred, wanted, isRight, keepsArchive, restarts
     }
 
     /// Some of what `remark` can say.

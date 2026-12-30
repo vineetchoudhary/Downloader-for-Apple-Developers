@@ -95,11 +95,8 @@ public final class DownloadList {
         self.clockInterval = clockInterval
         self.now = now
         downloads = file.flatMap { try? JSONDecoder().decode([Download].self, from: Data(contentsOf: $0)) } ?? []
-        // The file was complete already.
-        for index in downloads.indices where downloads[index].isInFinalStep {
-            downloads[index].state = .finished(isVerified: downloads[index].isRight == true)
-        }
         updatePlaces()
+        for index in downloads.indices where downloads[index].isInFinalStep { beginAgain(&downloads[index]) }
         turns = Turns { [unowned self] in isFull } mayStart: { [unowned self] in mayStart($0) }
         watchQuietHours()
     }
@@ -118,8 +115,45 @@ public final class DownloadList {
 
     /// Starts the engine, and whatever was under way when the app last quit.
     public func startEngine() async {
+        finishUp()
         try? await launchEngine()
         for download in inLine where download.isActive && tasks[download.id] == nil { run(download.id) }
+    }
+
+    /// Goes on with files that were complete, but not yet compared or unpacked. For that, nobody needs the engine.
+    private func finishUp() {
+        let complete = downloads.filter { $0.isInFinalStep && tasks[$0.id] == nil }
+        if !complete.isEmpty {
+            // If one of them makes the app crash, it has to know about that the next time.
+            saveNow()
+            listDidChange()
+        }
+        for download in complete { tasks[download.id] = Task { await takeFinalSteps(download.id) } }
+        // The app may have been closed while it was still clearing up. What is under way does that itself.
+        let others = downloads.filter { $0.isFinished && ($0.isArchive || AppleArchive.isArchive($0.name)) }
+        if others.isEmpty { return }
+        Task {
+            for download in others where self[download.id]?.isInFinalStep != true {
+                await Workshop.clear(leftBehindAs: download.workshopName, in: download.folder)
+            }
+        }
+    }
+
+    /// Settles what is left to do for a complete file. The state alone doesn't say, because comparing is saved as unpacking.
+    private func beginAgain(_ download: inout Download) {
+        let next = nextStep(for: download), restarts = (download.restarts ?? 0) + 1
+        download.state = .finished(isVerified: download.isRight == true)
+        download.restarts = nil
+        // Someone may have deleted the file, and the list notices that by itself. Or the settings are others by now.
+        if next == download.state || !download.folder.appending(path: download.name).exists { return }
+        if restarts > 2 {
+            // Something is wrong with this one.
+            download.remark = next == .unpacking ? Download.Remark.notUnpacked("The app was closed in the middle of it.")
+                : download.wanted == nil ? Download.Remark.notComparedByApple : Download.Remark.notCompared
+        } else {
+            download.state = next
+            download.restarts = restarts
+        }
     }
 
     /// In the order in which they start: first those that were running, and those that someone wants next. Then the oldest.
@@ -325,6 +359,7 @@ public final class DownloadList {
                 $0.isSignedByApple = nil
                 $0.isRight = nil
                 $0.keepsArchive = nil
+                $0.restarts = nil
             }
             run(download.id)
         }
@@ -590,6 +625,10 @@ public final class DownloadList {
     private func takeFinalSteps(_ id: Download.ID) async {
         await compare(id)
         await unpack(id)
+        if !Task.isCancelled, self[id]?.restarts != nil {
+            update(id) { $0.restarts = nil }
+            save()
+        }
     }
 
     /// Whether a problem that ended a download can go away without anyone doing something about it.
@@ -766,18 +805,23 @@ public final class DownloadList {
             name = unusedFileName(name, in: download.folder)
             try FileManager.default.moveItem(at: file, to: download.folder.appending(path: name))
         }
-        let hasPieces = sites.hasPieces(of: download.link, on: sites.site(withID: download.siteID))
         update(id) {
             $0.fileName = name
             $0.bytesTotal = $0.bytesDone
             $0.bytesPerSecond = 0
             // Someone's own checksum still has to be compared, and counts more.
             $0.isRight = isVerified && download.wanted == nil
-            $0.state = download.wanted != nil || hasPieces ? .comparing : stateAfterCheck(of: $0)
+            $0.state = nextStep(for: $0)
         }
     }
 
-    /// What comes when everything is here and has been compared with its checksum.
+    /// What comes when everything is here.
+    private func nextStep(for download: Download) -> Download.State {
+        let hasPieces = sites.hasPieces(of: download.link, on: sites.site(withID: download.siteID))
+        return download.isRight != true && (download.wanted != nil || hasPieces) ? .comparing : stateAfterCheck(of: download)
+    }
+
+    /// What comes when it has been compared with its checksum, too.
     private func stateAfterCheck(of download: Download) -> Download.State {
         let isXcode = sites.site(withID: download.siteID)?.isApples == true && AppleArchive.isArchive(download.name)
         // Files that were chosen together may be parts of something, and have a folder already.
@@ -793,7 +837,7 @@ public final class DownloadList {
         let file = download.folder.appending(path: download.name)
         do {
             if download.isArchive {
-                let name = try await Archive(file: file).unpack()
+                let name = try await Archive(file: file, workshopName: download.workshopName).unpack()
                 let isGone = (try? discard(file)) != nil
                 update(id) {
                     $0.unpackedName = name
@@ -804,7 +848,7 @@ public final class DownloadList {
                     $0.state = .finished(isVerified: $0.isRight == true)
                 }
             } else {
-                let names = try await AppleArchive(file: file, testRoot: testRoot).unpack()
+                let names = try await AppleArchive(file: file, testRoot: testRoot, workshopName: download.workshopName).unpack()
                 update(id) {
                     $0.isSignedByApple = true
                     $0.unpackedName = names.first

@@ -1,0 +1,115 @@
+import Foundation
+import Testing
+@testable import Downloads
+@testable import Engine
+@testable import Sites
+
+/// What comes after everything has arrived can take minutes. The app may be closed in the middle of it, or crash.
+@MainActor @Suite struct RestartTests {
+    private let mismatch = "Doesn't match the checksum you have for it"
+
+    /// Starts the app with a complete file that wasn't compared or unpacked to the end.
+    private func restart(
+        with content: Data, unpacks: Bool = false, change: (inout Download, URL) throws -> Void = { _, _ in },
+        _ check: (DownloadList, _ files: URL) async throws -> Void
+    ) async throws {
+        try await withTemporaryFolder { folder in
+            let files = folder.appending(path: "files", directoryHint: .isDirectory), saved = folder.appending(path: "Downloads.json")
+            try FileManager.default.createDirectory(at: files, withIntermediateDirectories: true)
+            try content.write(to: files.appending(path: "Photos.zip"))
+            var download = Download(link: URL(string: "https://example.com/Photos.zip")!, siteID: nil, folder: files)
+            download.fileName = "Photos.zip"
+            download.originalName = "Photos.zip"
+            download.bytesDone = Int64(content.count)
+            // Comparing is saved like this, too, because older versions don't know a state for it.
+            download.state = .unpacking
+            try change(&download, files)
+            try JSONEncoder().encode([download]).write(to: saved)
+            var settings = DownloadSettings()
+            settings.unpacksArchives = unpacks
+            let list = DownloadList(
+                engine: DownloadEngine(program: aria2), sites: SiteList(builtIn: [], savedAt: nil), settings: settings, savedAt: saved
+            )
+            list.discard = {
+                // By now, this start has to count, in case the app crashes.
+                #expect(try JSONDecoder().decode([Download].self, from: Data(contentsOf: saved))[0].restarts == 1)
+                try FileManager.default.removeItem(at: $0)
+            }
+            await list.startEngine()
+            try await wait(for: "the last steps") { list.downloads[0].isFinished }
+            try await check(list, files)
+            #expect(list.downloads[0].restarts == nil)
+            await list.stopEngine()
+        }
+    }
+
+    @Test(arguments: [true, false]) func comparesTheFileAfterAll(isRight: Bool) async throws {
+        let content = Data("Everything is here".utf8)
+        try await restart(with: content) { download, _ in
+            download.wanted = Checksum(kind: .sha256, value: isRight ? sha256Text(of: content) : String(repeating: "0", count: 64))
+        } _: { list, files in
+            #expect(list.downloads[0].state == .finished(isVerified: isRight))
+            #expect(list.downloads[0].remark == (isRight ? nil : mismatch))
+            let names = try contents(of: files)
+            #expect(names == ["Photos.zip"])
+        }
+    }
+
+    @Test func unpacksTheArchiveAfterAll() async throws {
+        try await restart(with: archiveOfPhotos(), unpacks: true) { list, files in
+            #expect(list.downloads[0].unpackedItem?.lastPathComponent == "Photos")
+            let names = try contents(of: files)
+            #expect(names == ["Photos"])
+        }
+    }
+
+    /// It is unpacked in a hidden folder first, and nobody would ever find that.
+    @Test(arguments: [true, false]) func nothingHiddenStaysBehind(unpacks: Bool) async throws {
+        try await restart(with: archiveOfPhotos(), unpacks: unpacks) { download, files in
+            let half = files.appending(path: ".\(download.id.uuidString)"), outside = files.deletingLastPathComponent().appending(path: "outside")
+            for folder in [half, outside] {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try Data("1".utf8).write(to: folder.appending(path: "one"))
+            }
+            // Whatever a link leads to is none of its business.
+            try FileManager.default.createSymbolicLink(at: half.appending(path: "link"), withDestinationURL: outside)
+            if !unpacks { download.state = .finished(isVerified: false) }
+        } _: { _, files in
+            try await wait(for: "the hidden folder to go") { try contents(of: files) == [unpacks ? "Photos" : "Photos.zip"] }
+            #expect(try contents(of: files.deletingLastPathComponent().appending(path: "outside")) == ["one"])
+        }
+    }
+
+    /// Otherwise, an archive that makes the app crash would do that at every start.
+    @Test(arguments: [true, false]) func givesUpInTheEnd(unpacks: Bool) async throws {
+        try await restart(with: archiveOfPhotos(), unpacks: unpacks) { download, _ in
+            download.restarts = 2
+            if !unpacks { download.wanted = Checksum(kind: .sha256, value: String(repeating: "0", count: 64)) }
+        } _: { list, files in
+            #expect(list.downloads[0].remark == (unpacks ? "Not unpacked: The app was closed in the middle of it." : "Couldn't be compared with the checksum you have for it"))
+            let names = try contents(of: files)
+            #expect(names == ["Photos.zip"])
+        }
+    }
+
+    /// The list itself says that a file is gone.
+    @Test func leavesFilesThatAreGoneAlone() async throws {
+        try await restart(with: Data("Gone".utf8)) { download, files in
+            download.wanted = Checksum(kind: .sha256, value: String(repeating: "0", count: 64))
+            try FileManager.default.removeItem(at: files.appending(path: "Photos.zip"))
+        } _: { list, _ in
+            #expect(list.downloads[0].remark == nil)
+        }
+    }
+
+    /// That is something else than a wrong checksum.
+    @Test func saysIfTheFileCannotBeRead() async throws {
+        try await restart(with: Data("Locked".utf8)) { download, files in
+            download.wanted = Checksum(kind: .sha256, value: sha256Text(of: Data("Locked".utf8)))
+            try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: files.appending(path: "Photos.zip").path(percentEncoded: false))
+        } _: { list, _ in
+            #expect(list.downloads[0].state == .finished(isVerified: false))
+            #expect(list.downloads[0].remark == "Couldn't be compared with the checksum you have for it")
+        }
+    }
+}

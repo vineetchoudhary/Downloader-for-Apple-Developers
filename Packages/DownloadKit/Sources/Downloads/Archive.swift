@@ -40,6 +40,8 @@ struct Archive {
     let file: URL
     /// How much may come out of an archive that doesn't say how much it holds. Nil for all that the disk has room for.
     var limit: Int64?
+    /// What the hidden folder is called that it is unpacked in.
+    var workshopName = ".\(UUID().uuidString)"
 
     /// What macOS can open by itself. For .zst and .rar, it would need other programs.
     private static let endings = [".zip", ".7z", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz", ".tbz2", ".tar.xz", ".txz"]
@@ -59,6 +61,8 @@ struct Archive {
     /// - Returns: What is there now. That is either the only item in the archive, or a folder with all of them.
     func unpack() async throws -> String {
         let folder = file.deletingLastPathComponent()
+        // That may take up a lot of the room.
+        await Workshop.clear(leftBehindAs: workshopName, in: folder)
         let contents = isZIP ? try readContents() : Contents()
         let disk = try folder.resourceValues(forKeys: [
             .volumeAvailableCapacityKey, .volumeAvailableCapacityForImportantUsageKey, .volumeSupportsCaseSensitiveNamesKey,
@@ -76,7 +80,7 @@ struct Archive {
         }
 
         // Nothing appears in the folder before it is complete.
-        let workshop = try Workshop(in: folder)
+        let workshop = try Workshop(named: workshopName, in: folder)
         do {
             let names = try await extract(contents, upTo: limit, in: workshop)
             // Other archives than ZIP files only tell their names on the way.
@@ -287,18 +291,30 @@ struct Archive {
 /// Archives can have links to any other folder, such as someone's documents. So all that writes or deletes files has to
 /// run through here: macOS then lets it do that in this folder and nowhere else. Don't replace that with code that goes
 /// through the files by itself. One that followed a link has emptied other folders before.
-private struct Workshop {
+struct Workshop {
     let folder: URL
     /// Without any links in it, because that is what macOS compares.
     private let place: String
 
-    init(in parent: URL) throws {
-        let name = ".\(UUID().uuidString)"
-        folder = parent.appending(path: name, directoryHint: .isDirectory)
+    init(named name: String, in parent: URL) throws {
+        let folder = parent.appending(path: name, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-        guard let place = try folder.resourceValues(forKeys: [.canonicalPathKey]).canonicalPath, place.hasSuffix("/" + name)
+        try self.init(thatExistsAs: name, in: parent)
+    }
+
+    private init(thatExistsAs name: String, in parent: URL) throws {
+        folder = parent.appending(path: name, directoryHint: .isDirectory)
+        // Without a "/" at the end, a link counts as a link, and not as the folder that it leads to.
+        let values = try parent.appending(path: name, directoryHint: .notDirectory)
+            .resourceValues(forKeys: [.canonicalPathKey, .isDirectoryKey, .isSymbolicLinkKey])
+        guard values.isDirectory == true, values.isSymbolicLink != true, let place = values.canonicalPath, place.hasSuffix("/" + name)
         else { throw CocoaError(.fileNoSuchFile) }
         self.place = place
+    }
+
+    /// Deletes one that is still there from an earlier time, for example because the app has crashed.
+    @concurrent static func clear(leftBehindAs name: String, in parent: URL) async {
+        await (try? Workshop(thatExistsAs: name, in: parent))?.clear()
     }
 
     /// Runs a program that can't write or delete anything outside of the folder.
