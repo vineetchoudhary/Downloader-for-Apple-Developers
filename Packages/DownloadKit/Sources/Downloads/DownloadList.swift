@@ -1039,8 +1039,9 @@ public final class DownloadList {
         isHeldBack(download) ? .scheduled : .queued
     }
 
-    /// The lower of the two limits, if both apply.
-    private var speedLimit: Int64? {
+    /// What all downloads together may take right now, in bytes per second. Nil if there is no limit. Of someone's own and the
+    /// one for quiet hours, the lower one counts.
+    public var speedLimit: Int64? {
         var limits = [settings.bytesPerSecond]
         if quietUntil != nil, case .slowDown(let bytesPerSecond) = settings.quietHours?.effect { limits.append(bytesPerSecond) }
         return limits.compactMap(\.self).min()

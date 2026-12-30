@@ -25,7 +25,16 @@ struct DownloadsView: View {
             .searchable(text: $query, prompt: "Search downloads")
             .navigationTitle(title)
             .navigationSubtitle(status)
+            .toolbar(removing: limit == nil ? nil : .title)
             .toolbar {
+                if let limit {
+                    ToolbarItem(placement: .navigation) {
+                        LimitedTitle(title: title, status: status, widest: status(at: 8_800_000), limit: limit, app: app)
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                    // Its own title would keep the buttons on the other side.
+                    ToolbarSpacer(.flexible)
+                }
                 ToolbarItemGroup {
                     if app.downloads.active.isEmpty && app.canResume {
                         Button("Resume All", systemImage: "play") { app.downloads.resumeAll() }
@@ -170,9 +179,15 @@ struct DownloadsView: View {
         let active = app.downloads.active
         if active.isEmpty { return "Nothing active" }
         if active.allSatisfy({ $0.state == .scheduled }) { return startText(app.downloads.quietUntil) }
-        let speed = app.downloads.bytesPerSecond
-        return "\(active.count) active" + (speed > 0 ? "  ·  \(speedText(speed))" : "")
+        return status(at: app.downloads.bytesPerSecond)
     }
+
+    private func status(at speed: Int64) -> String {
+        "\(app.downloads.active.count) active" + (speed > 0 ? "  ·  \(speedText(speed))" : "")
+    }
+
+    /// What slows down everything that is on its way. Nil at full speed, or if nothing is.
+    private var limit: Int64? { app.downloads.active.contains { $0.state != .scheduled } ? app.downloads.speedLimit : nil }
 
     @ViewBuilder private var emptyList: some View {
         if query.isEmpty {
@@ -196,6 +211,76 @@ struct DownloadsView: View {
             .padding(10)
             .background(.orange.opacity(0.15), in: .rect(cornerRadius: 10))
         }
+    }
+}
+
+/// Takes the place of the window's title while there is a speed limit. macOS doesn't leave room for a badge in its own.
+private struct LimitedTitle: View {
+    let title, status: String
+    /// The status with a speed that takes up as much room as most others. So the badge stays in its place when the speed changes.
+    let widest: String
+    /// In bytes per second.
+    let limit: Int64
+    let app: AppModel
+    @Environment(\.appearsActive) private var isWindowActive
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        // Both lines are where macOS puts its own, and in the same colors. On white, its title is a little lighter than other text.
+        VStack(alignment: .leading, spacing: -2.5) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(isWindowActive ? .primary : .tertiary)
+                .opacity(isWindowActive && colorScheme == .light ? 0.82 : 1)
+            HStack(spacing: 8) {
+                ZStack(alignment: .leading) {
+                    Text(widest).hidden()
+                    Text(status)
+                }
+                .font(.subheadline)
+                .foregroundStyle(isWindowActive ? .secondary : .tertiary)
+                .monospacedDigit()
+                // It is higher than the text, and that must not move the title.
+                badge.padding(.vertical, -4)
+            }
+        }
+        .fixedSize()
+        .padding(.leading, 16)
+    }
+
+    private var badge: some View {
+        let color = isWindowActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)
+        return Menu {
+            if let end { Text("Until \(end), your schedule limits the speed to \(speed).") }
+            SpeedLimitPicker(app: app).pickerStyle(.inline)
+            SettingsLink { Text("Settings…") }
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: "tortoise.fill")
+                Text(speed)
+            }
+            .font(.caption.bold())
+            .foregroundStyle(color)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(color.opacity(0.14), in: .capsule)
+            // In a toolbar, VoiceOver only knows what is in here.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Speed limit: \(speed)")
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .help(end.map { "Until \($0), your schedule limits all downloads together to \(speed)." }
+            ?? "All downloads together are limited to \(speed). Click to change that.")
+    }
+
+    private var speed: String { "\((Double(limit) / 1_000_000).formatted()) MB/s" }
+
+    /// When the limit ends, if it's the one from the schedule.
+    private var end: String? {
+        guard let date = app.downloads.quietUntil, limit != app.downloads.settings.bytesPerSecond else { return nil }
+        return date.formatted(date: .omitted, time: .shortened)
     }
 }
 

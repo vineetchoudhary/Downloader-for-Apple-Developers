@@ -204,6 +204,26 @@ import TestServer
         }
     }
 
+    /// The window shows it next to the speed. There can be two limits, one of someone's own and one for these hours.
+    @Test func saysWhichLimitApplies() async throws {
+        let clock = Clock()
+        try await withSetup(now: { clock.time }) { it in
+            #expect(it.list.speedLimit == nil)
+            it.list.settings.bytesPerSecond = 5_000_000
+            #expect(it.list.speedLimit == 5_000_000)
+            it.list.settings.quietHours = QuietHours(from: 14 * 60, to: 18 * 60, effect: .slowDown(bytesPerSecond: 2_000_000))
+            #expect(it.list.speedLimit == 5_000_000, "It isn't time yet")
+            clock.time += 3 * 3600
+            try await wait(for: "the hours to begin") { it.list.quietUntil != nil }
+            #expect(it.list.speedLimit == 2_000_000)
+            it.list.settings.bytesPerSecond = 1_000_000
+            #expect(it.list.speedLimit == 1_000_000, "The lower one counts")
+            it.list.settings.bytesPerSecond = nil
+            it.list.settings.quietHours?.effect = .pause
+            #expect(it.list.speedLimit == nil, "Then nothing is on its way")
+        }
+    }
+
     @Test func slowDownloadsDown() async throws {
         let clock = Clock()
         try await withSetup(now: { clock.time }) { it in
