@@ -515,9 +515,14 @@ public final class DownloadList {
         save()
     }
 
-    /// Doesn't wait for the end of the quiet hours.
+    /// Doesn't wait for the end of the quiet hours. The next time, it does again.
     public func startNow(_ id: Download.ID) {
-        update(id) { $0.ignoresQuietHours = true }
+        update(id) {
+            $0.ignoresQuietHours = true
+            $0.pauseEnd = quietUntil
+            if $0.state == .scheduled { $0.state = waitingState(of: $0) }
+        }
+        save()
         turns.startNext()
     }
 
@@ -799,7 +804,7 @@ public final class DownloadList {
                 update(id) { $0.follow(status) }
                 if case .failed(let failure) = status.state { throw DownloadProblem.engine(failure) }
                 if status.state == .finished { return try finish(id, isVerified: sha256 != nil) }
-                if self[id].map(isHeldBack) == true {
+                if hasToWait(id, whileItIs: status.state) {
                     // aria2 can take a while to let go of a big file, and nobody has to wait for that.
                     update(id) {
                         $0.state = .scheduled
@@ -1124,6 +1129,11 @@ public final class DownloadList {
         quietEffect == .pause && download.ignoresQuietHours != true
     }
 
+    /// Whether a download has to give way to the quiet hours. The check at the end needs no connection, so that goes on.
+    func hasToWait(_ id: Download.ID, whileItIs state: Transfer.State) -> Bool {
+        state != .checking && self[id].map(isHeldBack) == true
+    }
+
     private func waitingState(of download: Download) -> Download.State {
         isHeldBack(download) ? .scheduled : .queued
     }
@@ -1137,7 +1147,7 @@ public final class DownloadList {
     private func watchQuietHours() {
         clock?.cancel()
         clock = nil
-        checkClock()
+        checkClock(isNew: true)
         guard settings.quietHours != nil else { return }
         clock = Task { [weak self, clockInterval] in
             while !Task.isCancelled {
@@ -1147,13 +1157,23 @@ public final class DownloadList {
         }
     }
 
-    private func checkClock() {
+    /// - Parameter isNew: Whether the hours are others now. They can end at the same time as before, and still do something else.
+    private func checkClock(isNew: Bool = false) {
         let time = now()
         let hours = settings.quietHours.flatMap { $0.contains(time) ? $0 : nil }
         let end = hours?.nextChange(after: time)
-        guard end != quietUntil else { return }
+        guard end != quietUntil || isNew else { return }
         quietUntil = end
         Task { try? await engine.setSpeedLimit(speedLimit) }
+        for download in downloads where download.ignoresQuietHours == true {
+            // It counts until the end of this pause, even if that comes at another time by now.
+            let isOver = quietEffect != .pause || (download.pauseEnd ?? .distantFuture) <= time
+            update(download.id) {
+                $0.ignoresQuietHours = isOver ? nil : true
+                $0.pauseEnd = isOver ? nil : end
+            }
+            save()
+        }
         for download in downloads where [.queued, .scheduled].contains(download.state) {
             update(download.id) { $0.state = waitingState(of: $0) }
         }

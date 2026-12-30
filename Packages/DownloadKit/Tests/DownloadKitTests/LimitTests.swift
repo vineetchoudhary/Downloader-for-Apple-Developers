@@ -1,4 +1,5 @@
 import CryptoKit
+import Engine
 import Foundation
 import Testing
 import TestServer
@@ -207,6 +208,87 @@ import TestServer
             it.list.startNow(try it.download.id)
             try await it.expectFile()
             #expect(it.server.bytesSent < it.server.file.count * 3 / 2, "It should not start over")
+        }
+    }
+
+    /// Someone can change what they do in the middle of them. They still end at the same time then.
+    @Test func everyRowSaysWhatItWaitsFor() async throws {
+        let clock = Clock()
+        try await withSetup(fileSize: 24 << 20, now: { clock.time }) { it in
+            it.server.change { $0.bytesPerSecond = 64 << 10 }
+            it.list.settings.downloadsAtOnce = 1
+            it.list.settings.quietHours = QuietHours(from: 8 * 60, to: 18 * 60, effect: .slowDown(bytesPerSecond: 2 << 20))
+            for name in ["a", "b", "c"] { it.list.add(it.link("pub/\(name)"), to: it.folder) }
+            @MainActor func count(_ state: Download.State) -> Int { it.list.downloads.count { $0.state == state } }
+            try await wait(for: "one to start") { count(.downloading) == 1 && count(.queued) == 2 }
+            it.list.settings.quietHours?.effect = .pause
+            try await wait(for: "all to wait for the end") { count(.scheduled) == 3 }
+            it.list.settings.quietHours?.effect = .slowDown(bytesPerSecond: 2 << 20)
+            try await wait(for: "one to go on") { count(.downloading) == 1 && count(.queued) == 2 }
+
+            it.list.settings.quietHours?.effect = .pause
+            try await wait(for: "all to wait again") { count(.scheduled) == 3 }
+            // Only one of them has room to start.
+            for download in it.list.downloads { it.list.startNow(download.id) }
+            #expect(count(.scheduled) == 0)
+            try await wait(for: "one to start anyway") { count(.downloading) == 1 && count(.queued) == 2 }
+        }
+    }
+
+    @Test func startNowCountsForThisPauseOnly() async throws {
+        let clock = Clock()
+        try await withSetup(fileSize: 24 << 20, now: { clock.time }) { it in
+            it.server.change { $0.bytesPerSecond = 32 << 10 }
+            it.list.settings.quietHours = QuietHours(from: 8 * 60, to: 18 * 60, effect: .pause)
+            it.list.add(it.link("public"), to: it.folder)
+            try await wait(for: "it to wait") { try it.download.state == .scheduled }
+            it.list.startNow(try it.download.id)
+            try await wait(for: "it to start") { try it.download.state == .downloading }
+            // The pause ends later than planned, but it is still the same one.
+            it.list.settings.quietHours?.end = 20 * 60
+            clock.time += 7 * 3600
+            it.list.settings.quietHours?.end = 21 * 60
+            try await Task.sleep(for: .milliseconds(800))
+            #expect(try it.download.state == .downloading)
+
+            clock.time += 3 * 3600
+            try await wait(for: "the pause to end") { it.list.quietEffect == nil }
+            #expect(try it.download.state == .downloading)
+            clock.time += 14 * 3600
+            try await wait(for: "it to wait the next day") { try it.download.state == .scheduled }
+        }
+    }
+
+    /// The app may have been closed when the pause ended.
+    @Test(arguments: [true, false]) func aNewDayIsANewPause(isTheNextDay: Bool) async throws {
+        try await withTemporaryFolder { folder in
+            let clock = Clock(), saved = folder.appending(path: "Downloads.json")
+            var settings = DownloadSettings()
+            settings.quietHours = QuietHours(from: 8 * 60, to: 18 * 60, effect: .pause)
+            var download = Download(link: URL(string: "https://example.com/a")!, siteID: nil, folder: folder)
+            download.originalName = "a"
+            download.state = .queued
+            download.ignoresQuietHours = true
+            download.pauseEnd = clock.time.addingTimeInterval(isTheNextDay ? -18 * 3600 : 6 * 3600)
+            try JSONEncoder().encode([download]).write(to: saved)
+            let list = DownloadList(
+                engine: DownloadEngine(program: aria2), sites: SiteList(builtIn: [], savedAt: nil), settings: settings, savedAt: saved,
+                now: { clock.time }
+            )
+            #expect(list.downloads[0].state == (isTheNextDay ? .scheduled : .queued))
+        }
+    }
+
+    /// Comparing it with its checksum needs no connection.
+    @Test func leaveACompleteFileAlone() async throws {
+        let clock = Clock()
+        try await withSetup(now: { clock.time }) { it in
+            it.list.settings.quietHours = QuietHours(from: 8 * 60, to: 18 * 60, effect: .pause)
+            it.list.add(it.link("public"), to: it.folder)
+            try await wait(for: "it to wait") { try it.download.state == .scheduled }
+            let id = try it.download.id
+            #expect(it.list.hasToWait(id, whileItIs: .downloading))
+            #expect(!it.list.hasToWait(id, whileItIs: .checking))
         }
     }
 

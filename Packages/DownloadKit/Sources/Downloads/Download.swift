@@ -82,6 +82,8 @@ public struct Download: Identifiable, Sendable, Codable {
     var isSorted: Bool?
     /// Whether it should start in spite of the quiet hours.
     var ignoresQuietHours: Bool?
+    /// When the pause ends that this counts for. Nil if it was version 3.2.0 that started it.
+    var pauseEnd: Date?
     /// Whether it goes on by itself as soon as its disk is there.
     var waitsForDisk: Bool?
     /// Whether it goes before all others that wait.
@@ -212,7 +214,7 @@ public struct Download: Identifiable, Sendable, Codable {
     private enum CodingKeys: String, CodingKey {
         case id, link, siteID, folder, batch, state, bytesDone, bytesTotal, isSignedByApple, remark
         case fileName, originalName, unpackedName, sha256, referer, marks, isSorted, ignoresQuietHours, needsPage
-        case differsFromList, isPreferred, wanted, isRight, keepsArchive, restarts, waitsForDisk
+        case differsFromList, isPreferred, wanted, isRight, keepsArchive, restarts, pauseEnd, waitsForDisk
     }
 
     /// Some of what `remark` can say.
