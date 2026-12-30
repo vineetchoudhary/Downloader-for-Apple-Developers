@@ -12,9 +12,6 @@ struct Preferences: Equatable {
     var downloadFolder = URL.downloadsDirectory
     var downloadsAtOnce = 5
     var connectionsPerFile = 16
-    var limitsSpeed = false
-    /// In megabytes per second.
-    var speedLimit = 10.0
     var keepsMacAwake = true
     var unpacksXcode = true
     var unpacksArchives = false
@@ -46,8 +43,8 @@ struct Preferences: Equatable {
     var quietEnd = 18 * 60
     var quietOnlyOnWeekdays = false
     var quietPauses = false
-    /// In megabytes per second.
-    var quietSpeed = 2.0
+    /// In megabytes per second. Someone can type any number, but only some make sense.
+    var quietSpeed = 2.0 { didSet { quietSpeed = Self.sensible(quietSpeed) } }
 
     init(from defaults: UserDefaults = .standard) {
         func isSet(_ key: String) -> Bool { defaults.object(forKey: key) != nil }
@@ -56,8 +53,6 @@ struct Preferences: Equatable {
         }
         if isSet("downloadsAtOnce") { downloadsAtOnce = defaults.integer(forKey: "downloadsAtOnce") }
         if isSet("connectionsPerFile") { connectionsPerFile = defaults.integer(forKey: "connectionsPerFile") }
-        if isSet("limitsSpeed") { limitsSpeed = defaults.bool(forKey: "limitsSpeed") }
-        if isSet("speedLimit") { speedLimit = defaults.double(forKey: "speedLimit") }
         if isSet("keepsMacAwake") { keepsMacAwake = defaults.bool(forKey: "keepsMacAwake") }
         if isSet("unpacksXcode") { unpacksXcode = defaults.bool(forKey: "unpacksXcode") }
         unpacksArchives = defaults.bool(forKey: "unpacksArchives")
@@ -78,8 +73,11 @@ struct Preferences: Equatable {
         if isSet("quietEnd") { quietEnd = defaults.integer(forKey: "quietEnd") }
         quietOnlyOnWeekdays = defaults.bool(forKey: "quietOnlyOnWeekdays")
         quietPauses = defaults.bool(forKey: "quietPauses")
-        if isSet("quietSpeed") { quietSpeed = defaults.double(forKey: "quietSpeed") }
+        if isSet("quietSpeed") { quietSpeed = Self.sensible(defaults.double(forKey: "quietSpeed")) }
     }
+
+    /// From 100 KB to 10 GB per second. No connection is faster, and a much bigger number would crash the app.
+    private static func sensible(_ speed: Double) -> Double { min(max(0.1, speed), 10_000) }
 
     /// Saves only what is different, so a value from the command line doesn't end up in the preferences.
     func save(replacing old: Preferences, in defaults: UserDefaults = .standard) {
@@ -88,8 +86,6 @@ struct Preferences: Equatable {
         }
         if downloadsAtOnce != old.downloadsAtOnce { defaults.set(downloadsAtOnce, forKey: "downloadsAtOnce") }
         if connectionsPerFile != old.connectionsPerFile { defaults.set(connectionsPerFile, forKey: "connectionsPerFile") }
-        if limitsSpeed != old.limitsSpeed { defaults.set(limitsSpeed, forKey: "limitsSpeed") }
-        if speedLimit != old.speedLimit { defaults.set(speedLimit, forKey: "speedLimit") }
         if keepsMacAwake != old.keepsMacAwake { defaults.set(keepsMacAwake, forKey: "keepsMacAwake") }
         if unpacksXcode != old.unpacksXcode { defaults.set(unpacksXcode, forKey: "unpacksXcode") }
         if unpacksArchives != old.unpacksArchives { defaults.set(unpacksArchives, forKey: "unpacksArchives") }
@@ -113,16 +109,37 @@ struct Preferences: Equatable {
         if quietSpeed != old.quietSpeed { defaults.set(quietSpeed, forKey: "quietSpeed") }
     }
 
+    /// Up to 3.2.0, there was another speed limit that applied at all times. Whoever used it gets a schedule for the whole day,
+    /// unless they have one for certain hours already.
+    static func replaceOldSpeedLimit(in defaults: UserDefaults = .standard) {
+        guard defaults.bool(forKey: "limitsSpeed") else { return }
+        let old = Preferences(from: defaults)
+        let limit = defaults.object(forKey: "speedLimit") == nil ? 10 : defaults.double(forKey: "speedLimit")
+        var new = old
+        // The same time twice means no hours at all.
+        if old.hasQuietHours, old.quietStart != old.quietEnd {
+            // The lower one of the two counted.
+            new.quietSpeed = min(limit, old.quietSpeed)
+        } else {
+            new.hasQuietHours = true
+            (new.quietStart, new.quietEnd) = (0, 24 * 60 - 1)
+            new.quietOnlyOnWeekdays = false
+            new.quietPauses = false
+            new.quietSpeed = limit
+        }
+        new.save(replacing: old, in: defaults)
+        for name in ["limitsSpeed", "speedLimit"] { defaults.removeObject(forKey: name) }
+    }
+
     /// The part that concerns the download list, within what aria2 allows.
     var downloadSettings: DownloadSettings {
         var settings = DownloadSettings()
         settings.downloadsAtOnce = max(1, downloadsAtOnce)
         settings.connectionsPerFile = min(max(1, connectionsPerFile), 16)
-        settings.bytesPerSecond = limitsSpeed ? bytes(speedLimit) : nil
         if hasQuietHours {
             settings.quietHours = QuietHours(
                 from: quietStart, to: quietEnd, onlyOnWeekdays: quietOnlyOnWeekdays,
-                effect: quietPauses ? .pause : .slowDown(bytesPerSecond: bytes(quietSpeed))
+                effect: quietPauses ? .pause : .slowDown(bytesPerSecond: Int64(quietSpeed * 1_000_000))
             )
         }
         settings.keepsMacAwake = keepsMacAwake
@@ -147,5 +164,4 @@ struct Preferences: Equatable {
         }
     }
 
-    private func bytes(_ megabytes: Double) -> Int64 { Int64(max(0.1, megabytes) * 1_000_000) }
 }

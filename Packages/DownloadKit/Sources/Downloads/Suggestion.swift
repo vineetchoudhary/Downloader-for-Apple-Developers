@@ -8,8 +8,6 @@ public enum Suggestion: String, CaseIterable, Sendable {
     case siteFolder
     /// Sorts all other files into folders by their type.
     case sorting
-    /// Limits the speed, for those who would pause everything instead.
-    case slowingDown
     /// Opens the app at login.
     case openingAtLogin
     /// Lets the Mac sleep when everything is done.
@@ -78,8 +76,8 @@ public enum Suggestion: String, CaseIterable, Sendable {
             // One a day is enough.
             dates[Self.any] = now + day
             dates[suggestion.rawValue] = switch answer {
-            // These are only for the moment, so they can be right another time.
-            case .yes where [.sleeping, .slowingDown].contains(suggestion): now + day
+            // This is only for the moment, so it can be right another time.
+            case .yes where suggestion == .sleeping: now + day
             // Whoever turns it off again after that has made up their mind.
             case .yes, .never: .distantFuture
             case .notNow: now + 7 * day

@@ -121,8 +121,8 @@ import Testing
         let start = Date.now
         var answers = Suggestion.Answers()
         answers.note(.yes, to: suggestion, at: start)
-        // These two are only for the moment, and can be right another time.
-        #expect(answers.allow(suggestion, at: start + 100 * 86_400) == [.sleeping, .slowingDown].contains(suggestion))
+        // Sleeping is only for the moment, and can be right another time.
+        #expect(answers.allow(suggestion, at: start + 100 * 86_400) == (suggestion == .sleeping))
     }
 
     /// They are kept in the app's preferences.

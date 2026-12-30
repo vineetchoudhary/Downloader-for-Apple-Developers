@@ -40,7 +40,7 @@ struct DownloadsView: View {
                         Button("Resume All", systemImage: "play") { app.downloads.resumeAll() }
                             .help("Resume all downloads")
                     } else {
-                        Button("Pause All", systemImage: "pause") { app.pauseAll() }
+                        Button("Pause All", systemImage: "pause") { app.downloads.pauseAll() }
                             .disabled(app.downloads.active.isEmpty)
                             .help("Pause all downloads")
                     }
@@ -187,7 +187,12 @@ struct DownloadsView: View {
     }
 
     /// What slows down everything that is on its way. Nil at full speed, or if nothing is.
-    private var limit: Int64? { app.downloads.active.contains { $0.state != .scheduled } ? app.downloads.speedLimit : nil }
+    private var limit: Int64? {
+        guard case .slowDown(let bytesPerSecond) = app.downloads.quietEffect,
+              app.downloads.active.contains(where: { $0.state != .scheduled })
+        else { return nil }
+        return bytesPerSecond
+    }
 
     @ViewBuilder private var emptyList: some View {
         if query.isEmpty {
@@ -222,6 +227,7 @@ private struct LimitedTitle: View {
     /// In bytes per second.
     let limit: Int64
     let app: AppModel
+    @Environment(\.openSettings) private var openSettings
     @Environment(\.appearsActive) private var isWindowActive
     @Environment(\.colorScheme) private var colorScheme
 
@@ -250,10 +256,9 @@ private struct LimitedTitle: View {
 
     private var badge: some View {
         let color = isWindowActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)
-        return Menu {
-            if let end { Text("Until \(end), your schedule limits the speed to \(speed).") }
-            SpeedLimitPicker(app: app).pickerStyle(.inline)
-            SettingsLink { Text("Settings…") }
+        return Button {
+            app.settingsTopic = .schedule
+            openSettings()
         } label: {
             HStack(spacing: 3) {
                 Image(systemName: "tortoise.fill")
@@ -268,19 +273,14 @@ private struct LimitedTitle: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Speed limit: \(speed)")
         }
-        .menuStyle(.button)
         .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .help(end.map { "Until \($0), your schedule limits all downloads together to \(speed)." }
-            ?? "All downloads together are limited to \(speed). Click to change that.")
+        .help("Your schedule limits all downloads together to \(speed)\(end). Click to change it.")
     }
 
     private var speed: String { "\((Double(limit) / 1_000_000).formatted()) MB/s" }
 
-    /// When the limit ends, if it's the one from the schedule.
-    private var end: String? {
-        guard let date = app.downloads.quietUntil, limit != app.downloads.settings.bytesPerSecond else { return nil }
-        return date.formatted(date: .omitted, time: .shortened)
+    private var end: String {
+        app.downloads.quietUntil.map { " until \($0.formatted(date: .omitted, time: .shortened))" } ?? ""
     }
 }
 

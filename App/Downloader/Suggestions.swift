@@ -5,7 +5,7 @@ import SwiftUI
 /// A setting that could help right now, and what has led to that.
 struct Suggested: Equatable {
     let setting: Suggestion
-    /// The archives that have started since, or the downloads that someone has paused.
+    /// The archives that have started since.
     var downloads: [Download.ID] = []
     /// Whose files could get a folder.
     var site: Site?
@@ -21,7 +21,6 @@ extension AppModel {
         case .unpacking: !preferences.unpacksArchives
         case .siteFolder: canHaveFolder(suggested.site) && !preferences.sortsByKind
         case .sorting: !preferences.sortsByKind
-        case .slowingDown: !preferences.limitsSpeed && suggested.downloads.contains { downloads[$0]?.state == .paused }
         case .openingAtLogin: !loginItem.isOn
         case .sleeping: preferences.whenDone == .nothing && !downloads.active.isEmpty
         }
@@ -62,14 +61,6 @@ extension AppModel {
         if !downloads.active.isEmpty { watchTheClock() }
     }
 
-    /// Pauses everything. Whoever only needs the connection for something else can also let it go on slowly.
-    func pauseAll() {
-        let running = downloads.active.filter(\.canPause).map(\.id), speed = downloads.bytesPerSecond
-        downloads.pauseAll()
-        // Otherwise the limit wouldn't make a difference.
-        if Double(speed) > preferences.speedLimit * 1_000_000 { suggest(Suggested(setting: .slowingDown, downloads: running)) }
-    }
-
     /// Looks every minute whether the downloads will still be running at night.
     private func watchTheClock() {
         guard clock == nil else { return }
@@ -108,9 +99,6 @@ extension AppModel {
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             setFolder(folder.path(percentEncoded: false), for: site)
         case .sorting: preferences.sortsByKind = true
-        case .slowingDown:
-            preferences.limitsSpeed = true
-            downloads.resume(suggestion.downloads)
         case .openingAtLogin:
             loginItem.set(true)
             if let problem = loginItem.problem {
@@ -167,7 +155,6 @@ extension Suggested {
         case .unpacking: "zipper.page"
         case .siteFolder: site?.symbol ?? "folder"
         case .sorting: "folder"
-        case .slowingDown: "tortoise"
         case .openingAtLogin: "power"
         case .sleeping: "moon"
         }
@@ -178,7 +165,6 @@ extension Suggested {
         case .unpacking: "Unpack archives automatically?"
         case .siteFolder: "Keep files from \(site?.name ?? "this site") in a folder of their own?"
         case .sorting: "Sort files into folders by type?"
-        case .slowingDown: "Go on slowly instead of pausing?"
         case .openingAtLogin: "Open the app when you log in?"
         case .sleeping: "Let your Mac sleep when everything is done?"
         }
@@ -190,8 +176,6 @@ extension Suggested {
         case .siteFolder:
             "New ones then go to a folder called \(safeFileName(site?.name ?? "")), inside of \(FileManager.default.displayName(atPath: preferences.downloadFolder.path(percentEncoded: false)))."
         case .sorting: "New videos then go to a folder called Videos, archives to one called Archives, and so on."
-        case .slowingDown:
-            "With a limit of \(preferences.speedLimit.formatted()) MB/s for all downloads together, there is room for a call or a film."
         case .openingAtLogin:
             "After the restart, your downloads waited until you opened the app. This way, they go on by themselves."
         case .sleeping: "This takes a while, and your Mac stays awake until then. In Settings, under Schedule, you can also let it shut down."
@@ -203,7 +187,6 @@ extension Suggested {
         case .unpacking: "Unpack Automatically"
         case .siteFolder: "Make a Folder"
         case .sorting: "Sort by Type"
-        case .slowingDown: "Limit the Speed"
         case .openingAtLogin: "Open at Login"
         case .sleeping: "Sleep When Done"
         }
@@ -215,7 +198,6 @@ extension Suggested {
         case .unpacking: "From now on, archives are unpacked."
         case .siteFolder: "From now on, files from \(site?.name ?? "this site") have their own folder."
         case .sorting: "From now on, new files are sorted by type."
-        case .slowingDown: "Downloads go on slowly. To change that, click the turtle at the top."
         case .openingAtLogin: "From now on, the app opens at login."
         case .sleeping: "Your Mac goes to sleep when everything is done."
         }

@@ -132,14 +132,13 @@ private struct DownloadCommands: Commands {
         CommandMenu("Downloads") {
             SelectionCommands(chosen: app.chosen)
             Divider()
-            Button("Pause All") { app.pauseAll() }
+            Button("Pause All") { app.downloads.pauseAll() }
                 .disabled(app.downloads.active.isEmpty)
             Button("Resume All") { app.downloads.resumeAll() }
                 .disabled(!app.canResume)
             Button("Clear Finished") { app.downloads.removeFinished() }
                 .disabled(!app.downloads.downloads.contains(where: \.isFinished))
             Divider()
-            SpeedLimitPicker(app: app)
             WhenDonePicker(app: app, isInMenu: true)
             Divider()
             Button("Open Downloads Folder") { app.openFolder() }

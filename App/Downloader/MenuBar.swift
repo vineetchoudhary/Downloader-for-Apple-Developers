@@ -85,10 +85,9 @@ struct MenuBarPanel: View {
                 if app.downloads.active.isEmpty && app.canResume {
                     Button("Resume All", systemImage: "play.fill") { app.downloads.resumeAll() }
                 } else {
-                    Button("Pause All", systemImage: "pause.fill") { app.pauseAll() }
+                    Button("Pause All", systemImage: "pause.fill") { app.downloads.pauseAll() }
                         .disabled(!app.downloads.active.contains(where: \.canPause))
                 }
-                limitSwitch
                 Text(app.downloads.bytesPerSecond > 0 ? speedText(app.downloads.bytesPerSecond) : "")
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -104,23 +103,8 @@ struct MenuBarPanel: View {
         .frame(width: 400)
     }
 
-    /// Turns the speed limit on or off with one click. The menu next to it has others to choose from.
-    private var limitSwitch: some View {
-        @Bindable var app = app
-        let isOn = app.preferences.limitsSpeed, limit = "\(app.preferences.speedLimit.formatted()) MB/s"
-        return Toggle(isOn: $app.preferences.limitsSpeed) {
-            // As high as the words on the other buttons.
-            Label("Limit Speed", systemImage: isOn ? "tortoise.fill" : "tortoise").labelStyle(.iconOnly).frame(height: 16)
-        }
-        .toggleStyle(.button)
-        .buttonStyle(.bordered)
-        .help(isOn ? "Limited to \(limit). Click for full speed." : "Limit the speed to \(limit)")
-    }
-
     private var menu: some View {
         Menu {
-            SpeedLimitPicker(app: app)
-                .pickerStyle(.menu)
             WhenDonePicker(app: app, isInMenu: true)
                 .pickerStyle(.menu)
             Button("Open Downloads Folder") { app.openFolder() }
@@ -146,26 +130,6 @@ struct MenuBarPanel: View {
         let all = ListItem.items(of: app.downloads.downloads)
         let open = all.filter { !$0.isDone }
         return open + all.filter(\.isDone).prefix(max(0, 3 - open.count))
-    }
-}
-
-/// Chooses how fast all downloads together may be.
-struct SpeedLimitPicker: View {
-    let app: AppModel
-
-    var body: some View {
-        Picker("Limit Speed", selection: Binding {
-            app.preferences.limitsSpeed ? app.preferences.speedLimit : nil
-        } set: { limit in
-            app.preferences.limitsSpeed = limit != nil
-            if let limit { app.preferences.speedLimit = limit }
-        }) {
-            Text("No Limit").tag(Double?.none)
-            // The one from Settings can be any number.
-            ForEach(Set([1, 2, 5, 10, 20, 50, app.preferences.speedLimit]).sorted(), id: \.self) {
-                Text("\($0.formatted()) MB/s").tag(Double?.some($0))
-            }
-        }
     }
 }
 

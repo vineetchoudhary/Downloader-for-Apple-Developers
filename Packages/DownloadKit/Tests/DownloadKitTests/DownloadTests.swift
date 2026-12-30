@@ -527,16 +527,6 @@ import TestServer
         }
     }
 
-    @Test func limitsTheSpeed() async throws {
-        try await withSetup { it in
-            it.list.settings.bytesPerSecond = 2 << 20
-            try await Task.sleep(for: .milliseconds(100))
-            it.list.add(it.link("public"), to: it.folder)
-            let time = try await ContinuousClock().measure { try await it.expectFile() }
-            #expect(time > .seconds(2.5), "8 MB at 2 MB/s should take about 4 seconds")
-        }
-    }
-
     @Test func passesOnExtraOptions() async throws {
         try await withSetup(fileSize: 24 << 20) { it in
             it.server.change { $0.bytesPerSecond = 1 << 20 }

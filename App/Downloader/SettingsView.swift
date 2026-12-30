@@ -3,11 +3,12 @@ import Sites
 import SwiftUI
 
 struct SettingsView: View {
-    private enum Topic { case general, folders, schedule, engine }
-    @State private var topic = Topic.general
+    enum Topic { case general, folders, schedule, engine }
+    @Environment(AppModel.self) private var app
 
     var body: some View {
-        TabView(selection: $topic) {
+        @Bindable var app = app
+        TabView(selection: $app.settingsTopic) {
             Tab("General", systemImage: "gearshape", value: .general) { GeneralSettings() }
             Tab("Folders", systemImage: "folder", value: .folders) { FolderSettings() }
             Tab("Schedule", systemImage: "clock", value: .schedule) { ScheduleSettings() }
@@ -15,7 +16,7 @@ struct SettingsView: View {
         }
         .frame(width: 480)
         // The next time, the window opens with the first one again.
-        .onDisappear { topic = .general }
+        .onDisappear { app.settingsTopic = .general }
     }
 }
 
@@ -70,15 +71,6 @@ private struct GeneralSettings: View {
             Section {
                 NumberRow(title: "Downloads at once", value: $app.preferences.downloadsAtOnce, range: 1...20)
                 NumberRow(title: "Connections per file", value: $app.preferences.connectionsPerFile, range: 1...16)
-                Toggle("Limit the speed", isOn: $app.preferences.limitsSpeed)
-                if app.preferences.limitsSpeed {
-                    LabeledContent("All downloads together") {
-                        TextField("Speed limit in MB/s", value: $app.preferences.speedLimit, format: .number)
-                            .labelsHidden()
-                            .frame(width: 70)
-                        Text("MB/s")
-                    }
-                }
             } header: {
                 Text("Speed")
             } footer: {
@@ -314,7 +306,7 @@ private struct ScheduleSettings: View {
         if preferences.quietStart == preferences.quietEnd { return "Both times are the same, so nothing changes." }
         return preferences.quietPauses
             ? "Downloads wait until these hours are over, and then start by themselves. The app has to be open, and the Mac awake."
-            : "Outside these hours, only the limit under General applies."
+            : "Outside these hours, downloads run at full speed."
     }
 
     /// The time of day, as the control wants it.

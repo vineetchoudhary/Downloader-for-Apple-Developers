@@ -99,6 +99,8 @@ final class AppModel {
     var command: CurlCommand?
     /// It goes away by itself.
     private(set) var hint: Hint?
+    /// What the Settings window shows. It opens with the first topic, unless something leads to another one.
+    var settingsTopic = SettingsView.Topic.general
     /// The last setting that the app has suggested. What becomes of it is in Suggestions.swift.
     var suggested: Suggested?
     /// Whether downloads had to wait after a restart until someone opened the app.
@@ -123,6 +125,7 @@ final class AppModel {
     init() {
         let folder = UserDefaults.standard.dataFolder
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        Preferences.replaceOldSpeedLimit()
         let preferences = Preferences()
         self.preferences = preferences
         sites = SiteList(builtIn: Site.builtIn + Site.forTesting, savedAt: folder.appending(path: "Sites.json"))

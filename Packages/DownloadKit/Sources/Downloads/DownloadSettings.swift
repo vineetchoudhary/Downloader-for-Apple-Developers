@@ -7,8 +7,6 @@ public struct DownloadSettings: Sendable, Equatable {
     public var downloadsAtOnce = 5
     /// From 1 to 16.
     public var connectionsPerFile = 16
-    /// For all downloads together. Nil for no limit.
-    public var bytesPerSecond: Int64?
     /// Nil if downloads never hold back.
     public var quietHours: QuietHours?
     public var keepsMacAwake = true

@@ -33,6 +33,8 @@ public final class DownloadList {
     public private(set) var fileLists: [Download.ID: FileList] = [:]
     /// When the quiet hours end. Nil outside of them.
     public private(set) var quietUntil: Date?
+    /// What they do to downloads right now. Nil outside of them.
+    public var quietEffect: QuietHours.Effect? { quietUntil == nil ? nil : settings.quietHours?.effect }
 
     /// Called when a download starts for the first time. By then, it is clear what the file is called.
     @ObservationIgnored public var didStart: ((Download) -> Void)?
@@ -1032,19 +1034,17 @@ public final class DownloadList {
     }
 
     private func isHeldBack(_ download: Download) -> Bool {
-        quietUntil != nil && settings.quietHours?.effect == .pause && download.ignoresQuietHours != true
+        quietEffect == .pause && download.ignoresQuietHours != true
     }
 
     private func waitingState(of download: Download) -> Download.State {
         isHeldBack(download) ? .scheduled : .queued
     }
 
-    /// What all downloads together may take right now, in bytes per second. Nil if there is no limit. Of someone's own and the
-    /// one for quiet hours, the lower one counts.
-    public var speedLimit: Int64? {
-        var limits = [settings.bytesPerSecond]
-        if quietUntil != nil, case .slowDown(let bytesPerSecond) = settings.quietHours?.effect { limits.append(bytesPerSecond) }
-        return limits.compactMap(\.self).min()
+    /// What all downloads together may take, in bytes per second. Nil for no limit.
+    private var speedLimit: Int64? {
+        guard case .slowDown(let bytesPerSecond) = quietEffect else { return nil }
+        return bytesPerSecond
     }
 
     private func watchQuietHours() {
