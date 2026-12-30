@@ -144,7 +144,7 @@ struct SiteForm: View {
     }
 
     /// What the site is called without a name.
-    private var usualName: String? { builtIn.map(app.sites.usualName(of:)) ?? homePage?.shortHost }
+    private var usualName: String? { builtIn.map(app.sites.usualName(of:)) ?? homePage?.readableHost }
 
     private var homePage: URL? {
         if let builtIn { return builtIn.homePage }

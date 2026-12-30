@@ -36,7 +36,15 @@ public final class SiteList {
             return site
         }
         // A site that someone added may have come with the app since.
-        + saved.added.filter { site in !builtIn.contains { $0.isSame(as: site) } }
+        + saved.added.filter { site in !builtIn.contains { $0.isSame(as: site) } }.map { site in
+            var site = site
+            site.hosts = [site.homePage.shortHost]
+            // Up to 3.2.0, a site such as "müller.de" was called "m%c3%bcller.de".
+            if site.name.contains("%"), URL(string: "https://" + site.name)?.shortHost == site.hosts[0] {
+                site.name = site.homePage.readableHost
+            }
+            return site
+        }
 
         // Up to 3.2.0, there were no dates. Whatever has none gets the same one now, which also goes for sites that are new
         // in this version of the app.
@@ -125,10 +133,15 @@ public final class SiteList {
         all.first { $0.id == id }
     }
 
-    /// The site that a link belongs to. Someone's own site counts more than one that the app only has a list for.
+    /// The site that a link belongs to. If there are several, the one with the longest host fits best. So someone's own site
+    /// for "apple.com" leaves the installers for macOS to the app's list.
     public func site(for link: URL) -> Site? {
-        let owners = all.filter { $0.owns(link) }
-        return owners.first(where: \.hasAccounts) ?? owners.first
+        let owners = all.compactMap { site in site.host(of: link).map { (site: site, length: $0.count) } }
+        let longest = owners.map(\.length).max()
+        let best = owners.filter { $0.length == longest }.map(\.site)
+        // Of two with the same host, one that knows the checksums is better. After that, someone's own site counts more than
+        // one that the app only has a list for.
+        return best.first { $0.checksums != nil } ?? best.first(where: \.hasAccounts) ?? best.first
     }
 
     /// Puts a site in the sidebar, and returns it. If the app knows it already, that is the one it has.
@@ -158,7 +171,7 @@ public final class SiteList {
 
     /// What a site is called if nobody gives it a name.
     public func usualName(of site: Site) -> String {
-        builtIn.first { $0.id == site.id }?.name ?? site.homePage.shortHost
+        builtIn.first { $0.id == site.id }?.name ?? site.homePage.readableHost
     }
 
     /// Changes the name of a site, and its address if someone added it. It stays signed in.

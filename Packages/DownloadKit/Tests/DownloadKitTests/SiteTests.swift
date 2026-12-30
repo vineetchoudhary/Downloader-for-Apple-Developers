@@ -283,4 +283,66 @@ import Testing
     func findsLinksInText(text: String, links: [String]) {
         #expect(webLinks(in: text).map(\.absoluteString) == links)
     }
+
+    // MARK: Hosts
+
+    /// People type "müller.de", and browsers copy the other form.
+    @Test(arguments: ["https://müller.de/a", "https://www.MÜLLER.de", "https://xn--mller-kva.de/a", "https://m%C3%BCller.de/a"])
+    func aHostHasOneForm(link: String) throws {
+        let link = try #require(URL(string: link))
+        #expect(link.shortHost == "xn--mller-kva.de")
+        #expect(link.readableHost == "müller.de")
+    }
+
+    /// "аpple.com" begins with a Cyrillic letter. In "аррӏе.com", all of them are, except for the ending.
+    @Test(arguments: [
+        ("https://www.Example.com:8080/a", "example.com"), ("https://xn--strae-oqa.de", "straße.de"), ("https://xn--r8jz45g.jp", "例え.jp"),
+        ("https://xn--e1afmkfd.xn--p1ai", "пример.рф"), ("https://xn--pple-43d.com", "xn--pple-43d.com"),
+        ("https://xn--80ak6aa92e.com", "xn--80ak6aa92e.com"), ("https://xn--zzzzzz.de", "xn--zzzzzz.de"),
+        ("http://192.168.1.5:5000", "192.168.1.5"), ("http://[::1]/", "::1"), ("file:///a", ""),
+    ])
+    func noSiteCanPassForAnother(link: String, name: String) throws {
+        #expect(try #require(URL(string: link)).readableHost == name)
+    }
+
+    @Test func aSiteWithOtherLettersKnowsItsLinks() async throws {
+        try await withTemporaryFolder { folder in
+            let file = folder.appending(path: "Sites.json"), sites = SiteList(savedAt: file)
+            let page = try #require(webLinks(in: "müller.de/files").first), copied = try #require(URL(string: "https://cdn.xn--mller-kva.de/a.zip"))
+            let site = sites.add(Site(name: page.shortHost, homePage: page))
+            #expect(site.name == "müller.de")
+            for list in [sites, SiteList(savedAt: file)] {
+                #expect(list.site(for: copied) == site)
+                #expect(list.add(Site(name: "Again", homePage: try #require(URL(string: "https://müller.de/files")))) == site)
+            }
+            sites.change(site, name: "", homePage: try #require(URL(string: "https://größe.de")))
+            #expect(sites.site(withID: site.id)?.name == "größe.de")
+        }
+    }
+
+    /// Up to 3.2.0, a site could have a host that not all of its links had, and that was its name, too.
+    @Test func renewsTheHostsOfOldSites() async throws {
+        try await withTemporaryFolder { folder in
+            let file = folder.appending(path: "Sites.json"), page = try #require(URL(string: "https://xn--mller-kva.de/"))
+            let old = ["m%c3%bcller.de", "50% off"].map { Site(id: UUID(), name: $0, homePage: page, hosts: ["m%c3%bcller.de"]) }
+            try JSONEncoder().encode(old).write(to: file)
+            let sites = SiteList(builtIn: [], savedAt: file)
+            #expect(sites.all.map(\.name) == ["müller.de", "50% off"])
+            #expect(sites.site(for: page)?.id == old[0].id)
+        }
+    }
+
+    /// Someone's own site for a whole host leaves the links to those lists of the app that know the checksums.
+    @Test func theLongestHostWins() throws {
+        let sites = SiteList(savedAt: nil)
+        func add(_ host: String) throws -> Site { sites.add(Site(name: host, homePage: try #require(URL(string: "https://\(host)/x")))) }
+        func owner(_ link: String) throws -> Site? { sites.site(for: try #require(URL(string: link))) }
+        let apple = try add("apple.com"), example = try add("example.com"), files = try add("files.example.com")
+        _ = try add("swcdn.apple.com")
+        #expect(try owner("https://www.apple.com/a.zip") == apple)
+        #expect(try owner("https://swcdn.apple.com/a/InstallAssistant.pkg") == .macOS)
+        #expect(try owner("https://download.developer.apple.com/a.xip") == .appleDeveloper)
+        #expect(try owner("https://files.example.com/a.zip") == files)
+        #expect(try owner("https://a.example.com/a.zip") == example)
+    }
 }

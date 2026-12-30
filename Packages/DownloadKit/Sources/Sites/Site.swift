@@ -50,8 +50,10 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         case androidStudio
     }
 
+    /// - Parameter name: Just the host stands for a site without a name of its own. It appears the way people write it.
     public init(id: UUID = UUID(), name: String, homePage: URL) {
-        self.init(id: id, name: name, homePage: homePage, hosts: [homePage.shortHost])
+        let host = homePage.shortHost
+        self.init(id: id, name: name == host ? homePage.readableHost : name, homePage: homePage, hosts: [host])
     }
 
     init(
@@ -70,8 +72,10 @@ public struct Site: Sendable, Identifiable, Equatable, Codable {
         self.versions = versions
     }
 
-    func owns(_ link: URL) -> Bool {
-        hosts.contains { link.shortHost == $0 || link.shortHost.hasSuffix("." + $0) }
+    /// The host that a link belongs to. Nil if the link is from elsewhere.
+    func host(of link: URL) -> String? {
+        let host = link.shortHost
+        return hosts.filter { host == $0 || host.hasSuffix("." + $0) }.max { $0.count < $1.count }
     }
 
     /// Whether everything on it is signed by Apple.
@@ -183,9 +187,24 @@ public func publishedConnectionLimit(of host: String) -> Int? {
 }
 
 extension URL {
-    /// The host in lower case and without "www.", or nothing if there is none.
+    /// The host in lower case and without "www.", or nothing if there is none. One with letters such as "ü" always has the
+    /// form that begins with "xn--", whether someone has typed the link or copied it from a browser.
     public var shortHost: String {
-        let host = host()?.lowercased() ?? ""
+        var host = host(percentEncoded: false) ?? ""
+        if !host.allSatisfy(\.isASCII) { host = URL(string: "https://" + host)?.host(percentEncoded: false) ?? host }
+        host = host.lowercased()
         return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
+    /// The same host the way people write it, such as "müller.de". With letters that look like Latin ones, it could pass for
+    /// another site. So such a host stays as it is, unless it has no Latin letters at all.
+    public var readableHost: String {
+        let host = shortHost
+        guard let readable = URLComponents(string: "https://" + host)?.host, !readable.isEmpty else { return host }
+        let clear = #/
+            (?: \p{Script=Latin} | \p{Script=Han} | \p{Script=Hiragana} | \p{Script=Katakana} | \p{Script=Hangul}
+            | \p{Script=Arabic} | \p{Script=Hebrew} | \p{Script=Thai} | \p{Script=Devanagari} | [0-9.:ー-] )+
+        /#
+        return readable.wholeMatch(of: clear) != nil || !readable.contains(/[a-z]/) ? readable : host
     }
 }

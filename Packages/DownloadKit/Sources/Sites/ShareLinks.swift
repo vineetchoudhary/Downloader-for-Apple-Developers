@@ -18,7 +18,7 @@ extension URL {
     public var likelyName: String {
         // The last part of such a link is only something like "view".
         if isOnGoogleDrive || isDriveFile { return "Link to Google Drive" }
-        return pathComponents.last { $0 != "/" } ?? shortHost
+        return pathComponents.last { $0 != "/" } ?? readableHost
     }
 
     /// Whether this is the page where Google asks people to sign in. It refuses to do that inside other apps.

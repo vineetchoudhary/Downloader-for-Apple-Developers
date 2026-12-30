@@ -386,7 +386,7 @@ final class AppModel {
 
     /// The name of the site that a download is from, or else its address.
     func source(of download: Download) -> String {
-        sites.site(withID: download.siteID)?.name ?? download.link.shortHost
+        sites.site(withID: download.siteID)?.name ?? download.link.readableHost
     }
 
     /// Opens the page behind a download that needs someone to sign in or to choose a file.
