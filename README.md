@@ -43,9 +43,11 @@ It needs macOS 26 or later and a Mac with Apple silicon. Intel Macs aren't suppo
 ## What it does
 
 - **Any link.** Paste one anywhere in the window, or drop it on the icon in the Dock. The download starts right away. For a shared link from Google Drive or Dropbox, you get the file, not the page around it.
-- **Several files at once.** Paste the link of a Hugging Face model or a GitHub project, and tick the files you want.
+- **Several files at once.** Paste the link of a Hugging Face model, a GitHub project, or a public folder in Amazon S3 or Google Cloud, and tick the files you want.
 - **Every Xcode.** Pick a version from a list. The app checks Apple's signature and unpacks it.
 - **Installers for macOS.** All versions that Apple offers, also for Intel Macs and for a bootable USB stick.
+- **Linux for virtual machines.** The newest Ubuntu, Debian, Fedora and Kali for Apple silicon, each from those who make it.
+- **Every Android Studio.** All versions for Apple silicon, from Google, with their checksums.
 - **System files (IPSW).** Pick an iPhone, iPad, Mac, Apple TV or another device, and see which versions can still be installed on it.
 - **Sites with a login.** Open Apple Developer, GitHub, Hugging Face or a site you add yourself, right inside the app. Sign in, and click the site's own download button.
 - **Picks up where it stopped.** After a pause, a lost connection, a restart or an expired sign-in. When a site has an outage, the app tries again later. When a link has expired, give the download a new one.
@@ -61,7 +63,7 @@ It needs macOS 26 or later and a Mac with Apple silicon. Intel Macs aren't suppo
 - **Speed:** the app uses up to 16 connections per file. That helps a lot when a site limits each connection. When it doesn't, your internet connection sets the pace, as in any browser.
 - **Guides:** [aria2 for Mac](https://downloader-for-mac.dioss.org/aria2-for-mac/), [Xcode without the App Store](https://downloader-for-mac.dioss.org/download-xcode/), [macOS installers](https://downloader-for-mac.dioss.org/download-macos-installer/), [restoring a device](https://downloader-for-mac.dioss.org/restore-with-ipsw/), [Hugging Face models](https://downloader-for-mac.dioss.org/download-hugging-face-models/), [IDM for Mac](https://downloader-for-mac.dioss.org/idm-for-mac/), [SHA-256 checksums](https://downloader-for-mac.dioss.org/check-sha256-on-mac/), [faster downloads](https://downloader-for-mac.dioss.org/faster-downloads-on-mac/) and [resuming a download](https://downloader-for-mac.dioss.org/resume-download-on-mac/).
 - **Google sign-in** doesn't work inside the app, because Google blocks it in every app that isn't a full browser.
-- **Privacy:** no analytics. The app talks to the sites you use, and to GitHub once a day to look for a new version, which you can turn off in Settings. The list of Xcode versions comes from [xcodereleases.com](https://xcodereleases.com). The one for system files comes from [ipsw.me](https://ipsw.me), which learns the models you look at. The one for macOS comes from Apple.
+- **Privacy:** no analytics. The app talks to the sites you use, and to GitHub once a day to look for a new version, which you can turn off in Settings. The list of Xcode versions comes from [xcodereleases.com](https://xcodereleases.com). The one for system files comes from [ipsw.me](https://ipsw.me), which learns the models you look at. The one for macOS comes from Apple, the one for Linux from Ubuntu, Debian, Fedora and Kali, and the one for Android Studio from [JetBrains](https://plugins.jetbrains.com/docs/intellij/android-studio-releases-list.html).
 
 ## Build it yourself
 
