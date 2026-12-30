@@ -59,6 +59,29 @@ import TestServer
         #expect(version("macOS", "27", "", intel: 0, silicon: 1) == nil)
     }
 
+    /// Each one is described in a file of its own, and some of these may not arrive.
+    @Test func knowsMostOfThemFromTheLastTime() async throws {
+        try await withSetup { it in
+            let good = "<title>macOS Tahoe</title><key>VERSION</key><string>26.7.5</string><key>BUILD</key><string>25G450</string>"
+            it.server.change {
+                $0.pages["/1.dist"] = .init(good)
+                $0.pages["/4.dist"] = .init("Something else")
+            }
+            let offers = (1...4).map { number in
+                MacOffer(link: URL(string: "https://swcdn.apple.com/\(number)/InstallAssistant.pkg")!, size: 7, date: nil, description: it.link("\(number).dist"))
+            }
+            var old = try #require(version("macOS Sequoia", "15.8", "24H1", intel: 0, silicon: 60))
+            old = SoftwareVersion(
+                name: old.name, build: old.build, date: nil, stage: .final, neededMacOS: nil, isSigned: nil,
+                file: FileList.File(path: old.file.path, link: offers[1].link)
+            )
+            let session = URLSession(cookies: nil, timeout: 5)
+            let (found, missing) = await versions(of: offers, known: [old], in: session)
+            #expect(Set(found.map(\.name)) == ["macOS Tahoe 26.7.5", "macOS Sequoia 15.8"])
+            #expect(missing == 1, "The third one is new, and nobody knows what it is")
+        }
+    }
+
     @Test func putsTheNewestFirst() throws {
         let all = [
             ("macOS Sequoia", "15.10", "24K1", 60), ("macOS Sequoia", "15.9", "24J1", 60), ("macOS 27 Golden Gate", "27.2.1", "26B8132", 4),

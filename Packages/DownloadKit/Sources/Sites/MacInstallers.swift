@@ -2,21 +2,36 @@ import CryptoKit
 import Foundation
 
 /// All installers for macOS that Apple offers, the newest first. This is the same list that Software Update uses.
-public func macInstallers() async throws -> [SoftwareVersion] {
+///
+/// - Parameter known: The list from the last time.
+/// - Returns: The installers, and how many there are that nothing is known about yet.
+public func macInstallers(known: [SoftwareVersion] = []) async throws -> (versions: [SoftwareVersion], missing: Int) {
     let session = URLSession(cookies: nil, timeout: patience)
     defer { session.finishTasksAndInvalidate() }
     let offers = try await macOffers(from: catalogs(for: ProcessInfo.processInfo.operatingSystemVersion.majorVersion), in: session)
-    // What each of them is called is in a file of its own.
-    let versions = await withTaskGroup(of: SoftwareVersion?.self, returning: [SoftwareVersion].self) { group in
-        for offer in offers {
-            group.addTask {
-                guard let data = try? await answer(from: offer.description, in: session) else { return nil }
-                return offer.version(describedBy: String(decoding: data, as: UTF8.self))
+    let (versions, missing) = await versions(of: offers, known: known, in: session)
+    return (try full(sorted(versions)), missing)
+}
+
+/// What each of them is called is in a file of its own. If one of these doesn't arrive, the list from the last time can help
+/// out, because every version has its own link.
+func versions(
+    of offers: [MacOffer], known: [SoftwareVersion], in session: URLSession
+) async -> (versions: [SoftwareVersion], missing: Int) {
+    await withTaskGroup(of: (MacOffer, Data?).self) { group in
+        for offer in offers { group.addTask { (offer, try? await answer(from: offer.description, in: session)) } }
+        return await group.reduce(into: ([], 0)) { list, answer in
+            let (offer, text) = answer
+            if let text {
+                // Without a name in it, it isn't one that people can use.
+                if let version = offer.version(describedBy: String(decoding: text, as: UTF8.self)) { list.0.append(version) }
+            } else if let version = known.first(where: { $0.file.link == offer.link }) {
+                list.0.append(version)
+            } else {
+                list.1 += 1
             }
         }
-        return await group.reduce(into: []) { if let version = $1 { $0.append(version) } }
     }
-    return try full(sorted(versions))
 }
 
 /// Where Apple's list is, the best place first. Every new macOS gets a list of its own that also has the older ones.

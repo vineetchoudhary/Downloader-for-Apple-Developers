@@ -162,7 +162,7 @@ private func fedoraVersions(in session: URLSession) async throws -> [SoftwareVer
 func fedoraVersions(in answer: Data) throws -> [SoftwareVersion] {
     struct Entry: Decodable { let version, arch, link, subvariant: String, sha256, size: String? }
     let kinds = ["Workstation": ("Fedora Workstation", "With the GNOME desktop"), "KDE": ("Fedora KDE Plasma Desktop", nil)]
-    let entries = try JSONDecoder().decode([Entry].self, from: answer).compactMap { entry -> (number: Int, version: SoftwareVersion)? in
+    let entries = try readable(JSONDecoder().decode([Readable<Entry>].self, from: answer)).compactMap { entry -> (number: Int, version: SoftwareVersion)? in
         // Without a number alone, it is a beta version, and most of those are gone.
         guard let number = Int(entry.version), entry.arch == "aarch64", let kind = kinds[entry.subvariant],
               let link = URL(string: entry.link), link.scheme == "https", link.shortHost == "download.fedoraproject.org",

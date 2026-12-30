@@ -87,6 +87,9 @@ import Testing
         #expect(found.map(\.name) == ["Fedora Workstation 45", "Fedora KDE Plasma Desktop 45", "Fedora Workstation 44"])
         #expect(found.allSatisfy { $0.file.size == 2_987_100_160 && $0.file.sha256 == hash("f") && $0.family == "Fedora" })
         #expect(found[0].file.path == "Fedora-Workstation-Live-45.aarch64.iso")
+        // One odd entry is no reason to do without all others.
+        let odd = try JSONSerialization.data(withJSONObject: [["version": 46], entry("45", "KDE")])
+        #expect(try fedoraVersions(in: odd).map(\.name) == ["Fedora KDE Plasma Desktop 45"])
         #expect(throws: (any Error).self) { try fedoraVersions(in: Data("<html>".utf8)) }
     }
 

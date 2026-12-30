@@ -21,7 +21,10 @@ public struct SavedLists: Sendable {
         (try? Data(contentsOf: file(for: name))).flatMap { try? JSONDecoder().decode(Saved<Entry>.self, from: $0) }
     }
 
-    public func save<Entry: Codable & Sendable>(_ entries: [Entry], as name: String, at date: Date = .now) {
+    /// - Parameter isComplete: Whether all of it is new. If a part is still from the last time, the date stays the one of
+    ///   that time, too.
+    public func save<Entry: Codable & Sendable>(_ entries: [Entry], as name: String, isComplete: Bool = true, at date: Date = .now) {
+        let date = isComplete ? date : list(name, of: Entry.self)?.date ?? date
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? JSONEncoder().encode(Saved(entries: entries, date: date)).write(to: file(for: name), options: .atomic)
     }

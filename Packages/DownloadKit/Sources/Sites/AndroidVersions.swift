@@ -10,10 +10,10 @@ public func androidStudioVersions() async throws -> [SoftwareVersion] {
 
 func androidStudioVersions(in answer: Data) throws -> [SoftwareVersion] {
     struct List: Decodable {
-        struct Content: Decodable { let item: [Entry] }
+        struct Content: Decodable { let item: [Readable<Entry>] }
         struct Entry: Decodable {
             struct File: Decodable { let link, size, checksum: String? }
-            let name, version, channel, date: String
+            let name, version, channel: String, date: String?
             let download: [File]
         }
         let content: Content
@@ -23,7 +23,7 @@ func androidStudioVersions(in answer: Data) throws -> [SoftwareVersion] {
         timeZone: .current
     )
     var seen: Set<URL> = []
-    return try JSONDecoder().decode(List.self, from: answer).content.item.compactMap { entry in
+    return try readable(JSONDecoder().decode(List.self, from: answer).content.item).compactMap { entry in
         // Some of the first ones have only the ZIP file.
         let files = ["-mac_arm.dmg", "-mac_arm.zip"].lazy.compactMap { ending in
             entry.download.first { $0.link?.hasSuffix(ending) == true }
@@ -37,7 +37,7 @@ func androidStudioVersions(in answer: Data) throws -> [SoftwareVersion] {
         default: .canary
         }
         return SoftwareVersion(
-            name: entry.name, build: entry.version, date: try? Date(entry.date, strategy: day), stage: stage, neededMacOS: nil,
+            name: entry.name, build: entry.version, date: entry.date.flatMap { try? Date($0, strategy: day) }, stage: stage, neededMacOS: nil,
             isSigned: nil, roughSize: file.size,
             file: FileList.File(path: link.lastPathComponent, link: link, sha256: file.checksum.flatMap(sha256(from:)))
         )

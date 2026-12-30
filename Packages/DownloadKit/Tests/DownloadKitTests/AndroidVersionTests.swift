@@ -55,6 +55,18 @@ import Testing
         #expect(versions.map(\.name) == ["As a ZIP", "From the old place"])
     }
 
+    /// Someone else keeps the list, and may change its form one day.
+    @Test(arguments: ["name", "version", "channel", "date", "download"]) func oneOddEntryIsOnlyLeftOut(key: String) throws {
+        let answer = try list([("Odd", "Release", [place + "-a-mac_arm.dmg"]), ("Good", "Release", [place + "-b-mac_arm.dmg"])])
+        var all = try #require(JSONSerialization.jsonObject(with: answer) as? [String: [String: Any]])
+        var items = try #require(all["content"]?["item"] as? [[String: Any]])
+        items[0][key] = nil
+        all["content"]?["item"] = items
+        let versions = try androidStudioVersions(in: JSONSerialization.data(withJSONObject: all))
+        // Without its date, a version is still good.
+        #expect(versions.map(\.name) == (key == "date" ? ["Odd", "Good"] : ["Good"]))
+    }
+
     @Test func somethingElseIsNoList() {
         #expect(throws: (any Error).self) { try androidStudioVersions(in: Data("<html>".utf8)) }
     }

@@ -530,6 +530,21 @@ import TestServer
         }
     }
 
+    /// If a part of it didn't arrive, the list is only as new as that part.
+    @Test func knowsHowOldAListIs() async throws {
+        try await withTemporaryFolder { folder in
+            let lists = SavedLists(in: folder), device = try #require(AppleDevice(name: "iPhone", identifier: "iPhone1,1"))
+            func date() -> TimeInterval? { lists.list("a", of: AppleDevice.self)?.date.timeIntervalSinceReferenceDate }
+            lists.save([device], as: "a", isComplete: false, at: Date(timeIntervalSinceReferenceDate: 1))
+            #expect(date() == 1)
+            lists.save([device, device], as: "a", isComplete: false, at: Date(timeIntervalSinceReferenceDate: 2))
+            #expect(date() == 1)
+            #expect(lists.list("a", of: AppleDevice.self)?.entries.count == 2)
+            lists.save([device], as: "a", at: Date(timeIntervalSinceReferenceDate: 3))
+            #expect(date() == 3)
+        }
+    }
+
     @Test func staysInItsFolder() async throws {
         try await withTemporaryFolder { folder in
             let lists = SavedLists(in: folder.appending(path: "Lists"))

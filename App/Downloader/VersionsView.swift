@@ -11,8 +11,8 @@ struct VersionsView: View {
     @State private var versions: [SoftwareVersion] = []
     /// From when the list is, if a newer one isn't available.
     @State private var oldDate: Date?
-    /// The Linux systems whose makers didn't answer.
-    @State private var missing: [String] = []
+    /// What is missing in the list, if someone didn't answer.
+    @State private var notice: String?
     @State private var problem: String?
     @State private var isLoading = true
     @State private var query = ""
@@ -53,9 +53,8 @@ struct VersionsView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if let oldDate {
                 OldListBar(date: oldDate, tryAgain: load)
-            } else if !missing.isEmpty {
-                NoticeBar(text: "No answer from \(missing.formatted()) right now, so the newest version may be missing.", tryAgain: load)
-                    .background(.background)
+            } else if let notice {
+                NoticeBar(text: notice, tryAgain: load).background(.background)
             }
         }
         .overlay {
@@ -212,16 +211,24 @@ struct VersionsView: View {
         }
     }
 
-    private func newest(after saved: [SoftwareVersion]) async throws -> [SoftwareVersion] {
-        if let device { return try await systemVersions(for: device) }
+    /// Gets the list, and says what is missing in it.
+    private func newest(after saved: [SoftwareVersion]) async throws -> (versions: [SoftwareVersion], notice: String?) {
+        if let device { return (try await systemVersions(for: device), nil) }
         switch site.versions {
-        case .macOS: return try await macInstallers()
-        case .androidStudio: return try await androidStudioVersions()
+        case .macOS:
+            let list = try await macInstallers(known: saved)
+            let notice: String? = switch list.missing {
+            case 0: nil
+            case 1: "Apple didn't answer for one of the versions right now, so it's missing here."
+            default: "Apple didn't answer for \(list.missing.formatted()) of the versions right now, so they are missing here."
+            }
+            return (list.versions, notice)
         case .linux:
             let list = try await linuxVersions(known: saved)
-            missing = list.missing
-            return list.versions
-        default: return try await xcodeVersions()
+            return (list.versions, list.missing.isEmpty ? nil
+                : "No answer from \(list.missing.formatted()) right now, so the newest version may be missing.")
+        case .androidStudio: return (try await androidStudioVersions(), nil)
+        default: return (try await xcodeVersions(), nil)
         }
     }
 
@@ -233,9 +240,12 @@ struct VersionsView: View {
         if versions.isEmpty { versions = saved?.entries ?? [] }
         isLoading = versions.isEmpty
         do {
-            versions = try await newest(after: saved?.entries ?? [])
+            let (versions, notice) = try await newest(after: saved?.entries ?? [])
+            // Whoever has left in the meantime may have cut off a part of it.
+            if Task.isCancelled { return }
+            (self.versions, self.notice) = (versions, notice)
             oldDate = nil
-            app.lists.save(versions, as: name)
+            app.lists.save(versions, as: name, isComplete: notice == nil)
         } catch {
             if Task.isCancelled { return }
             if !versions.isEmpty { return oldDate = saved?.date }

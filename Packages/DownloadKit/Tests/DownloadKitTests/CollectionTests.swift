@@ -244,6 +244,19 @@ import TestServer
 }
 
 @Suite struct AppleVersionTests {
+    /// Others keep these lists, and could make a mistake in one of thousands of entries.
+    @Test func oneOddEntryIsOnlyLeftOut() throws {
+        let link = "https://download.developer.apple.com/Developer_Tools/Xcode_27.3/Xcode_27.3.xip"
+        let xcode = "{\"name\": \"Xcode\", \"version\": {\"number\": \"27.3\", \"release\": {\"release\": true}}, \"links\": {\"download\": {\"url\": \"\(link)\"}}}"
+        #expect(try xcodeVersions(in: Data("[{\"name\": 7}, \(xcode), null, \"odd\"]".utf8)).map(\.name) == ["Xcode 27.3"])
+        let phone = "{\"name\": \"iPhone 18\", \"identifier\": \"iPhone19,1\"}"
+        #expect(try appleDevices(in: Data("[\(phone), {\"name\": \"iPhone\"}]".utf8)).map(\.identifier) == ["iPhone19,1"])
+        // If nothing fits any more, that isn't the same as an empty list.
+        let device = try #require(AppleDevice(name: "", identifier: "iPhone19,1"))
+        #expect(try systemVersions(for: device, in: Data("{\"firmwares\": []}".utf8)).isEmpty)
+        #expect(throws: (any Error).self) { try systemVersions(for: device, in: Data("{\"firmwares\": [{\"version\": 27}]}".utf8)) }
+    }
+
     @Test func readsTheXcodeList() throws {
         let versions = try xcodeVersions(in: Data("""
             [{"name": "Xcode", "version": {"number": "27.3", "build": "27C47", "release": {"release": true}},

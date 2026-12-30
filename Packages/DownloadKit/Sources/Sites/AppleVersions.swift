@@ -89,6 +89,19 @@ func full<Entry>(_ list: [Entry]) throws -> [Entry] {
     return list
 }
 
+/// An entry in a list that someone else keeps. Nil if it has another form than the others. One mistake there shouldn't cost
+/// all the rest.
+struct Readable<Entry: Decodable>: Decodable {
+    let entry: Entry?
+    init(from decoder: any Decoder) { entry = try? Entry(from: decoder) }
+}
+
+/// Throws if there are entries, but none that this version of the app can read.
+func readable<Entry>(_ list: [Readable<Entry>]) throws -> [Entry] {
+    let entries = list.compactMap(\.entry)
+    return list.isEmpty ? [] : try full(entries)
+}
+
 func answer(from address: URL, within seconds: TimeInterval = patience) async throws -> Data {
     let session = URLSession(cookies: nil, timeout: seconds)
     defer { session.finishTasksAndInvalidate() }
@@ -108,7 +121,7 @@ func appleDevices(in answer: Data) throws -> [AppleDevice] {
     func rank(_ device: AppleDevice) -> Int {
         order.firstIndex(of: String(device.identifier.prefix(while: \.isLetter))) ?? order.count
     }
-    return try JSONDecoder().decode([Entry].self, from: answer)
+    return try readable(JSONDecoder().decode([Readable<Entry>].self, from: answer))
         .compactMap { AppleDevice(name: $0.name, identifier: $0.identifier) }
         .sorted {
             if rank($0) != rank($1) { return rank($0) < rank($1) }
@@ -131,7 +144,7 @@ func xcodeVersions(in answer: Data) throws -> [SoftwareVersion] {
         let name: String, version: Version, date: Day?, requires: String?, links: Links?
     }
     var seen: Set<String> = []
-    return try JSONDecoder().decode([Entry].self, from: answer).compactMap { entry -> SoftwareVersion? in
+    return try readable(JSONDecoder().decode([Readable<Entry>].self, from: answer)).compactMap { entry -> SoftwareVersion? in
         guard let download = entry.links?.download, download.url.shortHost == "download.developer.apple.com",
               // The last release candidate usually becomes the final version, and then they are the same file.
               seen.insert([entry.name, entry.version.number, entry.version.build].compactMap(\.self).joined(separator: " ")).inserted
@@ -159,8 +172,8 @@ func xcodeVersions(in answer: Data) throws -> [SoftwareVersion] {
 
 func systemVersions(for device: AppleDevice, in answer: Data) throws -> [SoftwareVersion] {
     // Without any files, the list is missing.
-    struct Device: Decodable { let firmwares: [Firmware]? }
-    return try (JSONDecoder().decode(Device.self, from: answer).firmwares ?? [])
+    struct Device: Decodable { let firmwares: [Readable<Firmware>]? }
+    return try readable(JSONDecoder().decode(Device.self, from: answer).firmwares ?? [])
         // Some versions came out twice, with different builds.
         .sorted { "\($0.version) \($0.buildid)".compare("\($1.version) \($1.buildid)", options: .numeric) == .orderedDescending }
         .compactMap { file in
