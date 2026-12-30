@@ -28,7 +28,7 @@ struct ChecksumView: View {
                         .font(.headline)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Text(file == nil ? "It is compared as soon as everything is here." : size)
+                    Text(file != nil ? size : isTakenBack ? "Without a checksum, nothing is compared." : "It is compared as soon as everything is here.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -51,18 +51,21 @@ struct ChecksumView: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                         .keyboardShortcut(.cancelAction)
                     Button("Save") {
-                        if let wanted, let download = check.download {
+                        if let download = check.download {
                             app.downloads.expect(wanted, for: download)
-                            app.say("The file will be compared as soon as everything is here.")
+                            app.say(wanted == nil ? "The file won't be compared." : "The file will be compared as soon as everything is here.")
                         }
                         dismiss()
                     }
                     .keyboardShortcut(.defaultAction)
                     // Then it is too late. It goes on here in a moment.
-                    .disabled(wanted == nil || download?.isInFinalStep == true)
+                    .disabled(wanted == nil && !isTakenBack || download?.isInFinalStep == true)
                 } else {
-                    Button("Done") { dismiss() }
-                        .keyboardShortcut(.defaultAction)
+                    Button("Done") {
+                        if isTakenBack, let id = check.download { app.downloads.expect(nil, for: id) }
+                        dismiss()
+                    }
+                    .keyboardShortcut(.defaultAction)
                 }
             }
         }
@@ -73,7 +76,7 @@ struct ChecksumView: View {
         .task(id: Work(file: file, kind: kind)) { await compute() }
         .onAppear { text = download?.wanted?.value ?? "" }
         .onChange(of: isRight) {
-            if isRight == true, let id = check.download { app.downloads.markVerified(id) }
+            if isRight == true, let wanted, let id = check.download { app.downloads.markVerified(id, by: wanted) }
         }
     }
 
@@ -123,6 +126,8 @@ struct ChecksumView: View {
     }
 
     private var wanted: Checksum? { Checksum(in: text) }
+    /// Whether someone has emptied the field, because the checksum that was saved is the wrong one.
+    private var isTakenBack: Bool { text.isEmpty && download?.wanted != nil }
     private var kind: Checksum.Kind { wanted?.kind ?? chosenKind }
     /// Nil until both are there.
     private var isRight: Bool? { wanted.flatMap { wanted in results[wanted.kind].map { $0 == wanted } } }

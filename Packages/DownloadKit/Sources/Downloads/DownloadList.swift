@@ -351,9 +351,8 @@ public final class DownloadList {
             update(download.id) {
                 $0.state = .queued
                 $0.bytesDone = 0
-                // It may have become another file since, with another checksum.
-                $0.bytesTotal = nil
-                $0.sha256 = nil
+                // It may have become another file since, with another checksum. Only the marks can tell.
+                if $0.marks.isEmpty { $0.sha256 = nil }
                 $0.fileName = nil
                 $0.unpackedName = nil
                 $0.isSignedByApple = nil
@@ -447,18 +446,27 @@ public final class DownloadList {
     }
 
     /// Remembers a checksum that someone has for a file. It is compared as soon as everything is here.
-    public func expect(_ checksum: Checksum, for id: Download.ID) {
-        update(id) { $0.wanted = checksum }
+    ///
+    /// - Parameter checksum: Nil to forget the one that is there.
+    public func expect(_ checksum: Checksum?, for id: Download.ID) {
+        update(id) {
+            $0.wanted = checksum
+            // Then there is nothing any more that the file could differ from.
+            let isAboutIt = [Download.Remark.differs, Download.Remark.notCompared].contains($0.remark)
+            if checksum == nil, isAboutIt { $0.remark = nil }
+        }
         save()
     }
 
-    /// For a finished file that has been compared with a checksum that someone had.
-    public func markVerified(_ id: Download.ID) {
+    /// For a finished file that matches a checksum that someone had. It counts the next time, too.
+    public func markVerified(_ id: Download.ID, by checksum: Checksum) {
         guard self[id]?.isFinished == true else { return }
         update(id) {
+            $0.wanted = checksum
             $0.state = .finished(isVerified: true)
             $0.remark = nil
         }
+        save()
     }
 
     /// Doesn't wait for the end of the quiet hours.
@@ -558,7 +566,9 @@ public final class DownloadList {
                 stopTrying(id)
                 isResumable = current.isResumable
                 hosts.formUnion([download.link.shortHost, current.link.shortHost])
-                let sha256 = if let known = download.sha256 { PublishedSHA256(known, isCertain: true) } else {
+                // Someone wants this file once more, and by now it's a new version. The checksum was for the old one.
+                if download.fileName == nil, !download.marks.isEmpty, !download.isSame(as: current) { update(id) { $0.sha256 = nil } }
+                let sha256 = if let known = self[id]?.sha256 { PublishedSHA256(known, isCertain: true) } else {
                     await sites.publishedSHA256(of: current, on: site)
                 }
                 try await fetch(current, sha256: sha256, for: id)

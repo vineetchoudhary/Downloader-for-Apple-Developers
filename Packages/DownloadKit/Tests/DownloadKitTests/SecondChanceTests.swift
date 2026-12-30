@@ -220,6 +220,24 @@ import TestServer
         }
     }
 
+    /// If the site still marks it in the same way, the checksum from the list is good for this one, too.
+    @Test(arguments: [true, false]) func checksTheSameFileOnceMore(isDamaged: Bool) async throws {
+        try await withSetup { it in
+            it.server.change { $0.mark = "the same" }
+            let file = FileList.File(path: "studio.dmg", link: it.link("public"), sha256: sha256Text(of: it.server.file))
+            it.list.add([file], from: FileList(title: "Studio", files: [file]), to: it.folder)
+            try await it.expectFile(named: "studio.dmg", isVerified: true)
+            try FileManager.default.removeItem(at: #require(it.download.file))
+            if isDamaged { it.server.replaceFile() }
+            it.list.downloadAgain([try it.download.id])
+            if isDamaged {
+                #expect(try await it.waitForFailure().contains("arrived damaged"))
+            } else {
+                try await it.expectFile(named: "studio.dmg", isVerified: true)
+            }
+        }
+    }
+
     @Test func keepsWhatIsStillThere() async throws {
         try await withSetup { it in
             it.list.add(it.link("public"), to: it.folder)
@@ -381,10 +399,32 @@ import TestServer
             #expect(try it.download.remark == "Doesn't match the checksum you have for it")
             var news = 0
             it.list.didStop = { _ in news += 1 }
-            it.list.markVerified(try it.download.id)
+            let right = Checksum(kind: .sha256, value: sha256Text(of: it.server.file))
+            it.list.markVerified(try it.download.id, by: right)
             #expect(try it.download.state == .finished(isVerified: true))
+            #expect(try it.download.wanted == right, "It should count the next time, too")
             #expect(try it.download.remark == nil)
             #expect(news == 0, "The download itself was over before")
+        }
+    }
+
+    /// Someone may have taken the one of another version.
+    @Test(arguments: [true, false]) func aChecksumCanBeTakenBack(isAtTheEnd: Bool) async throws {
+        try await withSetup { it in
+            it.server.change { $0.bytesPerSecond = 1 << 20 }
+            it.list.add(it.link("public"), to: it.folder)
+            try await it.waitForProgress()
+            let id = try it.download.id
+            it.list.expect(Checksum(kind: .sha1, value: String(repeating: "0", count: 40)), for: id)
+            if !isAtTheEnd { it.list.expect(nil, for: id) }
+            it.server.change { $0.bytesPerSecond = nil }
+            try await it.expectFile()
+            if isAtTheEnd {
+                #expect(try it.download.remark != nil)
+                it.list.expect(nil, for: id)
+            }
+            #expect(try it.download.remark == nil)
+            #expect(try it.download.wanted == nil)
         }
     }
 
