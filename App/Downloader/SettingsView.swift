@@ -3,14 +3,19 @@ import Sites
 import SwiftUI
 
 struct SettingsView: View {
+    private enum Topic { case general, folders, schedule, engine }
+    @State private var topic = Topic.general
+
     var body: some View {
-        TabView {
-            Tab("General", systemImage: "gearshape") { GeneralSettings() }
-            Tab("Folders", systemImage: "folder") { FolderSettings() }
-            Tab("Schedule", systemImage: "clock") { ScheduleSettings() }
-            Tab("aria2", systemImage: "slider.horizontal.3") { EngineSettings() }
+        TabView(selection: $topic) {
+            Tab("General", systemImage: "gearshape", value: .general) { GeneralSettings() }
+            Tab("Folders", systemImage: "folder", value: .folders) { FolderSettings() }
+            Tab("Schedule", systemImage: "clock", value: .schedule) { ScheduleSettings() }
+            Tab("aria2", systemImage: "slider.horizontal.3", value: .engine) { EngineSettings() }
         }
         .frame(width: 480)
+        // The next time, the window opens with the first one again.
+        .onDisappear { topic = .general }
     }
 }
 
