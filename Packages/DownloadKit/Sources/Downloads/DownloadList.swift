@@ -753,7 +753,14 @@ public final class DownloadList {
                 update(id) { $0.follow(status) }
                 if case .failed(let failure) = status.state { throw DownloadProblem.engine(failure) }
                 if status.state == .finished { return try finish(id, isVerified: sha256 != nil) }
-                if self[id].map(isHeldBack) == true { throw DownloadProblem.heldBack }
+                if self[id].map(isHeldBack) == true {
+                    // aria2 can take a while to let go of a big file, and nobody has to wait for that.
+                    update(id) {
+                        $0.state = .scheduled
+                        $0.bytesPerSecond = 0
+                    }
+                    throw DownloadProblem.heldBack
+                }
                 try await Task.sleep(for: .milliseconds(500))
             }
         } catch {

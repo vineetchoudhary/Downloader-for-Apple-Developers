@@ -192,6 +192,24 @@ import TestServer
         }
     }
 
+    /// The row says that it waits before aria2 has let go of the file.
+    @Test func letSomeoneStartADownloadThatHasOnlyJustStopped() async throws {
+        let clock = Clock()
+        try await withSetup(fileSize: 24 << 20, now: { clock.time }) { it in
+            it.server.change { $0.bytesPerSecond = 256 << 10 }
+            it.list.settings.quietHours = QuietHours(from: 14 * 60, to: 18 * 60, effect: .pause)
+            it.list.add(it.link("public"), to: it.folder)
+            try await it.waitForProgress()
+            clock.time += 3 * 3600
+            try await wait(for: "it to stop") { try it.download.state == .scheduled }
+            #expect(try it.download.bytesPerSecond == 0)
+            it.server.change { $0.bytesPerSecond = realisticSpeed }
+            it.list.startNow(try it.download.id)
+            try await it.expectFile()
+            #expect(it.server.bytesSent < it.server.file.count * 3 / 2, "It should not start over")
+        }
+    }
+
     @Test func askRightAwayWhatSomeoneHasToDecide() async throws {
         let clock = Clock()
         try await withSetup(now: { clock.time }) { it in

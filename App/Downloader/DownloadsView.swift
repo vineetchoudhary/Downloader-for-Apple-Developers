@@ -10,6 +10,7 @@ struct DownloadsView: View {
     @State private var query = ""
 
     var body: some View {
+        let effect = effect
         list
             .safeAreaBar(edge: .top, spacing: 0) {
                 VStack(spacing: 12) {
@@ -25,11 +26,11 @@ struct DownloadsView: View {
             .searchable(text: $query, prompt: "Search downloads")
             .navigationTitle(title)
             .navigationSubtitle(status)
-            .toolbar(removing: limit == nil ? nil : .title)
+            .toolbar(removing: effect == nil ? nil : .title)
             .toolbar {
-                if let limit {
+                if let effect {
                     ToolbarItem(placement: .navigation) {
-                        LimitedTitle(title: title, status: status, widest: status(at: 8_800_000), limit: limit, app: app)
+                        TitleWithBadge(title: title, status: status, widest: isWaiting ? status : status(at: 8_800_000), effect: effect, app: app)
                     }
                     .sharedBackgroundVisibility(.hidden)
                     // Its own title would keep the buttons on the other side.
@@ -176,22 +177,22 @@ struct DownloadsView: View {
     }
 
     private var status: String {
-        let active = app.downloads.active
-        if active.isEmpty { return "Nothing active" }
-        if active.allSatisfy({ $0.state == .scheduled }) { return startText(app.downloads.quietUntil) }
-        return status(at: app.downloads.bytesPerSecond)
+        if app.downloads.active.isEmpty { return "Nothing active" }
+        return isWaiting ? startText(app.downloads.quietUntil) : status(at: app.downloads.bytesPerSecond)
     }
 
     private func status(at speed: Int64) -> String {
         "\(app.downloads.active.count) active" + (speed > 0 ? "  ·  \(speedText(speed))" : "")
     }
 
-    /// What slows down everything that is on its way. Nil at full speed, or if nothing is.
-    private var limit: Int64? {
-        guard case .slowDown(let bytesPerSecond) = app.downloads.quietEffect,
-              app.downloads.active.contains(where: { $0.state != .scheduled })
-        else { return nil }
-        return bytesPerSecond
+    /// Whether nothing goes on before the schedule lets it.
+    private var isWaiting: Bool { app.downloads.active.allSatisfy { $0.state == .scheduled } }
+
+    /// How the schedule holds back what is in the list. Nil at other times, and if there is nothing to hold back.
+    private var effect: QuietHours.Effect? {
+        let effect = app.downloads.quietEffect, active = app.downloads.active
+        // Someone can start all of them in spite of a pause.
+        return (effect == .pause ? active.contains { $0.state == .scheduled } : !active.isEmpty) ? effect : nil
     }
 
     @ViewBuilder private var emptyList: some View {
@@ -219,13 +220,12 @@ struct DownloadsView: View {
     }
 }
 
-/// Takes the place of the window's title while there is a speed limit. macOS doesn't leave room for a badge in its own.
-private struct LimitedTitle: View {
+/// Takes the place of the window's title while the schedule holds downloads back. macOS doesn't leave room for a badge in its own.
+private struct TitleWithBadge: View {
     let title, status: String
     /// The status with a speed that takes up as much room as most others. So the badge stays in its place when the speed changes.
     let widest: String
-    /// In bytes per second.
-    let limit: Int64
+    let effect: QuietHours.Effect
     let app: AppModel
     @Environment(\.openSettings) private var openSettings
     @Environment(\.appearsActive) private var isWindowActive
@@ -255,14 +255,15 @@ private struct LimitedTitle: View {
     }
 
     private var badge: some View {
-        let color = isWindowActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)
+        // Downloads that wait are gray in the list, too.
+        let color = isWindowActive && limit != nil ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)
         return Button {
             app.settingsTopic = .schedule
             openSettings()
         } label: {
             HStack(spacing: 3) {
-                Image(systemName: "tortoise.fill")
-                Text(speed)
+                Image(systemName: limit == nil ? "pause.fill" : "tortoise.fill")
+                Text(limit ?? paused)
             }
             .font(.caption.bold())
             .foregroundStyle(color)
@@ -271,13 +272,23 @@ private struct LimitedTitle: View {
             .background(color.opacity(0.14), in: .capsule)
             // In a toolbar, VoiceOver only knows what is in here.
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Speed limit: \(speed)")
+            .accessibilityLabel(limit.map { "Speed limit: \($0)" } ?? "\(paused) by your schedule")
         }
         .buttonStyle(.plain)
-        .help("Your schedule limits all downloads together to \(speed)\(end). Click to change it.")
+        .help("Your schedule \(limit.map { "limits all downloads together to \($0)" } ?? "pauses downloads")\(end). Click to change it.")
     }
 
-    private var speed: String { "\((Double(limit) / 1_000_000).formatted()) MB/s" }
+    /// Nil if downloads wait instead.
+    private var limit: String? {
+        guard case .slowDown(let bytesPerSecond) = effect else { return nil }
+        return "\((Double(bytesPerSecond) / 1_000_000).formatted()) MB/s"
+    }
+
+    /// Someone can start single downloads in spite of the schedule. Then it says how many others wait.
+    private var paused: String {
+        let active = app.downloads.active, waiting = active.count { $0.state == .scheduled }
+        return waiting == active.count ? "Paused" : "\(waiting.formatted()) paused"
+    }
 
     private var end: String {
         app.downloads.quietUntil.map { " until \($0.formatted(date: .omitted, time: .shortened))" } ?? ""
