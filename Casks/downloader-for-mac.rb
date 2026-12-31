@@ -1,6 +1,6 @@
 cask "downloader-for-mac" do
-  version "3.2.0"
-  sha256 "b273fc25c9aa250b68e1efa899e05f9bcd55660783d297f1358fe54b0dfada5b"
+  version "3.3.0"
+  sha256 "2ecd0d8d8de4f03552eb8aa474e9e789910120fd25baa0757c4124704e52754d"
 
   url "https://github.com/vineetchoudhary/Downloader-for-Mac/releases/download/#{version}/Downloader-for-Mac-#{version}.zip"
   name "Downloader for Mac"
